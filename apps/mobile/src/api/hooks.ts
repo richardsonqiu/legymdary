@@ -10,6 +10,8 @@ export { invalidate, useApi, useRefreshAll, errorMessage, KEYS } from "./useApi"
 export const deviceToday = () => localDateMinutes(new Date(), deviceTimeZone()).date;
 
 export const useToday = (date?: string) => useApi(`${KEYS.today}:${date ?? "now"}`, (api) => api.today(date));
+/** The day in order. Keyed under "today" so every meal and workout write refreshes it. */
+export const useTimeline = (date?: string) => useApi(`${KEYS.today}:timeline:${date ?? "now"}`, (api) => api.timeline(date));
 export const useMeals = (date: string) => useApi(`${KEYS.meals}:${date}`, (api) => api.meals(date));
 export const useRecentMeals = (limit = 6) => useApi(`${KEYS.recent}:${limit}`, (api) => api.recentMeals(limit));
 export const useActiveWorkout = () => useApi(`${KEYS.workout}:active`, (api) => api.activeWorkout());

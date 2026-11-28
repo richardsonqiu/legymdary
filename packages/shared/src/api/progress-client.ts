@@ -13,6 +13,7 @@ import {
   type TargetModeRequest,
 } from "./body-plan";
 import { insightsResponseSchema, type InsightsResponse } from "./insights";
+import { timelineResponseSchema, type TimelineResponse } from "./timeline";
 
 /** The typed request function `createApiClient` hands to this file. */
 export type Requester = <S extends z.ZodType>(
@@ -35,5 +36,6 @@ export function progressMethods(request: Requester) {
     consistency: (from?: string, to?: string): Promise<ConsistencyResponse> =>
       request("GET", `/api/v1/stats/consistency${from && to ? `?from=${from}&to=${to}` : ""}`, consistencyResponseSchema),
     insights: (date?: string): Promise<InsightsResponse> => request("GET", `/api/v1/insights${date ? `?date=${date}` : ""}`, insightsResponseSchema),
+    timeline: (date?: string): Promise<TimelineResponse> => request("GET", `/api/v1/timeline${date ? `?date=${date}` : ""}`, timelineResponseSchema),
   };
 }

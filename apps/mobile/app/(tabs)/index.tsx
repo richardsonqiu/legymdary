@@ -1,7 +1,8 @@
 import { MEAL_TYPES, SKIPPABLE_MEALS, formatPretty, formatShort, kg, withBonus } from "@legymdary/shared";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { View } from "react-native";
-import { deviceToday, useActiveWorkout, useLastWorkouts, useRefreshAll, useToday } from "../../src/api/hooks";
+import { deviceToday, useActiveWorkout, useLastWorkouts, useRefreshAll, useTimeline, useToday } from "../../src/api/hooks";
+import { TimelineList } from "../../src/timeline/TimelineList";
 import { useAuth } from "../../src/auth";
 import { MEAL_LABEL } from "../../src/food/MealCard";
 import { useTheme } from "../../src/theme";
@@ -25,7 +26,8 @@ export default function Home() {
   const d = today.data;
   const lastWorkout = last.data?.workouts[0];
 
-  const all = useRefreshAll([today, active, last]);
+  const timeline = useTimeline();
+  const all = useRefreshAll([today, active, last, timeline]);
 
   return (
     <Screen
@@ -82,6 +84,10 @@ export default function Home() {
           onPress={() => router.navigate("/train")}
         />
       ) : null}
+
+      <Section title="Today so far" action="Full timeline ›" onAction={() => router.push("/timeline" as Href)}>
+        {timeline.data ? <TimelineList data={timeline.data} limit={3} /> : timeline.loading ? <SkeletonRows count={2} height={88} /> : null}
+      </Section>
 
       <Section title="Last workout" action="Train ›" onAction={() => router.navigate("/train")}>
         {lastWorkout ? (

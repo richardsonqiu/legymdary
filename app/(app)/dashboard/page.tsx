@@ -33,6 +33,8 @@ import { scheduleGarminSync } from "@/lib/garmin/background";
 import { scheduleOuraSync } from "@/lib/oura/background";
 import { NudgePopup } from "@/components/nudge/NudgePopup";
 import { RhythmReadyCard } from "@/components/meal/RhythmReadyCard";
+import { Timeline } from "@/components/timeline/Timeline";
+import { getTimeline } from "@/lib/services/timeline";
 import { nudgeFrom } from "@/lib/nudge-data";
 import { getSessionUser, userToday } from "@/lib/session";
 
@@ -80,6 +82,7 @@ export default async function DashboardPage() {
   const { card, noSleepLastNight } = user?.id
     ? await homeRecovery(user.id, energy, serverToday)
     : { card: null, noSleepLastNight: false };
+  const timeline = user?.id ? await getTimeline(user.id, serverToday, serverToday, { card }) : null;
   const todayGarmin =
     energy.garminDays.find((d) => d.date === serverToday) ?? null;
   const todayFood = foodTotals.find((d) => d.date === serverToday);
@@ -203,6 +206,21 @@ export default async function DashboardPage() {
       />
 
       {card?.sleep && <SleepSummaryCard s={card.sleep} compact />}
+
+      {timeline && (
+        <section>
+          <SectionTitle
+            action={
+              <Link href="/timeline" transitionTypes={["nav-forward"]} className="text-xs text-zinc-400">
+                Full timeline →
+              </Link>
+            }
+          >
+            Today so far
+          </SectionTitle>
+          <Timeline data={timeline} limit={3} />
+        </section>
+      )}
 
       <NudgePopup nudge={nudgeFrom(energy, serverToday)} />
       {energy.review?.decision === "pending" && energy.review.suggested != null && (
