@@ -20,7 +20,8 @@
     "db:seed:demo": "tsx db/seed-demo.ts",
     "db:reset": "tsx db/reset.ts",
     "db:reset-remote": "tsx db/reset-remote.ts",
-    "setup": "tsx db/migrate.ts && tsx db/seed.ts"
+    "setup": "tsx db/migrate.ts && tsx db/seed.ts",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
@@ -54,6 +55,7 @@
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
+    "patch-package": "^8.0.1",
     "tailwindcss": "^4",
     "tsx": "^4.22.4",
     "typescript": "^5"
