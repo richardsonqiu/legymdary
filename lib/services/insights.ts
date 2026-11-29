@@ -1,14 +1,20 @@
 import type { InsightsResponse } from "@legymdary/shared";
-import { buildAnalysis, latestDataDate } from "@/lib/analysis/service";
+import { buildAnalysis } from "@/lib/analysis/service";
+import { getEnergyContext } from "@/lib/energy-data";
+import { recoveryDay, recoverySources } from "./home-recovery";
 import { userToday } from "@/lib/session";
 import { addDaysStr } from "@legymdary/shared";
 import { UserError } from "./util";
 
 /** The day card and 30-day series the web Insights page shows, as a compact DTO (the AI brief is not included). */
 export async function insightsDto(userId: string, requested: string | null): Promise<InsightsResponse> {
+  const today = await userToday();
   // A day further ahead than tomorrow has no data and would scan the whole history for nothing.
-  if (requested && requested > addDaysStr(await userToday(), 1)) throw new UserError("Invalid date");
-  const latest = await latestDataDate(userId);
+  if (requested && requested > addDaysStr(today, 1)) throw new UserError("Invalid date");
+  const energy = await getEnergyContext();
+  const day = await recoveryDay(userId, energy, today);
+  // Open on today (or last night while today's sync is pending), like Home; never an older day as if current.
+  const latest = day.date;
   const date = requested ?? latest;
   const { card, series } = await buildAnalysis(userId, date);
   const n = card.lastNight;
@@ -17,6 +23,10 @@ export async function insightsDto(userId: string, requested: string | null): Pro
   return {
     date,
     latest,
+    today,
+    lastNight: day.lastNight,
+    todaySynced: day.todaySynced,
+    sources: recoverySources(energy),
     hasWearableData: card.coverage.garminDays + card.coverage.sleepDays + card.coverage.hrvDays > 0,
     readiness: r
       ? {

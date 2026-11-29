@@ -58,8 +58,16 @@ export const insightsSeriesPointSchema = z.object({
 
 export const insightsResponseSchema = z.object({
   date: ymdSchema,
-  /** Newest day with sleep or daily data, else today. The page opens here. */
+  /** The day the page opens on and the newest it can show: today, or last night while today's sync is pending (same as Home). */
   latest: ymdSchema,
+  /** Today in the user's time zone. */
+  today: ymdSchema,
+  /** Newest day with a night of sleep (may be older than `latest`). */
+  lastNight: ymdSchema,
+  /** Today's daily data has synced from a watch, ring or phone. */
+  todaySynced: z.boolean(),
+  /** Connected sleep/recovery sources, e.g. ["Garmin", "Oura"]. */
+  sources: z.array(z.string()),
   /** Any watch, ring or health data in the last four months. */
   hasWearableData: z.boolean(),
   readiness: insightsReadinessSchema.nullable(),

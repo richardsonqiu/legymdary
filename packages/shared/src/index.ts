@@ -36,3 +36,4 @@ export * from "./health/batch";
 export * from "./health/types";
 export * from "./logo";
 export * from "./food-tone";
+export * from "./recovery-message";
