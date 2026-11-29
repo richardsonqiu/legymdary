@@ -1,8 +1,8 @@
-import type { HomeScores, TodayResponse } from "@legymdary/shared";
+import { foodTone, type HomeScores, type TodayResponse } from "@legymdary/shared";
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useTheme } from "../theme";
-import { Card, FactorChip, Logo, Pill, ScoreRing, Text, TickBar, toneWord } from "../ui";
+import { Card, FactorChip, Logo, Pill, ScoreRing, Text, TickBar, toneWord, useTones } from "../ui";
 
 const ADVICE: Record<"push" | "normal" | "easy", string> = {
   push: "Good day for a hard session.",
@@ -56,7 +56,11 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
   const t = useTheme();
   const s: HomeScores | null | undefined = d.scores;
   const target = d.targets?.calories ? d.targets.calories + d.bonus : null;
+  const tones = useTones();
   const fuelPct = target ? (d.eaten.calories / target) * 100 : null;
+  // Under target is fine (the day isn't over, and a cut should end a bit under); only over is flagged.
+  const fuelTone = fuelPct == null ? null : foodTone(fuelPct);
+  const fuelColor = fuelTone === "wayOver" ? tones.rose : fuelTone === "over" ? tones.warn : fuelTone === "ok" ? tones.good : undefined;
   const steps = s?.steps ?? d.steps;
   const r = s?.readiness ?? null;
   const hero = r ? r.score : fuelPct != null ? Math.min(100, Math.round(fuelPct)) : null;
@@ -78,7 +82,7 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
           label="Sleep"
           onPress={() => router.navigate("/insights")}
         />
-        <ScoreRing value={fuelPct} display={fuelPct == null ? "–" : `${Math.round(fuelPct)}%`} label="Food" onPress={() => router.navigate("/food")} />
+        <ScoreRing value={fuelPct} display={fuelPct == null ? "–" : `${Math.round(fuelPct)}%`} label="Food" color={fuelColor} onPress={() => router.navigate("/food")} />
         <ScoreRing
           value={steps != null ? (steps / (s?.stepGoal ?? 8000)) * 100 : null}
           display={steps == null ? "–" : steps >= 10000 ? `${Math.round(steps / 1000)}k` : `${(steps / 1000).toFixed(1)}k`}
