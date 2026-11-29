@@ -23,6 +23,8 @@ export const useExercises = () => useApi(KEYS.exercises, (api) => api.exercises(
 export const useTemplates = () => useApi(KEYS.templates, (api) => api.templates());
 /** Best estimated 1RM per exercise. Keyed under workouts so logging a set refreshes it. */
 export const usePrs = () => useApi(`${KEYS.workout}:prs`, (api) => api.prs());
+/** Synced watch / phone workouts. Keyed under workouts; a health sync refreshes everything. */
+export const useActivities = (days = 30) => useApi(`${KEYS.workout}:activities:${days}`, (api) => api.activities(days));
 
 /** Meal photo source with the bearer header, or null while loading. */
 export function useMealPhoto(id: number, enabled: boolean) {

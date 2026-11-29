@@ -125,3 +125,22 @@ export type PrDto = z.infer<typeof prDtoSchema>;
 /** GET /api/v1/prs: best estimated 1RM per exercise, best first. */
 export const prsResponseSchema = z.object({ prs: z.array(prDtoSchema) });
 export type PrsResponse = z.infer<typeof prsResponseSchema>;
+
+/** A watch, ring or phone workout (Garmin, Apple Health, Health Connect, Oura), as the web's Activities list shows it. */
+export const activityDtoSchema = z.object({
+  activityId: z.string(),
+  date: ymdSchema,
+  startTimeLocal: z.string().nullable(),
+  name: z.string(),
+  type: z.string().nullable(),
+  durationSec: z.number().nullable(),
+  calories: z.number().nullable(),
+  avgHr: z.number().nullable(),
+  distanceM: z.number().nullable(),
+  /** "garmin" | "apple" | "health_connect" | "oura", from the id prefix. */
+  source: z.string(),
+});
+export type ActivityDto = z.infer<typeof activityDtoSchema>;
+/** GET /api/v1/activities?days=30 (1..365): newest first. */
+export const activitiesResponseSchema = z.object({ activities: z.array(activityDtoSchema) });
+export type ActivitiesResponse = z.infer<typeof activitiesResponseSchema>;

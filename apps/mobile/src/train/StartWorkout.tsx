@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { View } from "react-native";
 import { deviceToday, useLastWorkouts, useMutation, useTemplates, useWorkoutActions } from "../api/hooks";
 import { usePlan } from "../api/progress";
+import { Activities } from "./Activities";
 import { Button, Card, EmptyState, ListRow, QueryBoundary, Section, Segmented, SkeletonRows, StaleBanner, Text, TextField, confirm } from "../ui";
 
 const DAY_OPTIONS = [
@@ -92,6 +93,8 @@ export function StartWorkout({ history, templates }: { history: ReturnType<typeo
         <TextField label="Workout name" value={name} onChangeText={setName} placeholder="e.g. Push day" maxLength={200} />
         <Button title="Start workout" variant="secondary" loading={isBusy("new")} disabled={starting} onPress={() => void run("new", () => actions.createWorkout(name.trim() || "Workout", deviceToday()))} />
       </Card>
+
+      <Activities />
 
       <Section title="History">
         <StaleBanner error={history.hasData ? history.error : null} onRetry={() => void history.refresh()} />

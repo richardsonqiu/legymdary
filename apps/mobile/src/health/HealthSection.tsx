@@ -3,10 +3,14 @@ import { AppState, Linking, Platform, View } from "react-native";
 import { errorMessage, invalidate, useMutation } from "../api/hooks";
 import { useAuth } from "../auth";
 import { Button, Card, StaleBanner, Text, confirm, useToast } from "../ui";
+import { formatPretty } from "@legymdary/shared";
 import { getPermissionState, healthName, missingPermissions, requestPermissions, sync, type PermissionState } from "./health";
 import { getLastSync } from "./sync";
 
 const SOURCE = Platform.OS === "ios" ? "apple" : "health_connect";
+/** Apple Health keeps years of data and is imported in full; Health Connect only keeps about 30 days. */
+const FULL_HISTORY = Platform.OS === "ios";
+const RESYNC_LABEL = FULL_HISTORY ? "Re-import all history" : "Resync last 30 days";
 const HEALTH_CONNECT_STORE = "market://details?id=com.google.android.apps.healthdata";
 const HEALTH_CONNECT_WEB = "https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata";
 
@@ -31,6 +35,7 @@ export function HealthSection() {
   const syncing = isBusy("sync") || isBusy("resync");
   // Set as soon as the confirm sheet closes: the system permission screen can take seconds to open.
   const [connecting, setConnecting] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -55,18 +60,24 @@ export function HealthSection() {
       if (!userId) return;
       setError(null);
       try {
-        const r = await sync(api, userId, { full: key === "resync" });
+        const r = await sync(api, userId, {
+          full: key === "resync" && !FULL_HISTORY,
+          history: key === "resync" && FULL_HISTORY,
+          onProgress: (p) => setProgress(`Importing your history: back to ${formatPretty(p.from)}${p.workouts ? ` · ${p.workouts} workouts so far` : ""}`),
+        });
         if (r.empty) {
           // Denied HealthKit reads come back empty, so an empty read is shown as a likely denial.
           setDenied(true);
-          setError(`No health data was found. If you did not allow access, turn it on in ${Platform.OS === "ios" ? "Settings > Health > Data Access" : "Health Connect"}, then tap "Resync last 30 days".`);
+          setError(`No health data was found. If you did not allow access, turn it on in ${Platform.OS === "ios" ? "Settings > Health > Data Access" : "Health Connect"}, then tap "${RESYNC_LABEL}".`);
         } else {
           setDenied(false);
           invalidate(); // Home, Progress and Food read what was just stored
-          toast.show(`Synced ${r.days} days, ${r.sleep} nights, ${r.workouts} workouts`);
+          toast.show(`Synced ${r.days} days, ${r.sleep} nights, ${r.workouts} workouts${r.from < r.to ? ` (${formatPretty(r.from)} to ${formatPretty(r.to)})` : ""}`);
         }
       } catch (e) {
         setError(errorMessage(e));
+      } finally {
+        setProgress(null);
       }
       await refresh();
     });
@@ -111,7 +122,7 @@ export function HealthSection() {
         </Text>
         {syncing ? (
           <Text variant="label" tone="info" accessibilityLiveRegion="polite">
-            Syncing...
+            {progress ?? "Syncing..."}
           </Text>
         ) : null}
         {state === "granted" && missing.length > 0 ? (
@@ -133,7 +144,7 @@ export function HealthSection() {
         {state === "granted" ? (
           <>
             <Button title={syncing ? "Syncing..." : "Sync now"} variant="secondary" onPress={() => void runSync("sync")} loading={isBusy("sync")} disabled={syncing} accessibilityLabel={syncing ? "Syncing" : "Sync now"} />
-            <Button title="Resync last 30 days" variant="ghost" onPress={() => void runSync("resync")} loading={isBusy("resync")} disabled={syncing} />
+            <Button title={RESYNC_LABEL} variant="ghost" onPress={() => void runSync("resync")} loading={isBusy("resync")} disabled={syncing} />
           </>
         ) : null}
       </Card>
