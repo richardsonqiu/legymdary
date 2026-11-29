@@ -14,11 +14,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "One Up: one better than yesterday",
+    default: "One Up: 1% better every day",
     template: "%s · One Up",
   },
   description:
-    "One more rep, one better than yesterday. Training, food and recovery in one place.",
+    "One more rep, 1% better every day. Training, food and recovery in one place.",
   applicationName: "One Up",
   icons: {
     icon: [

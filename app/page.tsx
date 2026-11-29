@@ -35,7 +35,7 @@ export default function LandingPage() {
           <h1 className="mt-3 max-w-md text-[40px] font-semibold leading-[1.04] tracking-tight text-paper sm:text-6xl">
             One more rep.
             <br />
-            One better than yesterday.
+            1% better than yesterday.
           </h1>
           <p className="mt-4 max-w-sm text-base text-paper/80">
             Your training, food and recovery in one calm daily view.
