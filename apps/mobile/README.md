@@ -10,6 +10,27 @@ From the repo root, `npm ci` once. Then in `apps/mobile`:
 - A dev build is required (`expo-dev-client`); Expo Go will not work once HealthKit / Health Connect land. Build with EAS or `expo run:ios` / `expo run:android` (needs Xcode / Android SDK).
 - `EXPO_PUBLIC_API_URL` sets the API origin. Default: `https://legymdary.vercel.app`. For a local web server use your LAN address, not `localhost`.
 
+## Building for iOS
+
+Xcode only runs on macOS. Without a Mac, use EAS Build (Expo's cloud Macs). You need an Apple Developer account ($99/year) to install on a real iPhone.
+
+One-time setup, in `apps/mobile`:
+
+1. `npx eas-cli login` (Expo account, free).
+2. `npx eas-cli init` links the project and writes `extra.eas.projectId` into `app.json`. Commit that change.
+3. `npx eas-cli device:create` registers your iPhone (open the link on the phone) for internal builds.
+
+Build profiles are in `eas.json`:
+
+- `npx eas-cli build -p ios --profile development`: dev client for your registered iPhone. EAS asks to sign in to Apple and creates the certificate and provisioning profile for you. Install it from the QR code/link, then run `npm start` and open the app.
+- `--profile development-simulator`: the same for the iOS Simulator (needs a Mac, but no Apple account).
+- `--profile preview`: standalone internal build (JS bundled in, no Metro needed).
+- `--profile production`, then `npx eas-cli submit -p ios`: App Store / TestFlight.
+
+On a Mac with Xcode instead: install Xcode from the App Store, `sudo xcode-select -s /Applications/Xcode.app`, `brew install cocoapods`, then `npm run ios` (runs prebuild + pod install and opens the Simulator; `npm run ios -- --device` for a plugged-in iPhone). `ios/` is generated, don't commit it.
+
+HealthKit needs the HealthKit capability on the App ID; EAS adds it from the `react-native-health` plugin entitlements when it syncs capabilities.
+
 ## What is here
 
 - `app/login.tsx`: email + password via `POST /api/v1/auth/login`. Continue with Google uses @react-native-google-signin/google-signin (needs a dev build; hidden in Expo Go and web), sends the ID token to `POST /api/v1/auth/google`, and stores the returned token like email login. The Google account must have signed in on the web once (the server matches by Google `sub` only). Client IDs are in `app.json` under `extra.google`; the iOS URL scheme is in the plugin entry. The Android client is matched by Google from package name + SHA-1.
