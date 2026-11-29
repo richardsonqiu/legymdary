@@ -1,6 +1,8 @@
 # One Up freemium plan: Free vs Pro
 
-**Status:** a proposal, nothing built yet.
+**Status:** parked. One Up is in beta: everything is open, and the landing
+page says "Beta" with no pricing. Come back to this plan after the beta,
+once there's real usage data to pick the limits with. Nothing here is built.
 
 **Goal:** a free version people use every day and tell friends about, and a
 paid tier that's clearly worth paying for once the habit is formed.
