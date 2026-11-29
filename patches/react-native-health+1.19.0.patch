@@ -1,0 +1,46 @@
+diff --git a/node_modules/react-native-health/RCTAppleHealthKit/RCTAppleHealthKit.m b/node_modules/react-native-health/RCTAppleHealthKit/RCTAppleHealthKit.m
+index e8ddce1..eb675aa 100644
+--- a/node_modules/react-native-health/RCTAppleHealthKit/RCTAppleHealthKit.m
++++ b/node_modules/react-native-health/RCTAppleHealthKit/RCTAppleHealthKit.m
+@@ -841,7 +841,9 @@ -(void)startObserving {
+ - (void)emitEventInternal:(NSNotification *)notification {
+   if (self.hasListeners) {
+     self.callableJSModules = [RCTAppleHealthKit sharedJsModule];
++#ifndef RCT_REMOVE_LEGACY_ARCH
+     [self.callableJSModules setBridge:self.bridge];
++#endif
+     [self sendEventWithName:notification.name
+                    body:notification.userInfo];
+   }
+diff --git a/node_modules/react-native-health/index.js b/node_modules/react-native-health/index.js
+index 06e5105..695b985 100644
+--- a/node_modules/react-native-health/index.js
++++ b/node_modules/react-native-health/index.js
+@@ -2,13 +2,19 @@ import { Activities, Observers, Permissions, Units } from './src/constants'
+ 
+ const { AppleHealthKit } = require('react-native').NativeModules
+ 
+-export const HealthKit = Object.assign({}, AppleHealthKit, {
+-  Constants: {
+-    Activities,
+-    Observers,
+-    Permissions,
+-    Units,
+-  },
+-})
++const Constants = {
++  Activities,
++  Observers,
++  Permissions,
++  Units,
++}
++
++// New architecture: native module methods are not own enumerable properties,
++// so Object.assign({}, AppleHealthKit) dropped them all. Forward lookups instead.
++export const HealthKit = AppleHealthKit
++  ? new Proxy(AppleHealthKit, {
++      get: (target, prop) => (prop === 'Constants' ? Constants : target[prop]),
++    })
++  : { Constants }
+ 
+ module.exports = HealthKit
