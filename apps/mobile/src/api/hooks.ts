@@ -14,11 +14,17 @@ export const useToday = (date?: string) => useApi(`${KEYS.today}:${date ?? "now"
 export const useTimeline = (date?: string) => useApi(`${KEYS.today}:timeline:${date ?? "now"}`, (api) => api.timeline(date));
 export const useMeals = (date: string) => useApi(`${KEYS.meals}:${date}`, (api) => api.meals(date));
 export const useRecentMeals = (limit = 6) => useApi(`${KEYS.recent}:${limit}`, (api) => api.recentMeals(limit));
+/** My menu (saved meals). Keyed under "recent" so food writes refresh it. */
+export const useMenu = () => useApi(`${KEYS.recent}:menu`, (api) => api.menu());
 export const useActiveWorkout = () => useApi(`${KEYS.workout}:active`, (api) => api.activeWorkout());
 export const useLastWorkouts = (limit = 1) => useApi(`${KEYS.workout}:last:${limit}`, (api) => api.workouts(limit));
 export const useWorkout = (id: number) => useApi(`${KEYS.workout}:one:${id}`, (api) => api.workout(id));
 export const useExercises = () => useApi(KEYS.exercises, (api) => api.exercises());
 export const useTemplates = () => useApi(KEYS.templates, (api) => api.templates());
+/** Best estimated 1RM per exercise. Keyed under workouts so logging a set refreshes it. */
+export const usePrs = () => useApi(`${KEYS.workout}:prs`, (api) => api.prs());
+/** Synced watch / phone workouts. Keyed under workouts; a health sync refreshes everything. */
+export const useActivities = (days = 30) => useApi(`${KEYS.workout}:activities:${days}`, (api) => api.activities(days));
 
 /** Meal photo source with the bearer header, or null while loading. */
 export function useMealPhoto(id: number, enabled: boolean) {
@@ -52,6 +58,9 @@ export function useFoodActions() {
     relogMeal: (id: number, date: string, mealType?: string) => done(api.relogMeal(id, { date, mealType })),
     skipMeal: (date: string, mealType: string) => done(api.skipMeal({ date, mealType })),
     unskipMeal: (date: string, mealType: string) => done(api.unskipMeal({ date, mealType })),
+    pinMeal: (mealId: number) => done(api.pinMeal({ mealId })),
+    removeMenuItem: (id: number) => done(api.removeMenuItem(id)),
+    logMenuItem: (id: number, date: string, mealType: string) => done(api.logMenuItem(id, { date, mealType })),
   };
 }
 
@@ -75,5 +84,11 @@ export function useWorkoutActions() {
     logSet: (workoutExerciseId: number, set: LogSetRequest) => done(api.logSet(workoutExerciseId, set)),
     deleteSet: (id: number) => done(api.deleteSet(id)),
     createExercise: (e: CreateExerciseRequest) => api.createExercise(e).then((r) => (invalidate(KEYS.exercises), r)),
+    repeatLast: () => done(api.repeatLastWorkout()),
+    update: (id: number, body: { name?: string; notes?: string | null }) => done(api.updateWorkout(id, body)),
+    saveTemplate: (workoutId: number, name: string) => api.saveTemplate({ workoutId, name }).then((r) => (invalidate(KEYS.templates), r)),
+    deleteTemplate: (id: number) => api.deleteTemplate(id).then((r) => (invalidate(KEYS.templates), r)),
+    /** Also moves the recommended session, which reads the plan. */
+    setTrainingDays: (days: number | null) => api.setTrainingDays({ days }).then((r) => (invalidate("plan"), invalidate(KEYS.workout), r)),
   };
 }

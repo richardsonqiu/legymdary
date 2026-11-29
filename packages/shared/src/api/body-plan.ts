@@ -80,6 +80,31 @@ export const planDtoSchema = z.object({
 });
 export type PlanDto = z.infer<typeof planDtoSchema>;
 
+/** One weekly (or monthly) target review: a suggested new calorie target to accept or keep. */
+export const targetReviewDtoSchema = z.object({
+  id: z.number(),
+  periodStart: ymdSchema,
+  cadence: z.string(),
+  current: z.number(),
+  suggested: z.number().nullable(),
+  applied: z.number().nullable(),
+  /** pending | updated | kept | auto | no_change | not_enough_data | too_early */
+  decision: z.string(),
+  trendKgWeek: z.number().nullable(),
+  loggedDays: z.number(),
+  avgIntake: z.number().nullable(),
+  avgBurn: z.number().nullable(),
+});
+export type TargetReviewDto = z.infer<typeof targetReviewDtoSchema>;
+
+/** The one popup the web would show now (see shared/nudges.ts). "burn" offers eating part of a big-burn day back. */
+export const nudgeDtoSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("burn"), id: z.string(), extra: z.number(), earned: z.number(), monthCount: z.number(), claimed: z.number(), canClaim: z.boolean() }),
+  z.object({ kind: z.literal("onTrack"), id: z.string(), weekBalance: z.number(), kgChange: z.number().nullable(), streak: z.number(), direction: z.enum(["lose", "gain"]) }),
+  z.object({ kind: z.literal("offTrack"), id: z.string(), overDays: z.number(), of: z.number(), avgOver: z.number(), direction: z.enum(["lose", "gain"]), lowActivity: z.boolean() }),
+]);
+export type NudgeDto = z.infer<typeof nudgeDtoSchema>;
+
 /** GET /api/v1/plan */
 export const planResponseSchema = z.object({
   goals: goalsDtoSchema.nullable(),
@@ -89,8 +114,21 @@ export const planResponseSchema = z.object({
   targetMode: z.enum(["steady", "adaptive"]),
   weight: z.number().nullable(),
   bodyFat: z.number().nullable(),
+  /** This period's target review, the last few, and when the next one is due. Optional: older servers leave them out. */
+  review: targetReviewDtoSchema.nullable().optional(),
+  reviewHistory: z.array(targetReviewDtoSchema).optional(),
+  reviewCadence: z.enum(["weekly", "monthly"]).optional(),
+  nextReview: ymdSchema.optional(),
+  nudge: nudgeDtoSchema.nullable().optional(),
 });
 export type PlanResponse = z.infer<typeof planResponseSchema>;
+
+export const reviewDecisionRequestSchema = z.object({ choice: z.enum(["updated", "kept"]) });
+export type ReviewDecisionRequest = z.infer<typeof reviewDecisionRequestSchema>;
+export const reviewCadenceRequestSchema = z.object({ cadence: z.enum(["weekly", "monthly"]) });
+export type ReviewCadenceRequest = z.infer<typeof reviewCadenceRequestSchema>;
+export const burnBonusRequestSchema = z.object({ amount: z.number().positive().max(2000) });
+export type BurnBonusRequest = z.infer<typeof burnBonusRequestSchema>;
 
 export const consistencyDaySchema = z.object({
   date: ymdSchema,

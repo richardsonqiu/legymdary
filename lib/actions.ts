@@ -11,26 +11,18 @@ import {
   garminConnections,
   garminDatasets,
   garminRaw,
-  goals,
-  meals,
-  templateExercises,
-  templates,
-  workoutExercises,
   workouts,
-  savedMeals,
   sheetImports,
   sourceDaily,
   ouraConnections,
-  dailyTargets,
-  targetReviews,
 } from "@/db/schema";
 import type { MealAnalysis } from "@/lib/food-ai";
 import { exchangeKey, GarminError } from "@/lib/garmin/client";
 import { decryptSecret, encryptSecret } from "@/lib/garmin/crypto";
-import { askAboutDay, generateDailyReport, type Report } from "@/lib/analysis/report";
+import type { Report } from "@/lib/analysis/report";
 import { extractBodyScans, type ExtractedScan } from "@/lib/body-scan-ai";
 import { runGarminImport, type ImportStatus } from "@/lib/garmin/raw-import";
-import { ahBatchSchema, MEAL_TYPES, parseItems, qualityFromItems } from "@legymdary/shared";
+import { ahBatchSchema } from "@legymdary/shared";
 import {
   deleteAppleHealthData,
   recordAppleHealthImport,
@@ -47,11 +39,11 @@ import { requireUserId, userToday } from "@/lib/session";
 import { rateLimit, tooMany } from "@/lib/rate-limit";
 import * as bodySvc from "@/lib/services/body";
 import * as foodSvc from "@/lib/services/food";
+import * as insightsSvc from "@/lib/services/insights";
 import * as planSvc from "@/lib/services/plan";
 import * as workoutsSvc from "@/lib/services/workouts";
-import { DATE_RE, DAY, HOUR, IMAGE_DATA_URL_RE, clip, clockMinutes, numOrNull, safeDate, RateLimitError } from "@/lib/services/util";
-import { clearSkip, defaultEatenAt, mealValues, type MealInput } from "@/lib/services/food";
-import { assertOwnsWorkout } from "@/lib/services/workouts";
+import { DAY, HOUR, IMAGE_DATA_URL_RE, clip, numOrNull, safeDate, RateLimitError } from "@/lib/services/util";
+import type { MealInput } from "@/lib/services/food";
 
 function revalidateAll() {
   for (const p of [
@@ -325,101 +317,32 @@ export async function unskipMeal(input: { date: string; mealType: string }): Pro
 
 /* ---------------- My menu (pinned meals) ---------------- */
 
-const MENU_LIMIT = 40;
-
-async function menuIsFull(userId: string) {
-  const [{ n }] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(savedMeals)
-    .where(eq(savedMeals.userId, userId));
-  return Number(n) >= MENU_LIMIT;
-}
-
 /** Pins a logged meal to My menu (skips it if the same meal is already there). */
 export async function pinMeal(mealId: number): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  const [src] = await db
-    .select()
-    .from(meals)
-    .where(and(eq(meals.id, mealId), eq(meals.userId, userId)))
-    .limit(1);
-  if (!src) return { error: "Meal not found." };
-  const [dupe] = await db
-    .select({ id: savedMeals.id })
-    .from(savedMeals)
-    .where(and(eq(savedMeals.userId, userId), eq(savedMeals.name, src.name), eq(savedMeals.calories, src.calories)))
-    .limit(1);
-  if (dupe) return { ok: true };
-  if (await menuIsFull(userId)) return { error: `My menu holds up to ${MENU_LIMIT} items. Remove one first.` };
-  await db.insert(savedMeals).values({
-    userId,
-    name: src.name,
-    calories: src.calories,
-    protein: src.protein,
-    carbs: src.carbs,
-    fat: src.fat,
-    items: src.items,
-    photo: src.photo,
-    aiEstimated: src.aiEstimated,
-  });
+  const r = await foodSvc.pinMeal(userId, mealId);
   revalidateAll();
-  return { ok: true };
+  return r;
 }
 
 /** Creates a My menu item from scratch (name, items and numbers). */
 export async function saveMenuItem(input: Omit<MealInput, "date" | "mealType"> & { photo?: string | null }): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  const vals = mealValues({ ...input, date: "2000-01-01", mealType: "snack" });
-  if (await menuIsFull(userId)) return { error: `My menu holds up to ${MENU_LIMIT} items. Remove one first.` };
-  const photo = input.photo && IMAGE_DATA_URL_RE.test(input.photo) && input.photo.length <= 300_000 ? input.photo : null;
-  await db.insert(savedMeals).values({
-    userId,
-    name: vals.name,
-    calories: vals.calories,
-    protein: vals.protein,
-    carbs: vals.carbs,
-    fat: vals.fat,
-    items: vals.items,
-    photo,
-    aiEstimated: vals.aiEstimated,
-  });
+  const r = await foodSvc.saveMenuItem(userId, input);
   revalidateAll();
-  return { ok: true };
+  return r;
 }
 
 export async function removeMenuItem(id: number): Promise<void> {
   const userId = await requireUserId();
-  await db.delete(savedMeals).where(and(eq(savedMeals.id, id), eq(savedMeals.userId, userId)));
+  await foodSvc.removeMenuItem(userId, id);
   revalidateAll();
 }
 
 /** Logs a My menu item as a meal on a day. No AI call. */
 export async function logMenuItem(input: { id: number; date: string; mealType: string }): Promise<void> {
   const userId = await requireUserId();
-  if (!DATE_RE.test(input.date ?? "")) throw new Error("Invalid date.");
-  const [src] = await db
-    .select()
-    .from(savedMeals)
-    .where(and(eq(savedMeals.id, input.id), eq(savedMeals.userId, userId)))
-    .limit(1);
-  if (!src) throw new Error("Menu item not found.");
-  const mealType = (MEAL_TYPES as readonly string[]).includes(input.mealType) ? input.mealType : "snack";
-  await db.insert(meals).values({
-    userId,
-    date: input.date,
-    mealType,
-    name: src.name,
-    calories: src.calories,
-    protein: src.protein,
-    carbs: src.carbs,
-    fat: src.fat,
-    items: src.items,
-    photo: src.photo,
-    aiEstimated: src.aiEstimated,
-    ...qualityFromItems(parseItems(src.items)),
-    eatenAt: await defaultEatenAt(input.date, mealType),
-  });
-  await clearSkip(userId, input.date, mealType);
+  await foodSvc.logMenuItem(userId, input);
   revalidateAll();
 }
 
@@ -472,34 +395,9 @@ export async function saveWorkoutAsTemplate(
   name: string,
 ): Promise<{ id: number } | { error: string }> {
   const userId = await requireUserId();
-  await assertOwnsWorkout(userId, workoutId);
-  const clean = name?.trim().slice(0, 80);
-  if (!clean) return { error: "Give the template a name." };
-
-  const wes = await db.query.workoutExercises.findMany({
-    where: eq(workoutExercises.workoutId, workoutId),
-    orderBy: (f, ops) => ops.asc(f.position),
-    with: { sets: true },
-  });
-  if (!wes.length) return { error: "Add at least one exercise first." };
-
-  const [row] = await db
-    .insert(templates)
-    .values({ userId, name: clean })
-    .returning({ id: templates.id });
-  await db.insert(templateExercises).values(
-    wes.map((we, i) => {
-      const working = we.sets.filter((s) => !s.isWarmup).length;
-      return {
-        templateId: row.id,
-        exerciseId: we.exerciseId,
-        position: i,
-        targetSets: working || null,
-      };
-    }),
-  );
+  const r = await workoutsSvc.saveWorkoutAsTemplate(userId, workoutId, name);
   revalidateAll();
-  return { id: row.id };
+  return r;
 }
 
 export async function startWorkoutFromTemplate(
@@ -514,14 +412,7 @@ export async function startWorkoutFromTemplate(
 
 export async function deleteTemplate(id: number): Promise<void> {
   const userId = await requireUserId();
-  const [tpl] = await db
-    .select({ id: templates.id })
-    .from(templates)
-    .where(and(eq(templates.id, id), eq(templates.userId, userId)))
-    .limit(1);
-  if (!tpl) return;
-  await db.delete(templateExercises).where(eq(templateExercises.templateId, id));
-  await db.delete(templates).where(eq(templates.id, id));
+  await workoutsSvc.deleteTemplate(userId, id);
   revalidateAll();
 }
 
@@ -699,10 +590,7 @@ export async function generateReportAction(
   date: string,
 ): Promise<{ ok: true; report: Report; model: string } | { ok: false; error: string }> {
   const userId = await requireUserId();
-  const d = safeDate(date);
-  const limit = await rateLimit(`ai:report:${userId}`, 12, DAY);
-  if (!limit.ok) return { ok: false, error: "Daily report limit reached. Try again tomorrow." };
-  const res = await generateDailyReport(userId, d);
+  const res = await insightsSvc.makeReport(userId, date);
   revalidatePath("/insights");
   return res;
 }
@@ -712,11 +600,7 @@ export async function askAboutDayAction(
   question: string,
 ): Promise<{ ok: true; answer: string } | { ok: false; error: string }> {
   const userId = await requireUserId();
-  const q = clip(question, 500);
-  if (q.length < 3) return { ok: false, error: "Type a question first." };
-  const limit = await rateLimit(`ai:qa:${userId}`, 30, DAY);
-  if (!limit.ok) return { ok: false, error: "Question limit reached for today." };
-  return askAboutDay(userId, safeDate(date), q);
+  return insightsSvc.askDay(userId, date, question);
 }
 
 /* ------------------------------------------------------------------ */
@@ -961,53 +845,33 @@ export async function setTargetMode(mode: string): Promise<{ ok: true } | { erro
 /** Steady mode: take the plan's current number as the new target (from today). */
 export async function relockTarget(): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  const res = await db.update(goals).set({ relockedAt: new Date(), updatedAt: new Date() }).where(eq(goals.userId, userId));
-  if (!res.rowsAffected) return { error: "Set your goal first." };
-  revalidateAll();
-  return { ok: true };
+  const r = await planSvc.relockTarget(userId);
+  if ("ok" in r) revalidateAll();
+  return r;
 }
 
 /** Steady target: after a big-burn day, eat part of it back (added to today's target only). */
 export async function claimBurnBonus(amount: number): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  if (!Number.isFinite(amount) || amount <= 0) return { error: "Nothing to add." };
-  const bonus = Math.min(600, Math.round(amount / 10) * 10);
-  const today = await userToday();
-  const res = await db
-    .update(dailyTargets)
-    .set({ bonus, updatedAt: new Date() })
-    .where(and(eq(dailyTargets.userId, userId), eq(dailyTargets.date, today)));
-  if (!res.rowsAffected) return { error: "Open the Food page once today first." };
-  revalidateAll();
-  return { ok: true };
+  const r = await planSvc.claimBurnBonus(userId, amount);
+  if ("ok" in r) revalidateAll();
+  return r;
 }
 
 /** Weekly or monthly target review. */
 export async function setReviewCadence(cadence: string): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  if (cadence !== "weekly" && cadence !== "monthly") return { error: "Unknown option." };
-  const res = await db.update(goals).set({ reviewCadence: cadence, updatedAt: new Date() }).where(eq(goals.userId, userId));
-  if (!res.rowsAffected) return { error: "Set your goal first." };
-  revalidateAll();
-  return { ok: true };
+  const r = await planSvc.setReviewCadence(userId, cadence);
+  if ("ok" in r) revalidateAll();
+  return r;
 }
 
 /** Answer a pending review: take the suggested target, or keep the current one. */
 export async function decideReview(id: number, choice: string): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  if (!Number.isInteger(id) || (choice !== "updated" && choice !== "kept")) return { error: "Unknown option." };
-  const [r] = await db
-    .select()
-    .from(targetReviews)
-    .where(and(eq(targetReviews.id, id), eq(targetReviews.userId, userId)))
-    .limit(1);
-  if (!r || r.decision !== "pending" || r.suggested == null) return { error: "This review was already answered." };
-  await db
-    .update(targetReviews)
-    .set({ decision: choice, applied: choice === "updated" ? r.suggested : null, decidedAt: new Date() })
-    .where(eq(targetReviews.id, id));
-  revalidateAll();
-  return { ok: true };
+  const r = await planSvc.decideReview(userId, id, choice);
+  if ("ok" in r) revalidateAll();
+  return r;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1017,12 +881,9 @@ export async function decideReview(id: number, choice: string): Promise<{ ok: tr
 /** Gym days a week for the recommended plan (2–6), or null to work it out from history. */
 export async function setTrainingDays(days: number | null): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  const v = days == null ? null : Math.round(days);
-  if (v != null && (v < 2 || v > 6)) return { error: "Pick 2 to 6 days." };
-  const res = await db.update(goals).set({ trainingDays: v, updatedAt: new Date() }).where(eq(goals.userId, userId));
-  if (!res.rowsAffected) await db.insert(goals).values({ userId, trainingDays: v }).onConflictDoNothing();
+  const r = await planSvc.setTrainingDays(userId, days);
   revalidatePath("/log");
-  return { ok: true };
+  return r;
 }
 
 /** Starts today's recommended session with its exercises and targets. */
@@ -1036,13 +897,7 @@ export async function startRecommendedWorkout(): Promise<{ id: number } | { erro
 /** Changes when a meal was eaten (and its meal type). */
 export async function setMealTime(input: { id: number; minutes: number; mealType?: string }): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  const minutes = clockMinutes(input.minutes);
-  if (!Number.isInteger(input.id) || minutes == null) return { error: "Pick a valid time." };
-  const mealType = input.mealType && (MEAL_TYPES as readonly string[]).includes(input.mealType) ? input.mealType : undefined;
-  await db
-    .update(meals)
-    .set(mealType ? { eatenAt: minutes, mealType } : { eatenAt: minutes })
-    .where(and(eq(meals.id, input.id), eq(meals.userId, userId)));
+  const r = await foodSvc.setMealTime(userId, input);
   revalidateAll();
-  return { ok: true };
+  return r;
 }

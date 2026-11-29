@@ -4,10 +4,13 @@ import { useBodyStats, useConsistency, usePlan } from "../../src/api/progress";
 import { HealthSection } from "../../src/health/HealthSection";
 import { ConsistencyCard } from "../../src/progress/Consistency";
 import { GoalSummary, GoalsSheet, PaceCard } from "../../src/progress/Plan";
+import { BurnBonusCard, RelockCard, ReviewCard } from "../../src/progress/Review";
 import { BodyTrend, WeighInForm, WeighInList } from "../../src/progress/WeighIns";
-import { EmptyState, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner } from "../../src/ui";
+import { useRouter } from "expo-router";
+import { EmptyState, ListRow, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner } from "../../src/ui";
 
 export default function Progress() {
+  const router = useRouter();
   const today = deviceToday();
   const body = useBodyStats();
   const plan = usePlan();
@@ -41,7 +44,10 @@ export default function Progress() {
           <QueryBoundary loading={false} error={plan.error} hasData={plan.hasData} onRetry={() => void plan.refresh()}>
             {plan.data ? (
               <>
+                <BurnBonusCard data={plan.data} />
                 <GoalSummary data={plan.data} today={today} onEdit={() => setEditing(true)} />
+                <RelockCard data={plan.data} />
+                <ReviewCard data={plan.data} />
                 <PaceCard data={plan.data} today={today} />
                 {editing ? <GoalsSheet visible goals={plan.data.goals} onClose={() => setEditing(false)} /> : null}
               </>
@@ -49,6 +55,8 @@ export default function Progress() {
           </QueryBoundary>
         )}
       </Section>
+
+      <ListRow title="Your recap" subtitle="Last week, last month or this year at a glance" onPress={() => router.push("/recap")} />
 
       <Section title="Consistency">
         {consistency.loading ? (

@@ -1,0 +1,39 @@
+import type { RecapResponse } from "@legymdary/shared";
+import { getMealNames } from "@/lib/queries";
+import { buildRecap, recapRange, type RecapPeriod } from "@/lib/recap";
+import { ok, route } from "@/lib/services/http";
+import { userToday } from "@/lib/session";
+
+/** The web's Recap numbers for ?p=week (default), month or year. */
+export const GET = route(async (request, { userId }) => {
+  const p = new URL(request.url).searchParams.get("p");
+  const period: RecapPeriod = p === "month" || p === "year" ? p : "week";
+  const today = await userToday();
+  const range = recapRange(period, today, null);
+  const r = await buildRecap(userId, range, today, await getMealNames(range.from, range.to));
+  const res: RecapResponse = {
+    range: { period: range.period, from: range.from, to: range.to, label: range.label },
+    hasData: r.hasData,
+    training: {
+      activeDays: r.training.activeDays,
+      days: r.training.days,
+      prevActiveDays: r.training.prevActiveDays,
+      sessions: r.training.sessions,
+      gymSessions: r.training.gymSessions,
+      minutes: r.training.minutes,
+      prevMinutes: r.training.prevMinutes,
+      kcal: r.training.kcal,
+      sets: r.training.sets,
+      volumeKg: r.training.volumeKg,
+      types: r.training.types,
+      longest: r.training.longest,
+      bestRhythm: r.training.bestRhythm,
+    },
+    prs: r.prs,
+    food: r.food,
+    sleep: { nights: r.sleep.nights, avgHours: r.sleep.avgHours, avgScore: r.sleep.avgScore, prevAvgHours: r.sleep.prevAvgHours },
+    steps: { total: r.steps.total, avgPerDay: r.steps.avgPerDay },
+    weight: r.weight,
+  };
+  return ok(res);
+});

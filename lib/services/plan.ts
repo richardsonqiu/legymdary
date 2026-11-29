@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { goals } from "@/db/schema";
+import { dailyTargets, goals, targetReviews } from "@/db/schema";
 import { ACTIVITY_LEVELS, addDaysStr } from "@legymdary/shared";
 import { DATE_RE, numOrNull } from "./util";
 import { userToday } from "@/lib/session";
@@ -86,4 +86,53 @@ export async function setGoalPace(userId: string,
 export async function setTargetMode(userId: string, mode: string): Promise<{ ok: true } | { error: string }> {  if (mode !== "steady" && mode !== "adaptive") return { error: "Unknown option." };
   const res = await db.update(goals).set({ targetMode: mode, updatedAt: new Date() }).where(eq(goals.userId, userId));
   if (!res.rowsAffected) return { error: "Set your goal first." };  return { ok: true };
+}
+
+/** Gym days a week for the recommended plan (2–6), or null to work it out from history. */
+export async function setTrainingDays(userId: string, days: number | null): Promise<{ ok: true } | { error: string }> {
+  const v = days == null ? null : Math.round(days);
+  if (v != null && (v < 2 || v > 6)) return { error: "Pick 2 to 6 days." };
+  const res = await db.update(goals).set({ trainingDays: v, updatedAt: new Date() }).where(eq(goals.userId, userId));
+  if (!res.rowsAffected) await db.insert(goals).values({ userId, trainingDays: v }).onConflictDoNothing();
+  return { ok: true };
+}
+
+/** Steady mode: take the plan's current number as the new target (from today). */
+export async function relockTarget(userId: string): Promise<{ ok: true } | { error: string }> {
+  const res = await db.update(goals).set({ relockedAt: new Date(), updatedAt: new Date() }).where(eq(goals.userId, userId));
+  if (!res.rowsAffected) return { error: "Set your goal first." };
+  return { ok: true };
+}
+
+/** Steady target: after a big-burn day, eat part of it back (added to today's target only, up to 600 kcal). */
+export async function claimBurnBonus(userId: string, amount: number): Promise<{ ok: true } | { error: string }> {
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "Nothing to add." };
+  const bonus = Math.min(600, Math.round(amount / 10) * 10);
+  const today = await userToday();
+  const res = await db
+    .update(dailyTargets)
+    .set({ bonus, updatedAt: new Date() })
+    .where(and(eq(dailyTargets.userId, userId), eq(dailyTargets.date, today)));
+  if (!res.rowsAffected) return { error: "Open the Food page once today first." };
+  return { ok: true };
+}
+
+/** Weekly or monthly target review. */
+export async function setReviewCadence(userId: string, cadence: string): Promise<{ ok: true } | { error: string }> {
+  if (cadence !== "weekly" && cadence !== "monthly") return { error: "Unknown option." };
+  const res = await db.update(goals).set({ reviewCadence: cadence, updatedAt: new Date() }).where(eq(goals.userId, userId));
+  if (!res.rowsAffected) return { error: "Set your goal first." };
+  return { ok: true };
+}
+
+/** Answer a pending review: take the suggested target, or keep the current one. */
+export async function decideReview(userId: string, id: number, choice: string): Promise<{ ok: true } | { error: string }> {
+  if (!Number.isInteger(id) || (choice !== "updated" && choice !== "kept")) return { error: "Unknown option." };
+  const [r] = await db.select().from(targetReviews).where(and(eq(targetReviews.id, id), eq(targetReviews.userId, userId))).limit(1);
+  if (!r || r.decision !== "pending" || r.suggested == null) return { error: "This review was already answered." };
+  await db
+    .update(targetReviews)
+    .set({ decision: choice, applied: choice === "updated" ? r.suggested : null, decidedAt: new Date() })
+    .where(eq(targetReviews.id, id));
+  return { ok: true };
 }

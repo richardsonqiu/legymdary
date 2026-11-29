@@ -7,6 +7,18 @@ import { BandBadge, MEAL_LABEL, qualityOf } from "../../../../src/food/MealCard"
 import { useTheme } from "../../../../src/theme";
 import { Button, Card, ListRow, QueryBoundary, Screen, Section, Segmented, Sheet, Text, TextField, confirm, useTones } from "../../../../src/ui";
 
+const pad = (n: number) => String(n).padStart(2, "0");
+/** Minutes after midnight as "HH:MM". */
+const clock = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+/** "7:30" / "07:30" / "1930" to minutes after midnight; undefined when it isn't a time. */
+function parseClock(v: string): number | undefined {
+  const m = v.trim().match(/^(\d{1,2}):?(\d{2})$/);
+  if (!m) return undefined;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h < 24 && min < 60 ? h * 60 + min : undefined;
+}
+
 function Photo({ meal }: { meal: MealDto }) {
   const t = useTheme();
   const src = useMealPhoto(meal.id, meal.hasPhoto);
@@ -26,6 +38,8 @@ export default function MealDetail() {
   const [name, setName] = useState("");
   const [type, setType] = useState("snack");
   const [notes, setNotes] = useState("");
+  const [time, setTime] = useState("");
+  const [timeError, setTimeError] = useState<string | null>(null);
   const { run, busy: busyKey } = useMutation();
 
   const meal = q.data?.meal;
@@ -33,9 +47,13 @@ export default function MealDetail() {
     setName(m.name);
     setType(m.mealType);
     setNotes(m.notes ?? "");
+    setTime(m.eatenAt == null ? "" : clock(m.eatenAt));
+    setTimeError(null);
     setEditing(true);
   };
   const saveEdit = async (m: MealDto) => {
+    const eatenAt = time.trim() ? parseClock(time) : m.eatenAt;
+    if (eatenAt === undefined) return setTimeError("Use 24-hour time, like 07:30 or 19:15.");
     const ok = await run("edit", () =>
         actions.updateMeal(m.id, {
           date: m.date,
@@ -48,7 +66,7 @@ export default function MealDetail() {
           fat: m.fat,
           notes: notes.trim() || null,
           aiEstimated: m.aiEstimated,
-          eatenAt: m.eatenAt,
+          eatenAt,
           advisor: m.advisor,
         }),
     );
@@ -61,6 +79,10 @@ export default function MealDetail() {
   const eatAgain = async (m: MealDto) => {
     if (!(await confirm({ title: "Log this again today?", message: m.name, confirmText: "Log it" }))) return;
     if (await run("again", () => actions.relogMeal(m.id, deviceToday()))) router.back();
+  };
+  const [pinned, setPinned] = useState(false);
+  const pin = async (m: MealDto) => {
+    if (await run("pin", () => actions.pinMeal(m.id))) setPinned(true);
   };
   const quality = meal ? qualityOf(meal) : null;
   return (
@@ -125,6 +147,7 @@ export default function MealDetail() {
             ) : null}
 
             <Button title="Eat again today" variant="secondary" loading={busyKey === "again"} onPress={() => void eatAgain(meal)} />
+            <Button title={pinned ? "Pinned to My menu" : "Pin to My menu"} variant="secondary" disabled={pinned} loading={busyKey === "pin"} onPress={() => void pin(meal)} />
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Button title="Edit" variant="secondary" style={{ flex: 1 }} onPress={() => startEdit(meal)} />
               <Button title="Delete" variant="danger" style={{ flex: 1 }} onPress={() => void confirmDelete(meal)} />
@@ -133,6 +156,12 @@ export default function MealDetail() {
             <Sheet visible={editing} title="Edit meal" onClose={() => setEditing(false)}>
               <TextField label="Name" value={name} onChangeText={setName} />
               <Segmented value={type} onChange={setType} options={MEAL_TYPES.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
+              <TextField label="Time eaten (24h)" value={time} onChangeText={setTime} placeholder="e.g. 12:30" keyboardType="numbers-and-punctuation" maxLength={5} />
+              {timeError ? (
+                <Text variant="caption" tone="danger">
+                  {timeError}
+                </Text>
+              ) : null}
               <TextField label="Notes" value={notes} onChangeText={setNotes} multiline />
               <Button title="Save" loading={busyKey === "edit"} onPress={() => void saveEdit(meal)} />
             </Sheet>

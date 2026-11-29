@@ -36,6 +36,16 @@ function chunks<T>(xs: T[], n = CHUNK): T[][] {
   return out;
 }
 const ex = (col: string) => sql.raw(`excluded.${col}`);
+/**
+ * Keep what is stored when the new value is missing. The export upload and the phone sync write the same rows,
+ * and each knows things the other doesn't (the export has awake counts and heart-rate zones; HealthKit does not),
+ * so a later sync must not blank out what an earlier import filled in.
+ */
+const keep = (table: string, col: string) => sql.raw(`coalesce(excluded.${col}, ${table}.${col})`);
+/** Merge JSON payloads key by key: new keys win, keys the new payload leaves out stay. */
+const mergePayload = sql.raw(`json_patch(garmin_raw.payload, excluded.payload)`);
+/** JSON without null fields, so a merge never replaces a known value with null. */
+const json = (o: Record<string, unknown>) => JSON.stringify(Object.fromEntries(Object.entries(o).filter(([, v]) => v != null)));
 
 /** Raw-row and activity-id prefix per source: "apple-…" (HealthKit) or "hc-…" (Health Connect). */
 const PREFIX: Record<HealthSource, string> = { apple: "apple", health_connect: "hc" };
@@ -78,14 +88,14 @@ export async function storeAppleHealthBatch(
       .onConflictDoUpdate({
         target: [sourceDaily.userId, sourceDaily.date, sourceDaily.source],
         set: {
-          steps: ex("steps"),
-          activeKcal: ex("active_kcal"),
-          bmrKcal: ex("bmr_kcal"),
-          totalKcal: ex("total_kcal"),
-          intensityMinutes: ex("intensity_minutes"),
-          restingHr: ex("resting_hr"),
-          hrvLastNight: ex("hrv_last_night"),
-          hrvWeeklyAvg: ex("hrv_weekly_avg"),
+          steps: keep("source_daily", "steps"),
+          activeKcal: keep("source_daily", "active_kcal"),
+          bmrKcal: keep("source_daily", "bmr_kcal"),
+          totalKcal: keep("source_daily", "total_kcal"),
+          intensityMinutes: keep("source_daily", "intensity_minutes"),
+          restingHr: keep("source_daily", "resting_hr"),
+          hrvLastNight: keep("source_daily", "hrv_last_night"),
+          hrvWeeklyAvg: keep("source_daily", "hrv_weekly_avg"),
           updatedAt: now,
         },
       });
@@ -105,7 +115,7 @@ export async function storeAppleHealthBatch(
             key: `${prefix}-${s.date}`,
             date: s.date,
             fetchedAt: now,
-            payload: JSON.stringify({
+            payload: json({
               source: payloadSource,
               calendarDate: s.date,
               sleepTimeSeconds: s.asleepSec,
@@ -127,7 +137,7 @@ export async function storeAppleHealthBatch(
         )
         .onConflictDoUpdate({
           target: [garminRaw.userId, garminRaw.dataset, garminRaw.key],
-          set: { payload: ex("payload"), date: ex("date"), fetchedAt: now },
+          set: { payload: mergePayload, date: ex("date"), fetchedAt: now },
         });
       await db
         .insert(sourceDaily)
@@ -182,10 +192,10 @@ export async function storeAppleHealthBatch(
           startTimeLocal: ex("start_time_local"),
           name: ex("name"),
           type: ex("type"),
-          durationSec: ex("duration_sec"),
-          calories: ex("calories"),
-          avgHr: ex("avg_hr"),
-          distanceM: ex("distance_m"),
+          durationSec: keep("garmin_activities", "duration_sec"),
+          calories: keep("garmin_activities", "calories"),
+          avgHr: keep("garmin_activities", "avg_hr"),
+          distanceM: keep("garmin_activities", "distance_m"),
           updatedAt: now,
         },
       });
@@ -198,7 +208,7 @@ export async function storeAppleHealthBatch(
           key: w.id,
           date: w.date,
           fetchedAt: now,
-          payload: JSON.stringify({
+          payload: json({
             source: payloadSource,
             activityId: w.id,
             activityName: w.name,
@@ -219,7 +229,7 @@ export async function storeAppleHealthBatch(
       )
       .onConflictDoUpdate({
         target: [garminRaw.userId, garminRaw.dataset, garminRaw.key],
-        set: { payload: ex("payload"), date: ex("date"), fetchedAt: now },
+        set: { payload: mergePayload, date: ex("date"), fetchedAt: now },
       });
   }
 
@@ -231,7 +241,7 @@ export async function storeAppleHealthBatch(
       .values(part.map((w) => ({ userId, date: w.date, weight: w.weight, bodyFat: w.bodyFat, source })))
       .onConflictDoUpdate({
         target: [bodyStats.userId, bodyStats.date],
-        set: { weight: ex("weight"), bodyFat: ex("body_fat") },
+        set: { weight: keep("body_stats", "weight"), bodyFat: keep("body_stats", "body_fat") },
         setWhere: eq(bodyStats.source, source),
       });
   }

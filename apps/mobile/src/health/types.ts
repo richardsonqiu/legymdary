@@ -8,6 +8,9 @@ import type { ApiClient, HealthSource, RawHealth } from "@legymdary/shared";
  */
 export type PermissionState = "unavailable" | "needs_install" | "needed" | "granted";
 
+/** Where a full history import is: the window being read, windows done, and workouts sent so far. */
+export type SyncProgress = { from: string; to: string; windows: number; workouts: number };
+
 export type SyncResult = { from: string; to: string; requests: number; /** true when the read returned nothing at all: nothing was posted and the cursor did not move. */ empty: boolean; days: number; sleep: number; workouts: number; body: number };
 
 /** The API every platform file exports (health.ios.ts, health.android.ts, and the health.ts fallback). */
@@ -21,8 +24,11 @@ export type HealthApi = {
   /** Reads what changed since the last sync, posts it to /api/v1/health/batch in chunks, then saves the cursor. */
   /** Names of read types that are switched off (Android only; empty elsewhere). */
   missingPermissions: () => Promise<string[]>;
-  /** `full` ignores the cursor and reads the first-sync window (30 days) again. */
-  sync: (api: Pick<ApiClient, "syncHealthBatch">, userId: string, opts?: { full?: boolean }) => Promise<SyncResult>;
+  /**
+   * `full` ignores the cursor and reads the first-sync window (30 days) again. `history` re-imports all history
+   * (Apple Health; it also runs on its own the first time). `onProgress` reports each window of a history import.
+   */
+  sync: (api: Pick<ApiClient, "syncHealthBatch">, userId: string, opts?: { full?: boolean; history?: boolean; onProgress?: (p: SyncProgress) => void }) => Promise<SyncResult>;
 };
 
 export type { HealthSource };

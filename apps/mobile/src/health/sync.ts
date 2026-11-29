@@ -1,24 +1,38 @@
-import { buildBatchRequests, localDate, type ApiClient, type HealthSource, type RawHealth } from "@legymdary/shared";
+import { addDaysStr, buildBatchRequests, localDate, type ApiClient, type HealthSource, type RawHealth } from "@legymdary/shared";
 import * as SecureStore from "expo-secure-store";
-import type { SyncResult } from "./types";
+import type { SyncProgress, SyncResult } from "./types";
 
 /** First sync reads this many days; later syncs start a little before the last one. */
 const FIRST_DAYS = 30;
 const OVERLAP_DAYS = 2;
-/** Health Connect keeps 30 days before the grant by default; HealthKit has years. Cap the lookback either way. */
+/** Health Connect keeps 30 days before the grant by default; cap a normal sync's lookback either way. */
 const MAX_DAYS = 90;
 
+/**
+ * Apple Health keeps years of data, so it is imported in full (this replaces the export.zip upload):
+ * 30-day windows, newest first, until HISTORY_EMPTY_STOP windows in a row hold nothing, or HISTORY_MAX_DAYS.
+ */
+const HISTORY_WINDOW_DAYS = 30;
+const HISTORY_EMPTY_STOP = 6;
+const HISTORY_MAX_DAYS = 3650;
+/**
+ * Bump when the reader starts reading something new (a data type, or workouts that an older build missed):
+ * everyone who already connected gets their history imported again once, so nothing from before stays missing.
+ */
+const READER_VERSION: Record<HealthSource, number> = { apple: 2, health_connect: 1 };
+
 const key = (userId: string, source: HealthSource, name: string) => `legymdary.health.${userId.replace(/[^\w.-]/g, "_")}.${source}.${name}`;
+const get = (userId: string, source: HealthSource, name: string) => SecureStore.getItemAsync(key(userId, source, name)).catch(() => null);
+const set = (userId: string, source: HealthSource, name: string, v: string) => SecureStore.setItemAsync(key(userId, source, name), v);
 
 /** When the last sync finished, as an ISO time, or null. Kept in SecureStore (already a dependency), one cursor per user and source. */
 export async function getLastSync(userId: string, source: HealthSource): Promise<string | null> {
-  return SecureStore.getItemAsync(key(userId, source, "lastSync")).catch(() => null);
+  return get(userId, source, "lastSync");
 }
-const setLastSync = (userId: string, source: HealthSource, iso: string) => SecureStore.setItemAsync(key(userId, source, "lastSync"), iso);
 
 const daysAgo = (n: number, from = new Date()) => localDate(new Date(from.getFullYear(), from.getMonth(), from.getDate() - n, 12).toISOString());
 
-/** The date range a sync reads. */
+/** The date range a normal sync reads. */
 export function syncWindow(lastSync: string | null, now = new Date()): { from: string; to: string } {
   const to = localDate(now.toISOString());
   const earliest = daysAgo(MAX_DAYS, now);
@@ -31,24 +45,83 @@ export function syncWindow(lastSync: string | null, now = new Date()): { from: s
 
 const isEmpty = (r: RawHealth) => Object.values(r).every((list) => list.length === 0);
 
+type Counts = Omit<SyncResult, "from" | "to" | "empty">;
+const zero = (): Counts => ({ requests: 0, days: 0, sleep: 0, workouts: 0, body: 0 });
+
+/** Reads one window and posts it. Returns null when the read was empty (nothing posted). */
+async function syncWindowOnce(
+  api: Pick<ApiClient, "syncHealthBatch">,
+  source: HealthSource,
+  read: (from: string, to: string) => Promise<RawHealth>,
+  from: string,
+  to: string,
+): Promise<Counts | null> {
+  const raw = await read(from, to);
+  if (isEmpty(raw)) return null;
+  const requests = buildBatchRequests(raw, source, from, to);
+  for (const r of requests) await api.syncHealthBatch(r);
+  const count = (pick: (r: (typeof requests)[number]) => number) => requests.reduce((n, r) => n + pick(r), 0);
+  return { requests: requests.length, days: count((r) => r.days.length), sleep: count((r) => r.sleep.length), workouts: count((r) => r.workouts.length), body: count((r) => r.body.length) };
+}
+
+const add = (a: Counts, b: Counts | null): Counts =>
+  b ? { requests: a.requests + b.requests, days: a.days + b.days, sleep: a.sleep + b.sleep, workouts: a.workouts + b.workouts, body: a.body + b.body } : a;
+
 /**
- * Builds `sync` for one platform from its `read`. The cursor moves only after every chunk was accepted,
- * and not at all when the read returned nothing (denied reads look empty, and moving on would skip that history).
+ * Builds `sync` for one platform from its `read`.
+ * - Apple Health, first time (or after READER_VERSION changes, or with `history`): imports all history, window by
+ *   window. Progress is saved after each window, so an interrupted import carries on where it stopped.
+ * - Otherwise: reads from a little before the last sync.
+ * The cursor moves only after every chunk was accepted, and not at all when the newest read returned nothing
+ * (denied reads look empty, and moving on would skip that history).
  */
 export function makeSync(source: HealthSource, read: (from: string, to: string) => Promise<RawHealth>) {
-  return async (api: Pick<ApiClient, "syncHealthBatch">, userId: string, opts: { full?: boolean } = {}): Promise<SyncResult> => {
+  const fullHistory = source === "apple";
+  return async (
+    api: Pick<ApiClient, "syncHealthBatch">,
+    userId: string,
+    opts: { full?: boolean; history?: boolean; onProgress?: (p: SyncProgress) => void } = {},
+  ): Promise<SyncResult> => {
     const started = new Date();
+    const today = localDate(started.toISOString());
+    const version = String(READER_VERSION[source]);
+    const doneVersion = await get(userId, source, "historyVersion");
+
+    if (fullHistory && (opts.history || doneVersion !== version)) {
+      // Resume an interrupted import of this version; a requested re-import starts over.
+      const resumeFrom = opts.history ? null : await get(userId, source, `historyNext.v${version}`);
+      let to = resumeFrom ?? today;
+      let counts = zero();
+      let emptyRun = 0;
+      let windows = 0;
+      let oldest = to;
+      const limit = addDaysStr(today, -HISTORY_MAX_DAYS);
+      while (to >= limit && emptyRun < HISTORY_EMPTY_STOP) {
+        const from = addDaysStr(to, -(HISTORY_WINDOW_DAYS - 1));
+        opts.onProgress?.({ from, to, windows, workouts: counts.workouts });
+        const got = await syncWindowOnce(api, source, read, from, to);
+        // Newest window empty on a fresh start: most likely denied access. Leave the cursor alone.
+        if (!got && windows === 0 && !resumeFrom) return { from, to, ...zero(), empty: true };
+        emptyRun = got ? 0 : emptyRun + 1;
+        counts = add(counts, got);
+        windows++;
+        oldest = from;
+        to = addDaysStr(from, -1);
+        await set(userId, source, `historyNext.v${version}`, to);
+      }
+      await set(userId, source, "historyVersion", version);
+      await set(userId, source, "lastSync", started.toISOString());
+      return { from: oldest, to: today, ...counts, empty: false };
+    }
+
     const { from, to } = syncWindow(opts.full ? null : await getLastSync(userId, source), started);
-    const raw = await read(from, to);
-    const counts = { from, to, requests: 0, empty: false, days: 0, sleep: 0, workouts: 0, body: 0 };
-    if (isEmpty(raw)) return { ...counts, empty: true };
-    const requests = buildBatchRequests(raw, source, from, to);
-    for (const r of requests) await api.syncHealthBatch(r);
-    await setLastSync(userId, source, started.toISOString());
-    const count = (pick: (r: (typeof requests)[number]) => number) => requests.reduce((n, r) => n + pick(r), 0);
-    return { ...counts, requests: requests.length, days: count((r) => r.days.length), sleep: count((r) => r.sleep.length), workouts: count((r) => r.workouts.length), body: count((r) => r.body.length) };
+    const got = await syncWindowOnce(api, source, read, from, to);
+    if (!got) return { from, to, ...zero(), empty: true };
+    await set(userId, source, "lastSync", started.toISOString());
+    return { from, to, ...got, empty: false };
   };
 }
+
 /** Marks that the iOS permission sheet was shown (HealthKit cannot be asked what was allowed). */
 export const iosAskedKey = "legymdary.health.ios.asked";
 

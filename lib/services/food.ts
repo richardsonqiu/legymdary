@@ -1,8 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { aiUsage, meals, skippedMeals } from "@/db/schema";
+import { aiUsage, meals, savedMeals, skippedMeals, type SavedMeal } from "@/db/schema";
 import { analyzeMealImage, type MealAnalysis } from "@/lib/food-ai";
-import { MEAL_TYPES, qualityFromItems, SKIPPABLE_MEALS, SLOT_MINUTES, sumMacros, type MealItem } from "@legymdary/shared";
+import { MEAL_TYPES, parseItems, qualityFromItems, SKIPPABLE_MEALS, SLOT_MINUTES, sumMacros, type MealItem } from "@legymdary/shared";
 import { cleanText } from "@/lib/sheet-import/format";
 import { rateLimit } from "@/lib/rate-limit";
 import { userNowMinutes, userToday } from "@/lib/session";
@@ -257,3 +257,106 @@ export async function unskipMeal(userId: string, input: { date: string; mealType
     .where(and(eq(skippedMeals.userId, userId), eq(skippedMeals.date, input.date), eq(skippedMeals.mealType, input.mealType)));}
 
 export async function deleteMeal(userId: string, id: number): Promise<void> {  await db.delete(meals).where(and(eq(meals.id, id), eq(meals.userId, userId)));}
+
+/* ---------------- My menu (pinned meals) — shared by the web and the API ---------------- */
+
+export const MENU_LIMIT = 40;
+const MENU_FULL = `My menu holds up to ${MENU_LIMIT} items. Remove one first.`;
+
+async function menuIsFull(userId: string) {
+  const [{ n }] = await db.select({ n: sql<number>`count(*)` }).from(savedMeals).where(eq(savedMeals.userId, userId));
+  return Number(n) >= MENU_LIMIT;
+}
+
+/** The user's menu, newest first. */
+export async function listMenu(userId: string): Promise<SavedMeal[]> {
+  return db.select().from(savedMeals).where(eq(savedMeals.userId, userId)).orderBy(desc(savedMeals.createdAt));
+}
+
+/** Pins a logged meal to My menu (skips it if the same meal is already there). */
+export async function pinMeal(userId: string, mealId: number): Promise<{ ok: true } | { error: string }> {
+  const [src] = await db.select().from(meals).where(and(eq(meals.id, mealId), eq(meals.userId, userId))).limit(1);
+  if (!src) return { error: "Meal not found." };
+  const [dupe] = await db
+    .select({ id: savedMeals.id })
+    .from(savedMeals)
+    .where(and(eq(savedMeals.userId, userId), eq(savedMeals.name, src.name), eq(savedMeals.calories, src.calories)))
+    .limit(1);
+  if (dupe) return { ok: true };
+  if (await menuIsFull(userId)) return { error: MENU_FULL };
+  await db.insert(savedMeals).values({
+    userId,
+    name: src.name,
+    calories: src.calories,
+    protein: src.protein,
+    carbs: src.carbs,
+    fat: src.fat,
+    items: src.items,
+    photo: src.photo,
+    aiEstimated: src.aiEstimated,
+  });
+  return { ok: true };
+}
+
+/** Creates a My menu item from scratch (name, items and numbers). */
+export async function saveMenuItem(userId: string, input: Omit<MealInput, "date" | "mealType"> & { photo?: string | null }): Promise<{ ok: true } | { error: string }> {
+  const vals = mealValues({ ...input, date: "2000-01-01", mealType: "snack" });
+  if (await menuIsFull(userId)) return { error: MENU_FULL };
+  const photo = input.photo && IMAGE_DATA_URL_RE.test(input.photo) && input.photo.length <= 300_000 ? input.photo : null;
+  await db.insert(savedMeals).values({
+    userId,
+    name: vals.name,
+    calories: vals.calories,
+    protein: vals.protein,
+    carbs: vals.carbs,
+    fat: vals.fat,
+    items: vals.items,
+    photo,
+    aiEstimated: vals.aiEstimated,
+  });
+  return { ok: true };
+}
+
+export async function removeMenuItem(userId: string, id: number): Promise<void> {
+  await db.delete(savedMeals).where(and(eq(savedMeals.id, id), eq(savedMeals.userId, userId)));
+}
+
+/** Logs a My menu item as a meal on a day. No AI call. */
+export async function logMenuItem(userId: string, input: { id: number; date: string; mealType: string }): Promise<{ id: number }> {
+  if (!DATE_RE.test(input.date ?? "")) throw new UserError("Invalid date.");
+  const [src] = await db.select().from(savedMeals).where(and(eq(savedMeals.id, input.id), eq(savedMeals.userId, userId))).limit(1);
+  if (!src) throw new UserError("Menu item not found.");
+  const mealType = (MEAL_TYPES as readonly string[]).includes(input.mealType) ? input.mealType : "snack";
+  const [row] = await db
+    .insert(meals)
+    .values({
+      userId,
+      date: input.date,
+      mealType,
+      name: src.name,
+      calories: src.calories,
+      protein: src.protein,
+      carbs: src.carbs,
+      fat: src.fat,
+      items: src.items,
+      photo: src.photo,
+      aiEstimated: src.aiEstimated,
+      ...qualityFromItems(parseItems(src.items)),
+      eatenAt: await defaultEatenAt(input.date, mealType),
+    })
+    .returning({ id: meals.id });
+  await clearSkip(userId, input.date, mealType);
+  return { id: row.id };
+}
+
+/** Changes when a meal was eaten (minutes after local midnight) and, optionally, its meal type. */
+export async function setMealTime(userId: string, input: { id: number; minutes: number; mealType?: string }): Promise<{ ok: true } | { error: string }> {
+  const minutes = clockMinutes(input.minutes);
+  if (!Number.isInteger(input.id) || minutes == null) return { error: "Pick a valid time." };
+  const mealType = input.mealType && (MEAL_TYPES as readonly string[]).includes(input.mealType) ? input.mealType : undefined;
+  await db
+    .update(meals)
+    .set(mealType ? { eatenAt: minutes, mealType } : { eatenAt: minutes })
+    .where(and(eq(meals.id, input.id), eq(meals.userId, userId)));
+  return { ok: true };
+}
