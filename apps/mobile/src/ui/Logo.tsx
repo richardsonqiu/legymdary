@@ -1,27 +1,23 @@
-import { LOGO, LOGO_MARK, SLOGAN } from "@legymdary/shared";
+import { LOGO, SLOGAN } from "@legymdary/shared";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, View } from "react-native";
-import Svg, { Circle, G, Path } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { useTheme } from "../theme";
 import { Text } from "./Text";
 
 /**
- * The One Up logo, same as the web: a round "one" and a slanted "up" that is
- * also a percent sign, with the accent dot. `size` works like a font size.
+ * The One Up logo, same as the web (traced from the brand artwork): a round
+ * "one" and a slanted "up" that is also a percent sign, with the accent dot.
+ * `size` works like a font size.
  */
-export function Logo({ size = 18, mark = false, color }: { size?: number; mark?: boolean; color?: string }) {
+export function Logo({ size = 18, color }: { size?: number; color?: string }) {
   const t = useTheme();
-  const g = mark ? LOGO_MARK : LOGO;
-  const [x, y, w, h] = g.viewBox;
-  const ink = color ?? t.text;
+  const [x, y, w, h] = LOGO.viewBox;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel="one up">
       <Svg width={(w / 1000) * size} height={(h / 1000) * size} viewBox={`${x} ${y} ${w} ${h}`}>
-        {"one" in g ? <Path d={g.one} fill="none" stroke={ink} strokeWidth={g.stroke} /> : null}
-        <G transform={`matrix(1 0 ${-g.lean} 1 0 0)`}>
-          <Path d={g.up} fill="none" stroke={ink} strokeWidth={g.stroke} />
-        </G>
-        <Circle cx={g.dot.cx} cy={g.dot.cy} r={g.dot.r} fill={t.dark ? "#DED97A" : "#8A851F"} />
+        <Path d={LOGO.ink} fill={color ?? t.text} fillRule="evenodd" />
+        <Circle cx={LOGO.dot.cx} cy={LOGO.dot.cy} r={LOGO.dot.r} fill={t.dark ? "#DED97A" : "#8A851F"} />
       </Svg>
     </View>
   );
