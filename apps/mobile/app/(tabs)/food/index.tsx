@@ -1,10 +1,10 @@
-import { MEAL_TYPES, SKIPPABLE_MEALS, addDaysStr, formatPretty, mealTypeForHour, withBonus, type MealDto } from "@legymdary/shared";
+import { MEAL_TYPES, SKIPPABLE_MEALS, addDaysStr, formatPretty, mealTypeForHour, withBonus, type MealDto, type MenuItemDto } from "@legymdary/shared";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { deviceToday, useFoodActions, useMeals, useMutation, useRecentMeals, useRefreshAll, useToday } from "../../../src/api/hooks";
+import { deviceToday, useFoodActions, useMeals, useMenu, useMutation, useRecentMeals, useRefreshAll, useToday } from "../../../src/api/hooks";
 import { MEAL_LABEL, MealCard, MealThumb } from "../../../src/food/MealCard";
-import { Button, Card, IconButton, EmptyState, MacroSummary, QueryBoundary, Screen, Section, Segmented, Sheet, SkeletonRows, StaleBanner, Text, useToast, useTones } from "../../../src/ui";
+import { Button, Card, IconButton, EmptyState, MacroSummary, QueryBoundary, Screen, Section, Segmented, Sheet, SkeletonRows, StaleBanner, Text, confirm, useToast, useTones } from "../../../src/ui";
 
 const ZERO = { calories: 0, protein: 0, carbs: 0, fat: 0 };
 
@@ -22,7 +22,8 @@ export default function Food() {
   const actions = useFoodActions();
   const { run, busy } = useMutation();
   const toast = useToast();
-  const all = useRefreshAll([day, meals, recent]);
+  const menu = useMenu();
+  const all = useRefreshAll([day, meals, recent, menu]);
   const nowType = mealTypeForHour(new Date().getHours());
 
   const [again, setAgain] = useState<MealDto | null>(null);
@@ -38,6 +39,24 @@ export default function Food() {
       toast.show(`Logged ${again.name}`);
       setAgain(null);
     }
+  };
+
+  const [menuPick, setMenuPick] = useState<MenuItemDto | null>(null);
+  const openMenu = (m: MenuItemDto) => {
+    setAgainType(nowType);
+    setMenuPick(m);
+  };
+  const logMenu = async () => {
+    if (!menuPick) return;
+    const ok = await run(`m${menuPick.id}`, () => actions.logMenuItem(menuPick.id, date, againType));
+    if (ok) {
+      toast.show(`Logged ${menuPick.name}`);
+      setMenuPick(null);
+    }
+  };
+  const removeMenu = async () => {
+    if (!menuPick || !(await confirm({ title: "Remove from My menu?", message: menuPick.name, confirmText: "Remove", destructive: true }))) return;
+    if (await run(`d${menuPick.id}`, () => actions.removeMenuItem(menuPick.id))) setMenuPick(null);
   };
 
   const add = (type: string) => router.push({ pathname: "/food/add", params: { date, type } });
@@ -132,6 +151,45 @@ export default function Food() {
           <EmptyState icon="food" title="Nothing yet" description="Meals you log show up here for one-tap logging again." />
         )}
       </Section>
+
+      <Section title="My menu">
+        <StaleBanner error={menu.hasData ? menu.error : null} onRetry={() => void menu.refresh()} />
+        {menu.data && menu.data.items.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            {menu.data.items.map((m) => (
+              <Card key={m.id} onPress={() => openMenu(m)} accessibilityLabel={`My menu: ${m.name}`} style={{ width: 150, padding: 10, gap: 6 }}>
+                <Text variant="label" numberOfLines={2}>
+                  {m.name}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {Math.round(m.calories)} kcal · P {Math.round(m.protein)}
+                </Text>
+              </Card>
+            ))}
+          </ScrollView>
+        ) : menu.loading ? (
+          <SkeletonRows count={1} height={80} />
+        ) : (
+          <EmptyState icon="food" title="No saved meals" description="Open a meal you eat often and tap Pin to My menu to log it in one tap." />
+        )}
+      </Section>
+
+      <Sheet visible={menuPick != null} title="Log from My menu" onClose={() => setMenuPick(null)}>
+        {menuPick ? (
+          <>
+            <Text variant="heading">{menuPick.name}</Text>
+            <Text variant="body" tone="muted">
+              {Math.round(menuPick.calories)} kcal · P {Math.round(menuPick.protein)} · C {Math.round(menuPick.carbs)} · F {Math.round(menuPick.fat)}
+            </Text>
+            <Text variant="caption" tone="muted">
+              Adds it to {date === today ? "today" : formatPretty(date)} as:
+            </Text>
+            <Segmented value={againType} onChange={setAgainType} options={MEAL_TYPES.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
+            <Button title={`Log as ${MEAL_LABEL[againType].toLowerCase()}`} loading={busy === `m${menuPick.id}`} onPress={() => void logMenu()} />
+            <Button title="Remove from My menu" variant="ghost" loading={busy === `d${menuPick.id}`} onPress={() => void removeMenu()} />
+          </>
+        ) : null}
+      </Sheet>
 
       <Sheet visible={again != null} title="Log this again?" onClose={() => setAgain(null)}>
         {again ? (

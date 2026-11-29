@@ -166,3 +166,31 @@ export const todayResponseSchema = z.object({
   scores: homeScoresSchema.nullable().optional(),
 });
 export type TodayResponse = z.infer<typeof todayResponseSchema>;
+
+/* ---------------- My menu (saved meals) ---------------- */
+
+export const menuItemDtoSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  calories: z.number(),
+  protein: z.number(),
+  carbs: z.number(),
+  fat: z.number(),
+  items: z.array(mealItemSchema),
+  aiEstimated: z.boolean(),
+  hasPhoto: z.boolean(),
+});
+export type MenuItemDto = z.infer<typeof menuItemDtoSchema>;
+/** GET /api/v1/menu: the user's saved meals, newest first. */
+export const menuResponseSchema = z.object({ items: z.array(menuItemDtoSchema) });
+export type MenuResponse = z.infer<typeof menuResponseSchema>;
+
+/** POST /api/v1/menu: a new menu item (same fields as a meal, without a day or slot). */
+export const menuItemInputSchema = mealInputSchema.omit({ date: true, mealType: true, eatenAt: true });
+export type MenuItemInput = z.infer<typeof menuItemInputSchema>;
+/** POST /api/v1/menu/pin: copy a logged meal into the menu. */
+export const pinMealRequestSchema = z.object({ mealId: z.number().int().positive() });
+export type PinMealRequest = z.infer<typeof pinMealRequestSchema>;
+/** POST /api/v1/menu/:id/log: log a menu item as a meal. */
+export const logMenuItemRequestSchema = z.object({ date: ymdSchema, mealType: z.string().max(20) });
+export type LogMenuItemRequest = z.infer<typeof logMenuItemRequestSchema>;

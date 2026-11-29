@@ -12,12 +12,7 @@ import {
   garminDatasets,
   garminRaw,
   goals,
-  meals,
-  templateExercises,
-  templates,
-  workoutExercises,
   workouts,
-  savedMeals,
   sheetImports,
   sourceDaily,
   ouraConnections,
@@ -30,7 +25,7 @@ import { decryptSecret, encryptSecret } from "@/lib/garmin/crypto";
 import { askAboutDay, generateDailyReport, type Report } from "@/lib/analysis/report";
 import { extractBodyScans, type ExtractedScan } from "@/lib/body-scan-ai";
 import { runGarminImport, type ImportStatus } from "@/lib/garmin/raw-import";
-import { ahBatchSchema, MEAL_TYPES, parseItems, qualityFromItems } from "@legymdary/shared";
+import { ahBatchSchema } from "@legymdary/shared";
 import {
   deleteAppleHealthData,
   recordAppleHealthImport,
@@ -49,9 +44,8 @@ import * as bodySvc from "@/lib/services/body";
 import * as foodSvc from "@/lib/services/food";
 import * as planSvc from "@/lib/services/plan";
 import * as workoutsSvc from "@/lib/services/workouts";
-import { DATE_RE, DAY, HOUR, IMAGE_DATA_URL_RE, clip, clockMinutes, numOrNull, safeDate, RateLimitError } from "@/lib/services/util";
-import { clearSkip, defaultEatenAt, mealValues, type MealInput } from "@/lib/services/food";
-import { assertOwnsWorkout } from "@/lib/services/workouts";
+import { DAY, HOUR, IMAGE_DATA_URL_RE, clip, numOrNull, safeDate, RateLimitError } from "@/lib/services/util";
+import type { MealInput } from "@/lib/services/food";
 
 function revalidateAll() {
   for (const p of [
@@ -325,101 +319,32 @@ export async function unskipMeal(input: { date: string; mealType: string }): Pro
 
 /* ---------------- My menu (pinned meals) ---------------- */
 
-const MENU_LIMIT = 40;
-
-async function menuIsFull(userId: string) {
-  const [{ n }] = await db
-    .select({ n: sql<number>`count(*)` })
-    .from(savedMeals)
-    .where(eq(savedMeals.userId, userId));
-  return Number(n) >= MENU_LIMIT;
-}
-
 /** Pins a logged meal to My menu (skips it if the same meal is already there). */
 export async function pinMeal(mealId: number): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  const [src] = await db
-    .select()
-    .from(meals)
-    .where(and(eq(meals.id, mealId), eq(meals.userId, userId)))
-    .limit(1);
-  if (!src) return { error: "Meal not found." };
-  const [dupe] = await db
-    .select({ id: savedMeals.id })
-    .from(savedMeals)
-    .where(and(eq(savedMeals.userId, userId), eq(savedMeals.name, src.name), eq(savedMeals.calories, src.calories)))
-    .limit(1);
-  if (dupe) return { ok: true };
-  if (await menuIsFull(userId)) return { error: `My menu holds up to ${MENU_LIMIT} items. Remove one first.` };
-  await db.insert(savedMeals).values({
-    userId,
-    name: src.name,
-    calories: src.calories,
-    protein: src.protein,
-    carbs: src.carbs,
-    fat: src.fat,
-    items: src.items,
-    photo: src.photo,
-    aiEstimated: src.aiEstimated,
-  });
+  const r = await foodSvc.pinMeal(userId, mealId);
   revalidateAll();
-  return { ok: true };
+  return r;
 }
 
 /** Creates a My menu item from scratch (name, items and numbers). */
 export async function saveMenuItem(input: Omit<MealInput, "date" | "mealType"> & { photo?: string | null }): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  const vals = mealValues({ ...input, date: "2000-01-01", mealType: "snack" });
-  if (await menuIsFull(userId)) return { error: `My menu holds up to ${MENU_LIMIT} items. Remove one first.` };
-  const photo = input.photo && IMAGE_DATA_URL_RE.test(input.photo) && input.photo.length <= 300_000 ? input.photo : null;
-  await db.insert(savedMeals).values({
-    userId,
-    name: vals.name,
-    calories: vals.calories,
-    protein: vals.protein,
-    carbs: vals.carbs,
-    fat: vals.fat,
-    items: vals.items,
-    photo,
-    aiEstimated: vals.aiEstimated,
-  });
+  const r = await foodSvc.saveMenuItem(userId, input);
   revalidateAll();
-  return { ok: true };
+  return r;
 }
 
 export async function removeMenuItem(id: number): Promise<void> {
   const userId = await requireUserId();
-  await db.delete(savedMeals).where(and(eq(savedMeals.id, id), eq(savedMeals.userId, userId)));
+  await foodSvc.removeMenuItem(userId, id);
   revalidateAll();
 }
 
 /** Logs a My menu item as a meal on a day. No AI call. */
 export async function logMenuItem(input: { id: number; date: string; mealType: string }): Promise<void> {
   const userId = await requireUserId();
-  if (!DATE_RE.test(input.date ?? "")) throw new Error("Invalid date.");
-  const [src] = await db
-    .select()
-    .from(savedMeals)
-    .where(and(eq(savedMeals.id, input.id), eq(savedMeals.userId, userId)))
-    .limit(1);
-  if (!src) throw new Error("Menu item not found.");
-  const mealType = (MEAL_TYPES as readonly string[]).includes(input.mealType) ? input.mealType : "snack";
-  await db.insert(meals).values({
-    userId,
-    date: input.date,
-    mealType,
-    name: src.name,
-    calories: src.calories,
-    protein: src.protein,
-    carbs: src.carbs,
-    fat: src.fat,
-    items: src.items,
-    photo: src.photo,
-    aiEstimated: src.aiEstimated,
-    ...qualityFromItems(parseItems(src.items)),
-    eatenAt: await defaultEatenAt(input.date, mealType),
-  });
-  await clearSkip(userId, input.date, mealType);
+  await foodSvc.logMenuItem(userId, input);
   revalidateAll();
 }
 
@@ -1001,13 +926,7 @@ export async function startRecommendedWorkout(): Promise<{ id: number } | { erro
 /** Changes when a meal was eaten (and its meal type). */
 export async function setMealTime(input: { id: number; minutes: number; mealType?: string }): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  const minutes = clockMinutes(input.minutes);
-  if (!Number.isInteger(input.id) || minutes == null) return { error: "Pick a valid time." };
-  const mealType = input.mealType && (MEAL_TYPES as readonly string[]).includes(input.mealType) ? input.mealType : undefined;
-  await db
-    .update(meals)
-    .set(mealType ? { eatenAt: minutes, mealType } : { eatenAt: minutes })
-    .where(and(eq(meals.id, input.id), eq(meals.userId, userId)));
+  const r = await foodSvc.setMealTime(userId, input);
   revalidateAll();
-  return { ok: true };
+  return r;
 }

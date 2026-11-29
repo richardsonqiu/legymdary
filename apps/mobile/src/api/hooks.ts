@@ -14,6 +14,8 @@ export const useToday = (date?: string) => useApi(`${KEYS.today}:${date ?? "now"
 export const useTimeline = (date?: string) => useApi(`${KEYS.today}:timeline:${date ?? "now"}`, (api) => api.timeline(date));
 export const useMeals = (date: string) => useApi(`${KEYS.meals}:${date}`, (api) => api.meals(date));
 export const useRecentMeals = (limit = 6) => useApi(`${KEYS.recent}:${limit}`, (api) => api.recentMeals(limit));
+/** My menu (saved meals). Keyed under "recent" so food writes refresh it. */
+export const useMenu = () => useApi(`${KEYS.recent}:menu`, (api) => api.menu());
 export const useActiveWorkout = () => useApi(`${KEYS.workout}:active`, (api) => api.activeWorkout());
 export const useLastWorkouts = (limit = 1) => useApi(`${KEYS.workout}:last:${limit}`, (api) => api.workouts(limit));
 export const useWorkout = (id: number) => useApi(`${KEYS.workout}:one:${id}`, (api) => api.workout(id));
@@ -54,6 +56,9 @@ export function useFoodActions() {
     relogMeal: (id: number, date: string, mealType?: string) => done(api.relogMeal(id, { date, mealType })),
     skipMeal: (date: string, mealType: string) => done(api.skipMeal({ date, mealType })),
     unskipMeal: (date: string, mealType: string) => done(api.unskipMeal({ date, mealType })),
+    pinMeal: (mealId: number) => done(api.pinMeal({ mealId })),
+    removeMenuItem: (id: number) => done(api.removeMenuItem(id)),
+    logMenuItem: (id: number, date: string, mealType: string) => done(api.logMenuItem(id, { date, mealType })),
   };
 }
 
