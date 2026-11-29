@@ -11,7 +11,7 @@ import {
   type TodayScoresInput,
 } from "@/components/score/TodayScores";
 import { homeRecovery } from "@/lib/services/home-recovery";
-import { sceneFor, sceneStyle, compareScans, parseSegments, segmentBalance, addDaysStr, formatShort, kg } from "@legymdary/shared";
+import { sceneFor, sceneStyle, compareScans, parseSegments, segmentBalance, addDaysStr, formatShort, kg, mealRegularity } from "@legymdary/shared";
 import { WorkoutSummary } from "@/components/WorkoutSummary";
 import { DumbbellIcon, TrophyIcon, WatchIcon, CalendarIcon, ChevronRightIcon } from "@/components/icons";
 import { Card, EmptyState, SectionTitle } from "@/components/ui";
@@ -23,6 +23,7 @@ import {
   getBodyScans,
   getConsistencyDays,
   getLatestGarminActivity,
+  getTimedMeals,
   getMealSlots,
 } from "@/lib/queries";
 import { GarminActivityList } from "@/components/garmin/GarminActivityList";
@@ -31,6 +32,9 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { scheduleGarminSync } from "@/lib/garmin/background";
 import { scheduleOuraSync } from "@/lib/oura/background";
 import { NudgePopup } from "@/components/nudge/NudgePopup";
+import { RhythmReadyCard } from "@/components/meal/RhythmReadyCard";
+import { Timeline } from "@/components/timeline/Timeline";
+import { getTimeline } from "@/lib/services/timeline";
 import { nudgeFrom } from "@/lib/nudge-data";
 import { getSessionUser, userToday } from "@/lib/session";
 
@@ -50,6 +54,7 @@ export default async function DashboardPage() {
     scans,
     latestActivity,
     slots,
+    timedMeals,
   ] = await Promise.all([
     getConsistencyDays(
       addDaysStr(serverToday, -380),
@@ -64,13 +69,20 @@ export default async function DashboardPage() {
     getBodyScans(),
     getLatestGarminActivity(),
     getMealSlots(serverToday),
+    getTimedMeals(addDaysStr(serverToday, -14), serverToday),
   ]);
+  // Meal rhythm: Home announces it once, the first time it has enough days.
+  const rhythm = mealRegularity(timedMeals, {
+    today: serverToday,
+    sleepScoreByDate: Object.fromEntries(energy.garminDays.map((d) => [d.date, d.sleepScore])),
+  });
   const foodTargets = energy.targets;
 
   // ---- Score rings + readiness hero (recovery needs a watch, ring or phone sync) ----
   const { card, noSleepLastNight } = user?.id
     ? await homeRecovery(user.id, energy, serverToday)
     : { card: null, noSleepLastNight: false };
+  const timeline = user?.id ? await getTimeline(user.id, serverToday, serverToday, { card }) : null;
   const todayGarmin =
     energy.garminDays.find((d) => d.date === serverToday) ?? null;
   const todayFood = foodTotals.find((d) => d.date === serverToday);
@@ -178,6 +190,8 @@ export default async function DashboardPage() {
 
       <TodayScores s={scores} />
 
+      {!rhythm.calibrating && rhythm.score != null && <RhythmReadyCard label={rhythm.label} score={rhythm.score} action={rhythm.actions[0] ?? null} />}
+
       <RecapBanner
         today={serverToday}
         hasWeek={consistencyDays.some(
@@ -192,6 +206,21 @@ export default async function DashboardPage() {
       />
 
       {card?.sleep && <SleepSummaryCard s={card.sleep} compact />}
+
+      {timeline && (
+        <section>
+          <SectionTitle
+            action={
+              <Link href="/timeline" transitionTypes={["nav-forward"]} className="text-xs text-zinc-400">
+                Full timeline →
+              </Link>
+            }
+          >
+            Today so far
+          </SectionTitle>
+          <Timeline data={timeline} limit={3} />
+        </section>
+      )}
 
       <NudgePopup nudge={nudgeFrom(energy, serverToday)} />
       {energy.review?.decision === "pending" && energy.review.suggested != null && (

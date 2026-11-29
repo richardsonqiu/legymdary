@@ -11,7 +11,7 @@ export type NavGroup = {
 };
 
 export const NAV: NavGroup[] = [
-  { key: "home", label: "Home", href: "/dashboard", match: ["/dashboard"], tabs: [] },
+  { key: "home", label: "Home", href: "/dashboard", match: ["/dashboard", "/timeline"], tabs: [] },
   {
     key: "train",
     label: "Train",

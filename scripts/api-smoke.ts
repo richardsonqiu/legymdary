@@ -66,7 +66,7 @@ async function main() {
     ["workouts/[id]/exercises", "POST"], ["workout-exercises/[id]", "DELETE"], ["workout-exercises/[id]/sets", "POST"],
     ["sets/[id]", "DELETE"], ["exercises", "GET"], ["exercises", "POST"], ["templates", "GET"],
     ["body-stats", "GET"], ["body-stats", "POST"], ["body-stats/[id]", "DELETE"], ["plan", "GET"], ["plan/goals", "PUT"],
-    ["plan/pace", "PUT"], ["plan/mode", "PUT"], ["stats/consistency", "GET"], ["insights", "GET"], ["health/batch", "POST"], ["health/data", "DELETE"],
+    ["plan/pace", "PUT"], ["plan/mode", "PUT"], ["stats/consistency", "GET"], ["insights", "GET"], ["timeline", "GET"], ["health/batch", "POST"], ["health/data", "DELETE"],
   ];
   for (const [mod, method] of routes) {
     for (const t of [null, "not-a-real-token"]) {
@@ -204,6 +204,17 @@ async function main() {
       parsed.success ? sc : parsed.error.issues.slice(0, 3),
     );
     check("today for another date has no Home scores", r.json.scores == null || r.json.date === t.json.date, r.json.scores);
+  }
+  {
+    // Timeline: parses with the shared schema, newest first, includes the synced night and workouts.
+    const { timelineResponseSchema } = await import("@legymdary/shared");
+    const tl = await call("timeline", "GET", { query: `?date=${day}` });
+    const parsed = timelineResponseSchema.safeParse(tl.json);
+    const ev = parsed.success ? parsed.data.events : [];
+    check("timeline parses with the shared schema", parsed.success, parsed.success ? null : parsed.error.issues.slice(0, 3));
+    check("timeline is newest first", ev.every((e, i) => i === 0 || ev[i - 1].start >= e.start), ev.map((e) => e.start));
+    const bad = await call("timeline", "GET", { query: "?date=2026-13-40" });
+    check("timeline with a bad date is 400", bad.status === 400, bad.status);
   }
   r = await call("health/data", "DELETE", { body: { source: "health_connect" } });
   check("DELETE health_connect data", r.status === 200, r);
