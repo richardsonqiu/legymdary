@@ -21,7 +21,8 @@
     "db:reset": "tsx db/reset.ts",
     "db:reset-remote": "tsx db/reset-remote.ts",
     "setup": "tsx db/migrate.ts && tsx db/seed.ts",
-    "postinstall": "patch-package"
+    "postinstall": "patch-package",
+    "db:seed:test-user": "tsx db/seed-test-user.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",
