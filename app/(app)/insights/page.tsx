@@ -15,7 +15,10 @@ import { TrendChart } from "@/components/insights/TrendChart";
 import { ChevronLeftIcon, ChevronRightIcon, WatchIcon, PlugIcon } from "@/components/icons";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
 import { getStoredReport } from "@/lib/analysis/report";
-import { buildAnalysis, latestDataDate } from "@/lib/analysis/service";
+import { buildAnalysis } from "@/lib/analysis/service";
+import { getEnergyContext } from "@/lib/energy-data";
+import { recoveryDay, recoverySources } from "@/lib/services/home-recovery";
+import { NoNightCard } from "@/components/insights/NoNightCard";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { scheduleGarminSync } from "@/lib/garmin/background";
 import { scheduleOuraSync } from "@/lib/oura/background";
@@ -36,13 +39,12 @@ export default async function InsightsPage({
 }) {
   const userId = await requireUserId();
   const sp = await searchParams;
-  const [garmin, apple, oura, latest] = await Promise.all([
-    getGarminStatus(),
-    getAppleHealthStatus(),
-    getOuraStatus(),
-    latestDataDate(userId),
-  ]);
-  const date = typeof sp.date === "string" && DATE_RE.test(sp.date) ? sp.date : latest;
+  const today = await userToday();
+  const [garmin, apple, oura, energy] = await Promise.all([getGarminStatus(), getAppleHealthStatus(), getOuraStatus(), getEnergyContext()]);
+  // Open on the same night as Home: today's, or last night while today's sync is pending. Never an older day as if it were current.
+  const day = await recoveryDay(userId, energy, today);
+  const latest = day.date;
+  const date = typeof sp.date === "string" && DATE_RE.test(sp.date) && sp.date <= latest ? sp.date : latest;
 
   const [{ card, series }, stored, ouraDays] = await Promise.all([
     buildAnalysis(userId, date),
@@ -53,6 +55,9 @@ export default async function InsightsPage({
   const ouraReadiness = ouraDays.filter((d) => d.date < date && d.readinessScore != null).map((d) => d.readinessScore!);
   const ouraUsual = ouraReadiness.length >= 4 ? Math.round(ouraReadiness.reduce((a, b) => a + b, 0) / ouraReadiness.length) : null;
   const isLatest = date >= latest;
+  const sources = recoverySources(energy);
+  // No night of sleep for this day: say why instead of showing a stale or empty score.
+  const noNight = !card.readiness && !card.sleep && !((card.lastNight.sleepHours ?? 0) > 0);
   const garminSyncing = [scheduleGarminSync(userId, garmin), scheduleOuraSync(userId, oura)].some(Boolean);
 
   return (
@@ -87,7 +92,7 @@ export default async function InsightsPage({
           <div className="text-sm font-medium">{formatPretty(date)}</div>
           {!isLatest && (
             <Link href="/insights" className="text-xs text-zinc-500">
-              Back to latest
+              {latest === today ? "Back to today" : "Back to latest"}
             </Link>
           )}
         </div>
@@ -104,16 +109,7 @@ export default async function InsightsPage({
         )}
       </div>
 
-      {!garmin && !apple && !oura && (
-        <div className="flex items-center gap-3 rounded-2xl border border-dashed border-zinc-700 px-4 py-3 text-sm text-zinc-300">
-          <WatchIcon className="h-5 w-5 shrink-0 text-zinc-500" />
-          <span>
-            <Link href="/connect" className="underline">Connect Garmin, Oura or Apple Health</Link> to unlock readiness,
-            sleep and recovery insights.
-          </span>
-        </div>
-      )}
-      {!garmin && !oura && apple && isLatest && apple.lastDate && apple.lastDate < addDaysStr(await userToday(), -1) && (
+      {!garmin && !oura && apple && !noNight && isLatest && apple.lastDate && apple.lastDate < addDaysStr(today, -1) && (
         <Link
           href="/apple-health"
           className="flex items-center gap-3 rounded-2xl border border-dashed border-zinc-700 px-4 py-3 text-sm text-zinc-300"
@@ -125,10 +121,14 @@ export default async function InsightsPage({
         </Link>
       )}
 
-      <section>
-        <SectionTitle help="readiness">Readiness</SectionTitle>
-        <ReadinessHero r={card.readiness} />
-      </section>
+      {noNight ? (
+        <NoNightCard date={date} today={today} lastNight={day.lastNight} todaySynced={day.todaySynced} sources={sources} />
+      ) : (
+        <section>
+          <SectionTitle help="readiness">Readiness</SectionTitle>
+          <ReadinessHero r={card.readiness} />
+        </section>
+      )}
 
       <section>
         <SectionTitle>Coach&apos;s brief</SectionTitle>
@@ -140,10 +140,12 @@ export default async function InsightsPage({
         />
       </section>
 
-      <section>
-        <SectionTitle help="sleep">Last night</SectionTitle>
-        {card.sleep ? <SleepSummaryCard s={card.sleep} /> : <SleepRecoveryCard card={card} />}
-      </section>
+      {!noNight && (
+        <section>
+          <SectionTitle help="sleep">Last night</SectionTitle>
+          {card.sleep ? <SleepSummaryCard s={card.sleep} /> : <SleepRecoveryCard card={card} />}
+        </section>
+      )}
       {ouraDay && (
         <section>
           <SectionTitle>From your Oura Ring</SectionTitle>

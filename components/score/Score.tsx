@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-export type Tone = "great" | "good" | "low" | "none";
+export type Tone = "great" | "good" | "low" | "bad" | "none";
 
 /** Colour for a 0–100 score: teal when strong, sky when fine, amber when low. */
 export function toneFor(score: number | null): Tone {
@@ -12,6 +12,7 @@ const STROKE: Record<Tone, string> = {
   great: "var(--color-teal-300)", // citron
   good: "var(--color-zinc-300)",
   low: "var(--color-amber-300)",
+  bad: "var(--color-rose-400)",
   none: "var(--color-zinc-700)",
 };
 export const toneWord = (score: number | null) =>
@@ -24,6 +25,7 @@ export function ScoreRing({
   label,
   href,
   icon,
+  tone: toneOverride,
 }: {
   /** 0–100 fill. */
   value: number | null;
@@ -32,11 +34,13 @@ export function ScoreRing({
   label: string;
   href: string;
   icon?: string;
+  /** Override the score colour (e.g. Food, where low is fine and high is not). */
+  tone?: Tone;
 }) {
   const r = 26;
   const c = 2 * Math.PI * r;
   const pct = value == null ? 0 : Math.max(0, Math.min(100, value));
-  const tone = toneFor(value);
+  const tone = toneOverride ?? toneFor(value);
   return (
     <Link href={href} className="press flex min-w-0 flex-col items-center gap-1.5">
       <span className="relative block h-[60px] w-[60px]">

@@ -1,4 +1,4 @@
-import { addDaysStr, daysBetween, formatPretty, kg, type InsightsResponse } from "@legymdary/shared";
+import { addDaysStr, daysBetween, formatPretty, kg, noNightMessage, type InsightsResponse } from "@legymdary/shared";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useRefreshAll } from "../../src/api/hooks";
@@ -60,7 +60,7 @@ export default function Insights() {
       <QueryBoundary loading={false} error={q.error} hasData={q.hasData} onRetry={() => void q.refresh()}>
         {d ? (
           <>
-            {!d.hasWearableData ? <EmptyState icon="insights" title="No watch data yet" description="Connect Garmin, Oura or Apple Health in the web app to unlock readiness, sleep and recovery." /> : null}
+            {!d.readiness && !d.sleep ? <NoNight d={d} onLastNight={setPicked} /> : null}
 
             {d.readiness ? (
               <Section title="Readiness">
@@ -171,5 +171,18 @@ export default function Insights() {
         ) : null}
       </QueryBoundary>
     </Screen>
+  );
+}
+
+/** Shown instead of Readiness and Last night when the day has no night of sleep (same words as the web). */
+function NoNight({ d, onLastNight }: { d: InsightsResponse; onLastNight: (date: string) => void }) {
+  const m = noNightMessage({ date: d.date, today: d.today, lastNight: d.lastNight, todaySynced: d.todaySynced, sources: d.sources });
+  return (
+    <EmptyState
+      icon="insights"
+      title={m.title}
+      description={m.body}
+      action={m.lastNight ? <Button title={`Last recorded night: ${formatPretty(m.lastNight)}`} variant="secondary" onPress={() => onLastNight(m.lastNight!)} /> : undefined}
+    />
   );
 }

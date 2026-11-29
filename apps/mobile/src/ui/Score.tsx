@@ -17,7 +17,20 @@ export function useScoreColor() {
 }
 
 /** Small circular score with a label, the row at the top of Home. */
-export function ScoreRing({ value, display, label, onPress }: { value: number | null; display?: string; label: string; onPress?: () => void }) {
+export function ScoreRing({
+  value,
+  display,
+  label,
+  onPress,
+  color: colorOverride,
+}: {
+  value: number | null;
+  display?: string;
+  label: string;
+  onPress?: () => void;
+  /** Override the score colour (e.g. Food, where low is fine and high is not). */
+  color?: string;
+}) {
   const t = useTheme();
   const tones = useTones();
   const color = useScoreColor();
@@ -32,7 +45,7 @@ export function ScoreRing({ value, display, label, onPress }: { value: number | 
         <Svg width={size} height={size} style={{ position: "absolute" }}>
           <Circle cx={size / 2} cy={size / 2} r={r} fill={t.dark ? "rgba(25,25,25,0.35)" : "rgba(255,255,255,0.5)"} stroke={tones.track} strokeWidth={stroke} />
           {value != null ? (
-            <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color(value)} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} rotation={-90} origin={`${size / 2}, ${size / 2}`} />
+            <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={colorOverride ?? color(value)} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} rotation={-90} origin={`${size / 2}, ${size / 2}`} />
           ) : null}
         </Svg>
         <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{display ?? (value == null ? "–" : Math.round(value))}</Text>
