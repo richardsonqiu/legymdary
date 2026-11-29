@@ -28,21 +28,18 @@ export default function LandingPage() {
       {/* Hero */}
       <section className="px-4">
         <div
-          className="banner-photo editorial-photo relative flex min-h-[62dvh] flex-col justify-end overflow-hidden rounded-[32px] px-6 pb-7 pt-24 sm:min-h-[520px]"
+          className="banner-photo editorial-photo relative flex min-h-[62dvh] flex-col justify-end overflow-hidden rounded-[32px] px-6 pb-7 pt-40 sm:min-h-[520px]"
           style={{ ["--banner" as string]: 'url("/editorial/breathing.webp")', ["--banner-pos" as string]: "center 30%" }}
         >
-          <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-paper/75">1% better every day</p>
-          <h1 className="mt-3 max-w-md text-[40px] font-semibold leading-[1.04] tracking-tight text-paper sm:text-6xl">
-            One more rep.
+          <CompoundCard />
+          <h1 className="max-w-md text-[42px] font-semibold leading-[1.02] tracking-tight text-paper sm:text-6xl">
+            One more rep<span className="text-citron">.</span>
             <br />
-            1% better than yesterday.
+            <span className="text-citron">1%</span> better than yesterday.
           </h1>
-          <p className="mt-4 max-w-sm text-base text-paper/80">
-            Your training, food and recovery in one calm daily view.
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <p className="mt-4 max-w-sm text-base text-paper/80">Log the lift, snap the meal, see how you slept. Then do a little better tomorrow.</p>
+          <div className="mt-7">
             <LandingCta googleEnabled={googleEnabled} label={googleEnabled ? "Get started with Google" : "Get started"} className="w-full sm:w-auto" />
-            <span className="text-xs text-paper/70">Free · your data stays private</span>
           </div>
         </div>
       </section>
@@ -74,6 +71,28 @@ export default function LandingPage() {
         <Logo className="text-2xl text-zinc-300" />
         <p className="mt-1">{SLOGAN}</p>
       </footer>
+    </div>
+  );
+}
+
+/** The maths behind the slogan: 1% a day for a year compounds to about 38 times. */
+function CompoundCard() {
+  // y = 1.01^day for a year, drawn in a 132 x 44 box.
+  const pts = Array.from({ length: 53 }, (_, i) => {
+    const d = i * 7;
+    return `${((d / 365) * 128 + 2).toFixed(1)},${(42 - ((1.01 ** d - 1) / (1.01 ** 365 - 1)) * 38).toFixed(1)}`;
+  }).join(" ");
+  return (
+    <div className="absolute left-5 top-5 rounded-2xl border border-white/15 bg-black/35 px-3.5 py-3 text-paper backdrop-blur-md">
+      <svg viewBox="0 0 132 44" className="h-11 w-[132px]" aria-hidden>
+        <line x1="2" y1="42" x2="130" y2="42" stroke="currentColor" strokeOpacity="0.25" />
+        <polyline points={pts} fill="none" stroke="var(--color-citron)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="130" cy="4" r="3" fill="var(--color-citron)" />
+      </svg>
+      <p className="mt-2 font-semibold tabular-nums leading-none">
+        1.01<sup className="text-[0.6em]">365</sup> ≈ 37.8×
+      </p>
+      <p className="mt-1 text-[11px] text-paper/70">A year of 1% days</p>
     </div>
   );
 }
