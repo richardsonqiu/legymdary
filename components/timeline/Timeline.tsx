@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { timelineClock, type TimelineEvent, type TimelineResponse } from "@legymdary/shared";
+import { nowPlacement, timelineClock, timelineSections, type DayPart, type TimelineEvent, type TimelineResponse } from "@legymdary/shared";
 import {
   BedIcon,
+  ChevronRightIcon,
   ClockIcon,
   DumbbellIcon,
   FlameIcon,
@@ -10,6 +11,7 @@ import {
   MoonIcon,
   ScaleIcon,
   SunIcon,
+  SunriseIcon,
   XIcon,
 } from "@/components/icons";
 import { BAND_DOT } from "@/components/meal/QualityParts";
@@ -42,19 +44,23 @@ function when(e: TimelineEvent) {
   return `${e.estimated ? "about " : ""}${range}${e.start < 0 ? " (night before)" : ""}`;
 }
 
-/** The day as a vertical timeline, morning to night. A preview (`limit`) shows the latest few, still in order. */
-export function Timeline({ data, limit }: { data: TimelineResponse; limit?: number }) {
-  const shown = limit ? data.events.slice(-limit) : data.events;
-  // "Now" sits before the first event still to come, or at the end of the day so far.
-  const nowIdx = data.now != null && !limit ? shown.findIndex((e) => e.start > data.now!) : -1;
-  const nowAtEnd = data.now != null && !limit && nowIdx === -1;
-  if (!shown.length) {
-    return <p className="rounded-3xl border border-dashed border-zinc-800 px-4 py-8 text-center text-sm text-zinc-500">Nothing logged yet. Log a meal or a workout and it shows here.</p>;
-  }
+const PART_ICON: Record<DayPart, IconC> = { morning: SunriseIcon, afternoon: SunIcon, night: MoonIcon };
+
+function NowMarker({ now }: { now: number }) {
+  return (
+    <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-teal-200">
+      <span className="absolute left-[16px] h-3 w-3 rounded-full bg-citron ring-4 ring-zinc-950" aria-hidden />
+      Now · {timelineClock(now)}
+    </div>
+  );
+}
+
+/** Events with a line through their icons; `nowIdx` puts the Now marker above that event, `nowAtEnd` after the last. */
+function EventList({ events, now, nowIdx = -1, nowAtEnd = false }: { events: TimelineEvent[]; now?: number | null; nowIdx?: number; nowAtEnd?: boolean }) {
   return (
     <ol className="relative">
       <span aria-hidden className={cn("absolute left-[21px] top-6 w-px bg-zinc-800", nowAtEnd ? "bottom-3" : "bottom-6")} />
-      {shown.map((e, i) => {
+      {events.map((e, i) => {
         const Icon = KIND_ICON[e.kind];
         const card = (
           <div
@@ -94,12 +100,7 @@ export function Timeline({ data, limit }: { data: TimelineResponse; limit?: numb
         );
         return (
           <li key={e.id} className="relative pb-4 pl-14">
-            {i === nowIdx && (
-              <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-teal-200">
-                <span className="absolute left-[16px] h-3 w-3 rounded-full bg-citron ring-4 ring-zinc-950" aria-hidden />
-                Now · {timelineClock(data.now!)}
-              </div>
-            )}
+            {i === nowIdx && now != null && <NowMarker now={now} />}
             <span
               className={cn(
                 "absolute left-0 flex h-11 w-11 items-center justify-center rounded-full ring-4 ring-zinc-950",
@@ -121,12 +122,52 @@ export function Timeline({ data, limit }: { data: TimelineResponse; limit?: numb
           </li>
         );
       })}
-      {nowAtEnd && (
-        <li className="relative flex items-center gap-2 pl-14 text-[11px] font-semibold uppercase tracking-wider text-teal-200">
-          <span className="absolute left-[16px] h-3 w-3 rounded-full bg-citron ring-4 ring-zinc-950" aria-hidden />
-          Now · {timelineClock(data.now!)}
+      {nowAtEnd && now != null && (
+        <li className="relative pl-14">
+          <NowMarker now={now} />
         </li>
       )}
     </ol>
+  );
+}
+
+/**
+ * The day as a vertical timeline, morning to night, in Morning, Afternoon and
+ * Night sections. Each section's header sticks to the top while you scroll
+ * through it and can be tapped to fold the section. A preview (`limit`) shows
+ * the latest few events without sections.
+ */
+export function Timeline({ data, limit }: { data: TimelineResponse; limit?: number }) {
+  if (!data.events.length) {
+    return <p className="rounded-3xl border border-dashed border-zinc-800 px-4 py-8 text-center text-sm text-zinc-500">Nothing logged yet. Log a meal or a workout and it shows here.</p>;
+  }
+  if (limit) return <EventList events={data.events.slice(-limit)} />;
+
+  const sections = timelineSections(data.events);
+  const now = data.now;
+  const at = nowPlacement(sections, now);
+  return (
+    <div className="space-y-2">
+      {sections.map((sec, si) => {
+        const Icon = PART_ICON[sec.key];
+        const nowIdx = at?.section === si ? at.index : -1;
+        const nowAtEnd = at?.section === si && at.index === -1;
+        return (
+          <details key={sec.key} open className="group">
+            <summary className="sticky top-0 z-10 -mx-4 flex cursor-pointer list-none items-center gap-3 bg-zinc-950/95 px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl [&::-webkit-details-marker]:hidden">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full border border-zinc-800 text-teal-200">
+                <Icon className="h-5 w-5" />
+              </span>
+              <span className="flex-1 text-sm font-semibold uppercase tracking-[0.16em] text-zinc-300">{sec.label}</span>
+              <span className="text-xs tabular-nums text-zinc-500">{sec.events.length}</span>
+              <ChevronRightIcon className="h-4 w-4 text-zinc-500 transition-transform group-open:rotate-90" />
+            </summary>
+            <div className="pt-2">
+              <EventList events={sec.events} now={now} nowIdx={nowIdx} nowAtEnd={nowAtEnd} />
+            </div>
+          </details>
+        );
+      })}
+    </div>
   );
 }

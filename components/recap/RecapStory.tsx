@@ -7,6 +7,7 @@ import { CountUp } from "@/components/CountUp";
 import { ShareIcon, XIcon } from "@/components/icons";
 import type { Recap } from "@/lib/recap";
 import { cn } from "@/lib/utils";
+import { Logo } from "@/components/brand/Logo";
 
 type Theme = { bg: string; fg: string; muted: string; accent: string; ghost: string };
 const THEMES = {
@@ -558,7 +559,7 @@ export function RecapStory({ recap, links }: { recap: Recap; links: { label: str
             {i + 1} / {slides.length}
           </span>
           <span>
-            <span className="wordmark normal-case tracking-normal">one up</span> · {t.label}
+            <Logo /> · {t.label}
           </span>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { ApiClientError } from "@legymdary/shared";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Card, Text, TextField } from "../src/ui";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { Button, Card, Logo, Text, TextField } from "../src/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../src/auth";
 import { GoogleSignInError, googleSignIn } from "../src/googleSignIn";
@@ -60,11 +60,7 @@ export default function Login() {
         {/* Same layout as the web LoginForm: centred column, max-w-sm, form inside a Card. */}
         <View style={{ width: "100%", maxWidth: 384 }}>
           <View style={{ marginBottom: 24, alignItems: "center" }}>
-            <View accessible accessibilityLabel="one up" style={s.brand}>
-              <Text style={[s.title, { color: t.text }]}>one up</Text>
-              {/* Round full stop in the accent colour, like the web wordmark. */}
-              <View style={[s.dot, { backgroundColor: t.dark ? "#DED97A" : "#8A851F" }]} />
-            </View>
+            <Logo size={24} />
             <Text accessibilityRole="header" style={{ marginTop: 16, fontSize: 24, fontWeight: "600", letterSpacing: -0.4, color: t.text }}>
               Welcome back
             </Text>
@@ -117,9 +113,3 @@ export default function Login() {
     </KeyboardAvoidingView>
   );
 }
-const s = StyleSheet.create({
-  // Same wordmark as the web (text-2xl): Geist Bold, tracking -0.035em, round accent dot (0.22em).
-  title: { fontSize: 24, fontWeight: "700", letterSpacing: -0.85 },
-  brand: { flexDirection: "row", alignItems: "flex-end", alignSelf: "center" },
-  dot: { width: 5, height: 5, borderRadius: 3, marginLeft: 2, marginBottom: 7 },
-});

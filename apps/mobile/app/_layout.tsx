@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { GEIST_FONTS } from "../src/ui/fonts";
 import { Button } from "../src/ui/Button";
 import { Text } from "../src/ui/Text";
+import { LaunchScreen } from "../src/ui/Logo";
 import { AuthProvider, useAuth } from "../src/auth";
 import { ThemeProvider, useTheme } from "../src/theme";
 
@@ -15,15 +16,25 @@ void SplashScreen.preventAutoHideAsync();
 function Routes() {
   const { ready: authReady, user, offline, retry } = useAuth();
   const theme = useTheme();
-  // Keep the splash up until Geist is loaded too, so text never flashes in another font.
+  // Keep the native splash up until Geist is loaded, so text never flashes in another font.
   const [fontsLoaded, fontError] = useFonts(GEIST_FONTS);
-  const ready = authReady && (fontsLoaded || !!fontError);
+  const fontsReady = fontsLoaded || !!fontError;
 
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
+    if (fontsReady) void SplashScreen.hideAsync();
+  }, [fontsReady]);
 
-  if (!ready) return null;
+  if (!fontsReady) return null;
+  // Signing in can wait on the network (first open, server waking up): show the
+  // same logo and slogan with a loading bar instead of a frozen splash.
+  if (!authReady) {
+    return (
+      <>
+        <StatusBar style={theme.dark ? "light" : "dark"} />
+        <LaunchScreen />
+      </>
+    );
+  }
   if (offline && !user) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.page, alignItems: "center", justifyContent: "center", padding: 24, gap: 16 }}>
