@@ -5,6 +5,7 @@ export * from "./api/health";
 export * from "./api/insights";
 export * from "./api/timeline";
 export * from "./api/progress-client";
+export * from "./api/training-client";
 export * from "./api/workouts";
 export * from "./api/client";
 export * from "./apple-health/parse";

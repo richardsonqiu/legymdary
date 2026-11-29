@@ -472,34 +472,9 @@ export async function saveWorkoutAsTemplate(
   name: string,
 ): Promise<{ id: number } | { error: string }> {
   const userId = await requireUserId();
-  await assertOwnsWorkout(userId, workoutId);
-  const clean = name?.trim().slice(0, 80);
-  if (!clean) return { error: "Give the template a name." };
-
-  const wes = await db.query.workoutExercises.findMany({
-    where: eq(workoutExercises.workoutId, workoutId),
-    orderBy: (f, ops) => ops.asc(f.position),
-    with: { sets: true },
-  });
-  if (!wes.length) return { error: "Add at least one exercise first." };
-
-  const [row] = await db
-    .insert(templates)
-    .values({ userId, name: clean })
-    .returning({ id: templates.id });
-  await db.insert(templateExercises).values(
-    wes.map((we, i) => {
-      const working = we.sets.filter((s) => !s.isWarmup).length;
-      return {
-        templateId: row.id,
-        exerciseId: we.exerciseId,
-        position: i,
-        targetSets: working || null,
-      };
-    }),
-  );
+  const r = await workoutsSvc.saveWorkoutAsTemplate(userId, workoutId, name);
   revalidateAll();
-  return { id: row.id };
+  return r;
 }
 
 export async function startWorkoutFromTemplate(
@@ -514,14 +489,7 @@ export async function startWorkoutFromTemplate(
 
 export async function deleteTemplate(id: number): Promise<void> {
   const userId = await requireUserId();
-  const [tpl] = await db
-    .select({ id: templates.id })
-    .from(templates)
-    .where(and(eq(templates.id, id), eq(templates.userId, userId)))
-    .limit(1);
-  if (!tpl) return;
-  await db.delete(templateExercises).where(eq(templateExercises.templateId, id));
-  await db.delete(templates).where(eq(templates.id, id));
+  await workoutsSvc.deleteTemplate(userId, id);
   revalidateAll();
 }
 
@@ -1017,12 +985,9 @@ export async function decideReview(id: number, choice: string): Promise<{ ok: tr
 /** Gym days a week for the recommended plan (2–6), or null to work it out from history. */
 export async function setTrainingDays(days: number | null): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  const v = days == null ? null : Math.round(days);
-  if (v != null && (v < 2 || v > 6)) return { error: "Pick 2 to 6 days." };
-  const res = await db.update(goals).set({ trainingDays: v, updatedAt: new Date() }).where(eq(goals.userId, userId));
-  if (!res.rowsAffected) await db.insert(goals).values({ userId, trainingDays: v }).onConflictDoNothing();
+  const r = await planSvc.setTrainingDays(userId, days);
   revalidatePath("/log");
-  return { ok: true };
+  return r;
 }
 
 /** Starts today's recommended session with its exercises and targets. */

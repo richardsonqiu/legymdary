@@ -19,6 +19,7 @@ import {
 } from "./food";
 import type { HealthBatchRequest } from "./health";
 import { progressMethods } from "./progress-client";
+import { trainingMethods } from "./training-client";
 import {
   exercisesResponseSchema,
   logSetResponseSchema,
@@ -109,6 +110,7 @@ export function createApiClient(opts: ApiClientOptions) {
 
   return {
     ...progressMethods(request),
+    ...trainingMethods(request),
     login: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/login", authResponseSchema, body),
     googleLogin: (body: GoogleLoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/google", authResponseSchema, body),
     logout: (): Promise<LogoutResponse> => request("POST", "/api/v1/auth/logout", logoutResponseSchema, {}),

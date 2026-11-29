@@ -1,8 +1,15 @@
 import { formatPretty, kg, type TemplateDto } from "@legymdary/shared";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { deviceToday, useLastWorkouts, useMutation, useTemplates, useWorkoutActions } from "../api/hooks";
-import { Button, Card, EmptyState, ListRow, QueryBoundary, Section, SkeletonRows, StaleBanner, Text, TextField } from "../ui";
+import { View } from "react-native";
+import { deviceToday, errorMessage, useLastWorkouts, useMutation, useTemplates, useWorkoutActions } from "../api/hooks";
+import { usePlan } from "../api/progress";
+import { Button, Card, EmptyState, ListRow, QueryBoundary, Section, Segmented, SkeletonRows, StaleBanner, Text, TextField, confirm } from "../ui";
+
+const DAY_OPTIONS = [
+  { value: "auto", label: "Auto" },
+  ...[2, 3, 4, 5, 6].map((d) => ({ value: String(d), label: `${d}×` })),
+];
 
 const templateLine = (t: TemplateDto) => t.exercises.map((e) => (e.targetSets ? `${e.name} ×${e.targetSets}` : e.name)).join(" · ");
 
@@ -23,11 +30,24 @@ export function StartWorkout({ history, templates }: { history: ReturnType<typeo
     }
   };
   const [name, setName] = useState("Workout");
+  const plan = usePlan();
+  const savedDays = plan.data?.goals?.trainingDays ?? null;
+  const [daysError, setDaysError] = useState<string | null>(null);
+  const setDays = (v: string) =>
+    void runMutation("days", () => actions.setTrainingDays(v === "auto" ? null : Number(v))).then(
+      () => setDaysError(null),
+      (e: unknown) => setDaysError(errorMessage(e)),
+    );
+  const removeTemplate = async (id: number, title: string) => {
+    if (await confirm({ title: `Delete "${title}"?`, message: "Workouts you already logged from it stay.", confirmText: "Delete", destructive: true })) {
+      await runMutation(`del${id}`, () => actions.deleteTemplate(id));
+    }
+  };
 
   const open = (id: number) => router.push({ pathname: "/train/workout/[id]", params: { id: String(id) } });
   const list = history.data?.workouts ?? [];
   // One start at a time: a second would fail ("finish the workout in progress") or start twice.
-  const starting = ["rec", "new", ...(templates.data?.templates ?? []).map((t) => `t${t.id}`)].some(isBusy);
+  const starting = ["rec", "new", "repeat", ...(templates.data?.templates ?? []).map((t) => `t${t.id}`)].some(isBusy);
 
   return (
     <>
@@ -37,7 +57,23 @@ export function StartWorkout({ history, templates }: { history: ReturnType<typeo
           A session built from your training days and last results.
         </Text>
         <Button title="Start recommended workout" loading={isBusy("rec")} disabled={starting} onPress={() => void run("rec", () => actions.startRecommended())} />
+        {list.length > 0 ? (
+          <Button title={`Repeat last workout (${list[0].name})`} variant="secondary" loading={isBusy("repeat")} disabled={starting} onPress={() => void run("repeat", () => actions.repeatLast())} />
+        ) : null}
+        <View style={{ gap: 6 }}>
+          <Text variant="caption" tone="muted">
+            Gym days a week. Auto works it out from your history.
+          </Text>
+          <Segmented options={DAY_OPTIONS} value={savedDays == null ? "auto" : String(savedDays)} onChange={setDays} />
+          {daysError ? (
+            <Text variant="caption" tone="danger">
+              {daysError}
+            </Text>
+          ) : null}
+        </View>
       </Card>
+
+      <ListRow title="Personal records" subtitle="Best estimated 1RM for every exercise" onPress={() => router.push("/train/prs")} />
 
       <Section title="Your templates">
         <QueryBoundary loading={templates.loading} error={templates.error} hasData={templates.hasData} onRetry={() => void templates.refresh()}>
@@ -47,11 +83,16 @@ export function StartWorkout({ history, templates }: { history: ReturnType<typeo
                 key={t.id}
                 title={t.name}
                 subtitle={templateLine(t)}
-                trailing={<Button title="Start" accessibilityLabel={`Start ${t.name}`} small loading={isBusy(`t${t.id}`)} disabled={starting} onPress={() => void run(`t${t.id}`, () => actions.startFromTemplate(t.id, deviceToday()))} />}
+                trailing={
+                  <View style={{ flexDirection: "row", gap: 6 }}>
+                    <Button title="Start" accessibilityLabel={`Start ${t.name}`} small loading={isBusy(`t${t.id}`)} disabled={starting} onPress={() => void run(`t${t.id}`, () => actions.startFromTemplate(t.id, deviceToday()))} />
+                    <Button title="Delete" accessibilityLabel={`Delete ${t.name}`} variant="ghost" small loading={isBusy(`del${t.id}`)} onPress={() => void removeTemplate(t.id, t.name)} />
+                  </View>
+                }
               />
             ))
           ) : (
-            <EmptyState icon="train" title="No templates yet" description="Templates you save in the web app show up here." />
+            <EmptyState icon="train" title="No templates yet" description="Open a finished workout below and tap Save as template." />
           )}
         </QueryBoundary>
       </Section>

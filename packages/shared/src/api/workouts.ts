@@ -102,3 +102,26 @@ export const templateDtoSchema = z.object({
 export type TemplateDto = z.infer<typeof templateDtoSchema>;
 export const templatesResponseSchema = z.object({ templates: z.array(templateDtoSchema) });
 export type TemplatesResponse = z.infer<typeof templatesResponseSchema>;
+
+/** POST /api/v1/templates: save a workout's exercises as a template. */
+export const saveTemplateRequestSchema = z.object({ workoutId: z.number().int().positive(), name: z.string().min(1).max(80) });
+export type SaveTemplateRequest = z.infer<typeof saveTemplateRequestSchema>;
+
+/** PUT /api/v1/plan/training-days: gym days a week (2-6), or null to work it out from history. */
+export const trainingDaysRequestSchema = z.object({ days: z.number().int().min(2).max(6).nullable() });
+export type TrainingDaysRequest = z.infer<typeof trainingDaysRequestSchema>;
+
+export const prDtoSchema = z.object({
+  exerciseId: z.number(),
+  exerciseName: z.string(),
+  muscleGroup: z.string(),
+  equipment: z.string(),
+  weight: z.number(),
+  reps: z.number(),
+  e1rm: z.number(),
+  date: z.string(),
+});
+export type PrDto = z.infer<typeof prDtoSchema>;
+/** GET /api/v1/prs: best estimated 1RM per exercise, best first. */
+export const prsResponseSchema = z.object({ prs: z.array(prDtoSchema) });
+export type PrsResponse = z.infer<typeof prsResponseSchema>;

@@ -87,3 +87,12 @@ export async function setTargetMode(userId: string, mode: string): Promise<{ ok:
   const res = await db.update(goals).set({ targetMode: mode, updatedAt: new Date() }).where(eq(goals.userId, userId));
   if (!res.rowsAffected) return { error: "Set your goal first." };  return { ok: true };
 }
+
+/** Gym days a week for the recommended plan (2–6), or null to work it out from history. */
+export async function setTrainingDays(userId: string, days: number | null): Promise<{ ok: true } | { error: string }> {
+  const v = days == null ? null : Math.round(days);
+  if (v != null && (v < 2 || v > 6)) return { error: "Pick 2 to 6 days." };
+  const res = await db.update(goals).set({ trainingDays: v, updatedAt: new Date() }).where(eq(goals.userId, userId));
+  if (!res.rowsAffected) await db.insert(goals).values({ userId, trainingDays: v }).onConflictDoNothing();
+  return { ok: true };
+}

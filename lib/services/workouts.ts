@@ -321,3 +321,34 @@ export async function startRecommendedWorkout(userId: string): Promise<{ id: num
     })),
   );  return { id: w.id };
 }
+
+/** Saves a workout's exercise list (and working-set counts) as a template. Web and phone share this. */
+export async function saveWorkoutAsTemplate(userId: string, workoutId: number, name: string): Promise<{ id: number } | { error: string }> {
+  await assertOwnsWorkout(userId, workoutId);
+  const clean = clip(name, 80);
+  if (!clean) return { error: "Give the template a name." };
+  const wes = await db.query.workoutExercises.findMany({
+    where: eq(workoutExercises.workoutId, workoutId),
+    orderBy: (f, ops) => ops.asc(f.position),
+    with: { sets: true },
+  });
+  if (!wes.length) return { error: "Add at least one exercise first." };
+  const [row] = await db.insert(templates).values({ userId, name: clean }).returning({ id: templates.id });
+  await db.insert(templateExercises).values(
+    wes.map((we, i) => ({
+      templateId: row.id,
+      exerciseId: we.exerciseId,
+      position: i,
+      targetSets: we.sets.filter((s) => !s.isWarmup).length || null,
+    })),
+  );
+  return { id: row.id };
+}
+
+/** Deletes one of the user's templates (no-op when it is not theirs). */
+export async function deleteTemplate(userId: string, id: number): Promise<void> {
+  const [tpl] = await db.select({ id: templates.id }).from(templates).where(and(eq(templates.id, id), eq(templates.userId, userId))).limit(1);
+  if (!tpl) return;
+  await db.delete(templateExercises).where(eq(templateExercises.templateId, id));
+  await db.delete(templates).where(eq(templates.id, id));
+}

@@ -19,6 +19,8 @@ export const useLastWorkouts = (limit = 1) => useApi(`${KEYS.workout}:last:${lim
 export const useWorkout = (id: number) => useApi(`${KEYS.workout}:one:${id}`, (api) => api.workout(id));
 export const useExercises = () => useApi(KEYS.exercises, (api) => api.exercises());
 export const useTemplates = () => useApi(KEYS.templates, (api) => api.templates());
+/** Best estimated 1RM per exercise. Keyed under workouts so logging a set refreshes it. */
+export const usePrs = () => useApi(`${KEYS.workout}:prs`, (api) => api.prs());
 
 /** Meal photo source with the bearer header, or null while loading. */
 export function useMealPhoto(id: number, enabled: boolean) {
@@ -75,5 +77,11 @@ export function useWorkoutActions() {
     logSet: (workoutExerciseId: number, set: LogSetRequest) => done(api.logSet(workoutExerciseId, set)),
     deleteSet: (id: number) => done(api.deleteSet(id)),
     createExercise: (e: CreateExerciseRequest) => api.createExercise(e).then((r) => (invalidate(KEYS.exercises), r)),
+    repeatLast: () => done(api.repeatLastWorkout()),
+    update: (id: number, body: { name?: string; notes?: string | null }) => done(api.updateWorkout(id, body)),
+    saveTemplate: (workoutId: number, name: string) => api.saveTemplate({ workoutId, name }).then((r) => (invalidate(KEYS.templates), r)),
+    deleteTemplate: (id: number) => api.deleteTemplate(id).then((r) => (invalidate(KEYS.templates), r)),
+    /** Also moves the recommended session, which reads the plan. */
+    setTrainingDays: (days: number | null) => api.setTrainingDays({ days }).then((r) => (invalidate("plan"), invalidate(KEYS.workout), r)),
   };
 }
