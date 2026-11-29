@@ -20,12 +20,21 @@ export function noNightMessage(o: { date: string; today: string; lastNight: stri
     return { title: "No sleep recorded this night", body: `Nothing from ${list} for ${formatPretty(o.date)}.`, lastNight: older };
   }
   if (!o.todaySynced) {
-    const onlyApple = one && o.sources[0] === "Apple Health";
+    // How each source gets new data: Garmin and Oura sync through their own apps; Apple Health
+    // (iPhone) and Health Connect (Android) are read by the One Up phone app when you sync it.
+    const how = o.sources.map(
+      (src) =>
+        ({
+          Garmin: "open Garmin Connect to sync your watch",
+          Oura: "open the Oura app to sync your ring",
+          "Health Connect": "tap Sync now in One Up on your Android phone (Progress tab)",
+          "Apple Health": "tap Sync now in One Up on your iPhone (Progress tab)",
+        })[src] ?? `sync ${src}`,
+    );
+    const steps = how.length > 1 ? `${how.slice(0, -1).join(", ")} or ${how[how.length - 1]}` : how[0];
     return {
       title: "Nothing synced today yet",
-      body: onlyApple
-        ? "Upload a new Apple Health export to see last night."
-        : `${list} ${one ? "is" : "are"} connected, but today's data hasn't arrived. Open ${one ? `the ${list} app` : "their apps"} to sync, then refresh.`,
+      body: `${list} ${one ? "is" : "are"} connected, but today's data hasn't arrived. To get it, ${steps}, then refresh.`,
       lastNight: older,
     };
   }
