@@ -2,7 +2,7 @@ import type { HomeScores, TodayResponse } from "@legymdary/shared";
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useTheme } from "../theme";
-import { Card, FactorChip, Pill, ScoreRing, Text, TickBar, toneWord } from "../ui";
+import { Card, FactorChip, Logo, Pill, ScoreRing, Text, TickBar, toneWord } from "../ui";
 
 const ADVICE: Record<"push" | "normal" | "easy", string> = {
   push: "Good day for a hard session.",
@@ -10,27 +10,7 @@ const ADVICE: Record<"push" | "normal" | "easy", string> = {
   easy: "Go easy today and sleep early.",
 };
 
-/** "one up." with the round accent dot, like the web wordmark. */
-export function Wordmark({ size = 18 }: { size?: number }) {
-  const t = useTheme();
-  return (
-    <View accessible accessibilityLabel="one up" style={{ flexDirection: "row", alignItems: "flex-end" }}>
-      <Text style={{ fontSize: size, fontWeight: "700", letterSpacing: -0.035 * size }}>one up</Text>
-      <View
-        style={{
-          width: size * 0.22,
-          height: size * 0.22,
-          borderRadius: size,
-          marginLeft: size * 0.07,
-          marginBottom: size * 0.28,
-          backgroundColor: t.dark ? "#ded97a" : "#8a851f",
-        }}
-      />
-    </View>
-  );
-}
-
-/** Wordmark, account button and greeting. */
+/** Logo, account button and greeting. */
 export function HomeHeader({ name, initial, date, onAccount }: { name?: string; initial: string; date: string; onAccount: () => void }) {
   const t = useTheme();
   const h = new Date().getHours();
@@ -38,7 +18,7 @@ export function HomeHeader({ name, initial, date, onAccount }: { name?: string; 
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Wordmark />
+        <Logo size={26} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Account"

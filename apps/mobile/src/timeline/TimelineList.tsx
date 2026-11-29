@@ -1,4 +1,4 @@
-import { timelineClock, type TimelineEvent, type TimelineResponse } from "@legymdary/shared";
+import { timelineClock, type DayPart, type TimelineEvent, type TimelineResponse } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
 import { useTheme } from "../theme";
@@ -38,34 +38,35 @@ function route(e: TimelineEvent): Href | null {
   return null;
 }
 
-/** The day as a vertical timeline, newest first (same as the web). */
-export function TimelineList({ data, limit }: { data: TimelineResponse; limit?: number }) {
+/** The empty-day message. */
+export function TimelineEmpty() {
+  const t = useTheme();
+  return (
+    <View style={{ borderWidth: 1, borderStyle: "dashed", borderColor: t.border, borderRadius: 24, padding: 20 }}>
+      <Text tone="muted" style={{ textAlign: "center" }}>
+        Nothing logged yet. Log a meal or a workout and it shows here.
+      </Text>
+    </View>
+  );
+}
+
+/** Events with a line through their icons; `nowIdx` puts the Now marker above that event, `nowAtEnd` after the last. */
+export function EventList({ events, now = null, nowIdx = -1, nowAtEnd = false }: { events: TimelineEvent[]; now?: number | null; nowIdx?: number; nowAtEnd?: boolean }) {
   const t = useTheme();
   const tones = useTones();
   const router = useRouter();
-  const shown = limit ? data.events.slice(0, limit) : data.events;
-  const nowIdx = data.now != null && !limit ? shown.findIndex((e) => e.start <= data.now!) : -1;
-  if (!shown.length) {
-    return (
-      <View style={{ borderWidth: 1, borderStyle: "dashed", borderColor: t.border, borderRadius: 24, padding: 20 }}>
-        <Text tone="muted" style={{ textAlign: "center" }}>
-          Nothing logged yet. Log a meal or a workout and it shows here.
-        </Text>
-      </View>
-    );
-  }
   const bandColor = (b: TimelineEvent["band"]) => (b === "limited" ? tones.warn : b === "fair" ? t.muted : t.accent);
   return (
     <View>
-      <View style={{ position: "absolute", left: 21, top: 24, bottom: 24, width: 1, backgroundColor: t.border }} />
-      {shown.map((e, i) => {
+      <View style={{ position: "absolute", left: 21, top: 24, bottom: nowAtEnd ? 6 : 24, width: 1, backgroundColor: t.border }} />
+      {events.map((e, i) => {
         const to = route(e);
         return (
           <View key={e.id} style={{ paddingLeft: 56, paddingBottom: 16 }}>
-            {i === nowIdx ? (
+            {i === nowIdx && now != null ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
                 <View style={{ position: "absolute", left: -40, width: 12, height: 12, borderRadius: 6, backgroundColor: t.accent }} />
-                <Text style={{ fontSize: 11, fontWeight: "600", letterSpacing: 1.2, color: tones.good, textTransform: "uppercase" }}>Now · {timelineClock(data.now!)}</Text>
+                <Text style={{ fontSize: 11, fontWeight: "600", letterSpacing: 1.2, color: tones.good, textTransform: "uppercase" }}>Now · {timelineClock(now)}</Text>
               </View>
             ) : null}
             <View
@@ -130,6 +131,45 @@ export function TimelineList({ data, limit }: { data: TimelineResponse; limit?: 
           </View>
         );
       })}
+      {nowAtEnd && now != null ? (
+        <View style={{ paddingLeft: 56, flexDirection: "row", alignItems: "center", minHeight: 12 }}>
+          <View style={{ position: "absolute", left: 16, width: 12, height: 12, borderRadius: 6, backgroundColor: t.accent }} />
+          <Text style={{ fontSize: 11, fontWeight: "600", letterSpacing: 1.2, color: tones.good, textTransform: "uppercase" }}>Now · {timelineClock(now)}</Text>
+        </View>
+      ) : null}
     </View>
+  );
+}
+
+/** A flat list of the latest events, for the Home preview. */
+export function TimelineList({ data, limit }: { data: TimelineResponse; limit?: number }) {
+  if (!data.events.length) return <TimelineEmpty />;
+  return <EventList events={limit ? data.events.slice(-limit) : data.events} />;
+}
+
+const PART_ICON: Record<DayPart, IconName> = { morning: "sunrise", afternoon: "sun", night: "moon" };
+
+/** Morning / Afternoon / Night header; sticks to the top while you scroll its section, tap to fold it. */
+export function SectionHeader({ part, label, count, open, onToggle }: { part: DayPart; label: string; count: number; open: boolean; onToggle: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={`${label}, ${count} ${count === 1 ? "item" : "items"}`}
+      onPress={onToggle}
+      style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: t.page, paddingVertical: 8 }}
+    >
+      <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: t.border, alignItems: "center", justifyContent: "center" }}>
+        <Icon name={PART_ICON[part]} size={20} color={t.accent} />
+      </View>
+      <Text style={{ flex: 1, fontSize: 13, fontWeight: "600", letterSpacing: 2, textTransform: "uppercase", color: t.text }}>{label}</Text>
+      <Text tone="muted" style={{ fontSize: 12, fontVariant: ["tabular-nums"] }}>
+        {count}
+      </Text>
+      <View style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}>
+        <Icon name="chevronRight" size={16} color={t.muted} />
+      </View>
+    </Pressable>
   );
 }

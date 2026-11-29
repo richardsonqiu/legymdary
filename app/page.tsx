@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { LandingCta } from "@/components/LandingCta";
 import { BarsIcon, DumbbellIcon, ForkIcon, MoonIcon } from "@/components/icons";
+import { Logo } from "@/components/brand/Logo";
+import { SLOGAN } from "@legymdary/shared";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,7 @@ export default function LandingPage() {
   return (
     <div className="mx-auto min-h-dvh max-w-5xl">
       <header className="flex items-center justify-between px-5 py-5">
-        <span className="wordmark text-xl">one up</span>
+        <Logo className="text-3xl" />
         <Link href="/login" className="text-sm font-medium text-zinc-300 transition-colors hover:text-zinc-50">
           Sign in
         </Link>
@@ -69,8 +71,8 @@ export default function LandingPage() {
       </section>
 
       <footer className="px-5 pb-10 text-center text-xs text-zinc-500">
-        <span className="wordmark text-zinc-300">one up</span>
-        <p className="mt-1">One more rep, one better than yesterday.</p>
+        <Logo className="text-2xl text-zinc-300" />
+        <p className="mt-1">{SLOGAN}</p>
       </footer>
     </div>
   );

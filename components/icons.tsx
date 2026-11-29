@@ -298,6 +298,12 @@ export const SunIcon = (p: IconProps) => (
   </Base>
 );
 
+export const SunriseIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M3 19h18M7 19a5 5 0 0 1 10 0M12 4v6M9.5 6.5 12 4l2.5 2.5M4.6 12.6l1.4 1.4M19.4 12.6 18 14" />
+  </Base>
+);
+
 export const MoonIcon = (p: IconProps) => (
   <Base {...p}>
     <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />

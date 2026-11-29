@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { signUp } from "@/app/login/actions";
 import { GoogleIcon } from "@/components/icons";
 import { Button, Card, Field, inputClass } from "@/components/ui";
+import { Logo } from "@/components/brand/Logo";
 
 export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const router = useRouter();
@@ -50,7 +51,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   return (
     <div className="w-full max-w-sm">
       <div className="mb-6 text-center">
-        <p className="wordmark text-2xl">one up</p>
+        <Logo className="text-4xl" />
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">
           {mode === "signin" ? "Welcome back" : "Create your account"}
         </h1>
