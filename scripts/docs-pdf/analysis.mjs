@@ -1,4 +1,5 @@
 import { C, IMG, badge, curve, doc, logo, page, zoneBar } from "./shared.mjs";
+import { DETAIL_CSS, detailPages } from "./detail.mjs";
 
 const FOOT = "Analysis reference · for review";
 const card = (id, title, kind, body, style = "") =>
@@ -20,7 +21,8 @@ const cover = `<section class="page" style="padding:0;background:${C.carbon}">
         <div><div class="big" style="color:${C.citron}">30+</div><div style="font-size:9pt;color:#E6E6DF">analyses, all coded rules</div></div>
         <div><div class="big" style="color:${C.citron}">4</div><div style="font-size:9pt;color:#E6E6DF">places AI is used, never for maths</div></div>
       </div>
-      <p style="color:#BDBDB6;font-size:8.5pt;margin-top:10mm">How to comment: every block has a code in its corner (R1, F4, T2…). Refer to it, e.g. "F4: start the evening at 19:00".</p>
+      <p style="color:#E6E6DF;font-size:9.5pt;margin-top:8mm">Each section has a short visual summary, then <b>“How it’s computed”</b> pages with every formula and a worked example. The examples were produced by running the app’s own code on sample data.</p>
+      <p style="color:#BDBDB6;font-size:8.5pt;margin-top:4mm">How to comment: every block has a code in its corner (R1, RX3, F5…). Refer to it, e.g. "F5: start the evening at 19:00".</p>
     </div>
   </div>
 </section>`;
@@ -320,4 +322,20 @@ const gaps = page(
   { foot: FOOT },
 );
 
-export const analysisHtml = doc("One Up · Analysis reference", [cover, overview, recovery1, recovery2, recovery3, food1, food2, food3, training, ai, gaps]);
+export const analysisHtml = doc("One Up · Analysis reference", [
+  cover,
+  overview,
+  recovery1,
+  recovery2,
+  recovery3,
+  ...detailPages.recovery,
+  food1,
+  food2,
+  food3,
+  ...detailPages.food,
+  training,
+  ...detailPages.training,
+  ai,
+  ...detailPages.ai,
+  gaps,
+]).replace("</style>", `${DETAIL_CSS}</style>`);
