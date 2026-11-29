@@ -557,3 +557,22 @@ input[type="number"] {
 @media (prefers-reduced-motion: reduce) {
   .launch-logo, .launch-logo .logo-dot, .launch-tag, .launch-wait-bar { animation: none; }
 }
+
+/* --- Landing page: section snapping and Apple-style scroll zoom (components/landing/ScrollFx.tsx) --- */
+html.landing-snap { scroll-snap-type: y proximity; }
+.snap { scroll-snap-align: start; scroll-margin-top: 16px; }
+.fx-photo { will-change: transform; transform-origin: center; }
+/* Hero dolly zoom: as it scrolls away the card pulls back while the photo pushes in. */
+[data-fx="leave"] .fx-frame { transform: scale(calc(1 - var(--p, 0) * 0.12)); transform-origin: center top; }
+[data-fx="leave"] .fx-photo { transform: scale(calc(1 + var(--p, 0) * 0.45)); }
+[data-fx="leave"] .fx-fade { opacity: calc(1 - var(--p, 0) * 1.6); transform: translateY(calc(var(--p, 0) * -48px)); }
+/* Entering: the photo starts close and pulls back to rest; the card settles in. */
+[data-fx="enter"].fx-card { transform: scale(calc(0.92 + var(--p, 1) * 0.08)); opacity: calc(0.25 + var(--p, 1) * 0.75); }
+[data-fx="enter"] .fx-photo { transform: scale(calc(1.4 - var(--p, 1) * 0.4)); }
+[data-fx="enter"] .fx-pop { transform: scale(calc(0.8 + var(--p, 1) * 0.2)); transform-origin: left bottom; display: inline-block; }
+[data-fx="enter"] .fx-draw { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--p, 1)); }
+@media (prefers-reduced-motion: reduce) {
+  html.landing-snap { scroll-snap-type: none; }
+  .fx-frame, .fx-photo, .fx-fade, .fx-card, .fx-pop { transform: none !important; opacity: 1 !important; }
+  .fx-draw { stroke-dashoffset: 0 !important; }
+}

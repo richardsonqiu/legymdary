@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LandingCta } from "@/components/LandingCta";
+import { ScrollFx } from "@/components/landing/ScrollFx";
 import {
   AppleIcon,
   ArrowUpIcon,
@@ -128,11 +129,15 @@ export default function LandingPage() {
       </header>
 
       {/* Hero */}
-      <section className="px-4">
-        <div
-          className="banner-photo editorial-photo relative flex min-h-[62dvh] flex-col justify-end overflow-hidden rounded-[32px] px-6 pb-7 pt-24 sm:min-h-[520px]"
-          style={{ ["--banner" as string]: 'url("/editorial/breathing.webp")', ["--banner-pos" as string]: "center 30%" }}
-        >
+      <section className="snap px-4" data-fx="leave">
+        <div className="fx-frame relative flex min-h-[62dvh] flex-col justify-end overflow-hidden rounded-[32px] px-6 pb-7 pt-24 sm:min-h-[520px]">
+          <div
+            className="fx-photo editorial-photo absolute inset-0 bg-cover"
+            style={{ backgroundImage: 'url("/editorial/breathing.webp")', backgroundPosition: "center 30%" }}
+            aria-hidden
+          />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(25,25,25,0)_20%,rgba(25,25,25,0.78)_100%)]" aria-hidden />
+          <div className="fx-fade relative">
           <h1 className="max-w-md text-[42px] font-semibold leading-[1.02] tracking-tight text-paper sm:text-6xl">
             One more rep<span className="text-citron">.</span>
             <br />
@@ -142,6 +147,7 @@ export default function LandingPage() {
           <div className="mt-7">
             <LandingCta googleEnabled={googleEnabled} label={googleEnabled ? "Get started with Google" : "Get started"} className="w-full sm:w-auto" />
           </div>
+          </div>
         </div>
       </section>
 
@@ -149,7 +155,7 @@ export default function LandingPage() {
 
       {/* Everything, by tab */}
       <section className="px-4 pt-14">
-        <h2 className="max-w-md text-[32px] font-semibold leading-[1.08] tracking-tight">Food, training and recovery, finally talking to each other.</h2>
+        <h2 className="snap max-w-md text-[32px] font-semibold leading-[1.08] tracking-tight">Food, training and recovery, finally talking to each other.</h2>
         <p className="mt-3 max-w-md text-zinc-400">Most apps do one of these. One Up puts them side by side, so you can see how last night&apos;s sleep, today&apos;s lunch and tomorrow&apos;s squat connect.</p>
         <div className="mt-6 grid gap-4 lg:grid-cols-2">
           {PILLARS.map((p) => (
@@ -159,7 +165,7 @@ export default function LandingPage() {
       </section>
 
       {/* Every day */}
-      <section className="px-4 pt-14">
+      <section className="snap px-4 pt-14">
         <h2 className="text-2xl font-semibold tracking-tight">And every day, in one place</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           {EVERY_DAY.map((f) => (
@@ -173,7 +179,7 @@ export default function LandingPage() {
       </section>
 
       {/* Devices and how the numbers work */}
-      <section className="grid gap-3 px-4 pt-14 sm:grid-cols-2">
+      <section className="snap grid gap-3 px-4 pt-14 sm:grid-cols-2">
         <div className="rounded-3xl border border-zinc-800/70 bg-zinc-900 p-6">
           <h2 className="text-xl font-semibold tracking-tight">Works with what you wear</h2>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -196,7 +202,7 @@ export default function LandingPage() {
       </section>
 
       {/* Beta */}
-      <section className="px-4 py-14">
+      <section className="snap px-4 py-14">
         <div className="rounded-[32px] bg-citron px-6 py-8 text-carbon">
           <span className="rounded-full bg-carbon px-2 py-0.5 text-[11px] font-semibold text-citron">Beta</span>
           <h2 className="mt-4 max-w-md text-[28px] font-semibold leading-[1.1] tracking-tight">One Up is in beta. Come and shape it.</h2>
@@ -207,6 +213,7 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <ScrollFx />
       <footer className="px-5 pb-10 text-center text-xs text-zinc-500">
         <Logo className="text-2xl text-zinc-300" />
         <p className="mt-1">{SLOGAN}</p>
@@ -217,8 +224,13 @@ export default function LandingPage() {
 
 function PillarCard({ p }: { p: Pillar }) {
   return (
-    <article className="overflow-hidden rounded-[32px] border border-zinc-800/70 bg-zinc-900">
-      <div className="editorial-photo relative h-40 bg-cover" style={{ backgroundImage: `url("/editorial/${p.image}.webp")`, backgroundPosition: p.pos ?? "center" }}>
+    <article data-fx="enter" className="fx-card snap overflow-hidden rounded-[32px] border border-zinc-800/70 bg-zinc-900">
+      <div className="relative h-40 overflow-hidden">
+        <div
+          className="fx-photo editorial-photo absolute inset-0 bg-cover"
+          style={{ backgroundImage: `url("/editorial/${p.image}.webp")`, backgroundPosition: p.pos ?? "center" }}
+          aria-hidden
+        />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" aria-hidden />
         <div className="absolute bottom-4 left-5 right-5 text-paper">
           <div className="flex items-center gap-2 text-sm font-medium text-paper/80">
@@ -255,11 +267,11 @@ function CompoundSection() {
       return `${((d / 365) * (W - 8) + 4).toFixed(1)},${(H - 6 - ((rate ** d - 0) / 1.01 ** 365) * (H - 12)).toFixed(1)}`;
     }).join(" ");
   return (
-    <section className="px-4 pt-8">
+    <section className="snap px-4 pt-8" data-fx="enter">
       <div className="overflow-hidden rounded-[32px] border border-zinc-800/70 bg-zinc-900 px-6 pb-6 pt-7">
         <p className="text-sm font-medium text-zinc-400">The 1% rule</p>
         <p className="mt-2 text-[56px] font-semibold leading-none tracking-tight tabular-nums">
-          37.8<span className="text-teal-300">×</span>
+          <span className="fx-pop">37.8<span className="text-teal-300">×</span></span>
         </p>
         <p className="mt-3 max-w-md text-xl font-semibold leading-snug tracking-tight">
           Get 1% better every day and a year later you&apos;re almost 38 times ahead.
@@ -267,8 +279,8 @@ function CompoundSection() {
         <svg viewBox={`0 0 ${W} ${H}`} className="mt-6 h-auto w-full" role="img" aria-label="Two curves over a year: 1.01 to the power of 365 rises to about 37.8, 0.99 to the power of 365 falls to about 0.03">
           <line x1="4" y1={H - 6} x2={W - 4} y2={H - 6} stroke="currentColor" strokeOpacity="0.15" />
           <polyline points={curve(0.99)} fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" />
-          <polyline points={curve(1.01)} fill="none" stroke="var(--color-teal-300)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx={W - 4} cy="6" r="4" fill="var(--color-teal-300)" />
+          <polyline points={curve(1.01)} pathLength={1} className="fx-draw" fill="none" stroke="var(--color-teal-300)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx={W - 4} cy="6" r="4" fill="var(--color-teal-300)" style={{ opacity: "var(--p, 1)" }} />
         </svg>
         <div className="mt-3 space-y-1 text-xs tabular-nums text-zinc-500">
           <p className="flex items-center gap-2">
