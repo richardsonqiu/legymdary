@@ -19,6 +19,8 @@ export type TodayScoresInput = {
   noSleepLastNight?: boolean;
   /** Watch data comes from an Apple Health upload (not a live sync). */
   appleHealth?: boolean;
+  /** Minutes after midnight in the user's time zone (null when unknown), for the Food ring colour. */
+  nowMinutes?: number | null;
 };
 
 const ADVICE: Record<Readiness["band"], string> = {
@@ -30,8 +32,8 @@ const ADVICE: Record<Readiness["band"], string> = {
 /** Home's top section: a row of score rings and one big "how am I today" gauge. */
 export function TodayScores({ s }: { s: TodayScoresInput }) {
   const fuelPct = s.kcalTarget ? (s.eaten / s.kcalTarget) * 100 : null;
-  // Under target is fine (the day isn't over, and a cut should end a bit under); only over is flagged.
-  const FOOD_TONE: Record<ReturnType<typeof foodTone>, Tone> = { ok: "great", over: "low", wayOver: "bad" };
+  // Under is fine during the day; over, or far under in the evening, is flagged (see foodTone).
+  const FOOD_TONE: Record<ReturnType<typeof foodTone>, Tone> = { ok: "great", under: "low", wayUnder: "bad", over: "low", wayOver: "bad" };
   const stepsPct = s.steps != null ? (s.steps / s.stepGoal) * 100 : null;
 
   const r = s.readiness;
@@ -56,7 +58,7 @@ export function TodayScores({ s }: { s: TodayScoresInput }) {
           display={fuelPct == null ? "–" : `${Math.round(fuelPct)}%`}
           label="Food"
           href="/food"
-          tone={fuelPct == null ? undefined : FOOD_TONE[foodTone(fuelPct)]}
+          tone={fuelPct == null ? undefined : FOOD_TONE[foodTone(fuelPct, s.nowMinutes ?? null)]}
         />
         <ScoreRing
           value={stepsPct}

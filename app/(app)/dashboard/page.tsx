@@ -11,7 +11,7 @@ import {
   type TodayScoresInput,
 } from "@/components/score/TodayScores";
 import { homeRecovery } from "@/lib/services/home-recovery";
-import { sceneFor, sceneStyle, compareScans, parseSegments, segmentBalance, addDaysStr, formatShort, kg, mealRegularity } from "@legymdary/shared";
+import { sceneFor, sceneStyle, compareScans, parseSegments, segmentBalance, addDaysStr, formatShort, kg, localDateMinutes, mealRegularity } from "@legymdary/shared";
 import { WorkoutSummary } from "@/components/WorkoutSummary";
 import { DumbbellIcon, TrophyIcon, WatchIcon, CalendarIcon, ChevronRightIcon } from "@/components/icons";
 import { Card, EmptyState, SectionTitle } from "@/components/ui";
@@ -36,7 +36,7 @@ import { RhythmReadyCard } from "@/components/meal/RhythmReadyCard";
 import { Timeline } from "@/components/timeline/Timeline";
 import { getTimeline } from "@/lib/services/timeline";
 import { nudgeFrom } from "@/lib/nudge-data";
-import { getSessionUser, userToday } from "@/lib/session";
+import { getSessionUser, userTimeZone, userToday } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Home" };
@@ -86,6 +86,7 @@ export default async function DashboardPage() {
   const todayGarmin =
     energy.garminDays.find((d) => d.date === serverToday) ?? null;
   const todayFood = foodTotals.find((d) => d.date === serverToday);
+  const tz = await userTimeZone();
   const scores: TodayScoresInput = {
     readiness: card?.readiness ?? null,
     sleepScore: card?.lastNight.sleepScore ?? null,
@@ -101,6 +102,7 @@ export default async function DashboardPage() {
     garminConnected: !!energy.garmin || !!energy.oura || energy.healthConnect,
     noSleepLastNight,
     appleHealth: !energy.garmin && !energy.oura && !!energy.appleHealth,
+    nowMinutes: tz ? localDateMinutes(new Date(), tz).minutes : null,
   };
 
   // ---- Inputs for the plain-language "Today" guide ----

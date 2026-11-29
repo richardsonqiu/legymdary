@@ -58,9 +58,11 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
   const target = d.targets?.calories ? d.targets.calories + d.bonus : null;
   const tones = useTones();
   const fuelPct = target ? (d.eaten.calories / target) * 100 : null;
-  // Under target is fine (the day isn't over, and a cut should end a bit under); only over is flagged.
-  const fuelTone = fuelPct == null ? null : foodTone(fuelPct);
-  const fuelColor = fuelTone === "wayOver" ? tones.rose : fuelTone === "over" ? tones.warn : fuelTone === "ok" ? tones.good : undefined;
+  // Under is fine during the day; over, or far under in the evening, is flagged (see foodTone).
+  const now = new Date();
+  const fuelTone = fuelPct == null ? null : foodTone(fuelPct, now.getHours() * 60 + now.getMinutes());
+  const fuelColor =
+    fuelTone === "wayOver" || fuelTone === "wayUnder" ? tones.rose : fuelTone === "over" || fuelTone === "under" ? tones.warn : fuelTone === "ok" ? tones.good : undefined;
   const steps = s?.steps ?? d.steps;
   const r = s?.readiness ?? null;
   const hero = r ? r.score : fuelPct != null ? Math.min(100, Math.round(fuelPct)) : null;
