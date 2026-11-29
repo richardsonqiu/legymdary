@@ -7,6 +7,7 @@ export * from "./api/timeline";
 export * from "./api/progress-client";
 export * from "./api/training-client";
 export * from "./api/food-client";
+export * from "./api/coach-client";
 export * from "./api/workouts";
 export * from "./api/client";
 export * from "./apple-health/parse";

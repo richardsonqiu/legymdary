@@ -2,7 +2,7 @@ import { formatPretty, kg, type TemplateDto } from "@legymdary/shared";
 import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { View } from "react-native";
-import { deviceToday, errorMessage, useLastWorkouts, useMutation, useTemplates, useWorkoutActions } from "../api/hooks";
+import { deviceToday, useLastWorkouts, useMutation, useTemplates, useWorkoutActions } from "../api/hooks";
 import { usePlan } from "../api/progress";
 import { Button, Card, EmptyState, ListRow, QueryBoundary, Section, Segmented, SkeletonRows, StaleBanner, Text, TextField, confirm } from "../ui";
 
@@ -32,12 +32,7 @@ export function StartWorkout({ history, templates }: { history: ReturnType<typeo
   const [name, setName] = useState("Workout");
   const plan = usePlan();
   const savedDays = plan.data?.goals?.trainingDays ?? null;
-  const [daysError, setDaysError] = useState<string | null>(null);
-  const setDays = (v: string) =>
-    void runMutation("days", () => actions.setTrainingDays(v === "auto" ? null : Number(v))).then(
-      () => setDaysError(null),
-      (e: unknown) => setDaysError(errorMessage(e)),
-    );
+  const setDays = (v: string) => void runMutation("days", () => actions.setTrainingDays(v === "auto" ? null : Number(v)));
   const removeTemplate = async (id: number, title: string) => {
     if (await confirm({ title: `Delete "${title}"?`, message: "Workouts you already logged from it stay.", confirmText: "Delete", destructive: true })) {
       await runMutation(`del${id}`, () => actions.deleteTemplate(id));
@@ -65,11 +60,6 @@ export function StartWorkout({ history, templates }: { history: ReturnType<typeo
             Gym days a week. Auto works it out from your history.
           </Text>
           <Segmented options={DAY_OPTIONS} value={savedDays == null ? "auto" : String(savedDays)} onChange={setDays} />
-          {daysError ? (
-            <Text variant="caption" tone="danger">
-              {daysError}
-            </Text>
-          ) : null}
         </View>
       </Card>
 

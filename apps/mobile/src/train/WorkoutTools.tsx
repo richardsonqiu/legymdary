@@ -1,6 +1,6 @@
 import type { WorkoutDto } from "@legymdary/shared";
 import { useState } from "react";
-import { errorMessage, useMutation, useWorkoutActions } from "../api/hooks";
+import { useMutation, useWorkoutActions } from "../api/hooks";
 import { Button, Card, Text, TextField } from "../ui";
 
 /** Under a finished workout: rename it, keep notes, or save it as a template (the web's workout page has the same). */
@@ -13,11 +13,9 @@ export function WorkoutTools({ workout }: { workout: WorkoutDto }) {
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const changed = name.trim() !== workout.name || notes.trim() !== (workout.notes ?? "");
 
+  // run() shows its own alert on failure and resolves undefined.
   const attempt = (key: string, fn: () => Promise<unknown>, done: string) =>
-    void run(key, fn).then(
-      () => setMessage({ text: done, ok: true }),
-      (e: unknown) => setMessage({ text: errorMessage(e), ok: false }),
-    );
+    void run(key, fn).then((r) => setMessage(r === undefined ? null : { text: done, ok: true }));
 
   return (
     <>

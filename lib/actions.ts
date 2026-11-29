@@ -11,18 +11,15 @@ import {
   garminConnections,
   garminDatasets,
   garminRaw,
-  goals,
   workouts,
   sheetImports,
   sourceDaily,
   ouraConnections,
-  dailyTargets,
-  targetReviews,
 } from "@/db/schema";
 import type { MealAnalysis } from "@/lib/food-ai";
 import { exchangeKey, GarminError } from "@/lib/garmin/client";
 import { decryptSecret, encryptSecret } from "@/lib/garmin/crypto";
-import { askAboutDay, generateDailyReport, type Report } from "@/lib/analysis/report";
+import type { Report } from "@/lib/analysis/report";
 import { extractBodyScans, type ExtractedScan } from "@/lib/body-scan-ai";
 import { runGarminImport, type ImportStatus } from "@/lib/garmin/raw-import";
 import { ahBatchSchema } from "@legymdary/shared";
@@ -42,6 +39,7 @@ import { requireUserId, userToday } from "@/lib/session";
 import { rateLimit, tooMany } from "@/lib/rate-limit";
 import * as bodySvc from "@/lib/services/body";
 import * as foodSvc from "@/lib/services/food";
+import * as insightsSvc from "@/lib/services/insights";
 import * as planSvc from "@/lib/services/plan";
 import * as workoutsSvc from "@/lib/services/workouts";
 import { DAY, HOUR, IMAGE_DATA_URL_RE, clip, numOrNull, safeDate, RateLimitError } from "@/lib/services/util";
@@ -592,10 +590,7 @@ export async function generateReportAction(
   date: string,
 ): Promise<{ ok: true; report: Report; model: string } | { ok: false; error: string }> {
   const userId = await requireUserId();
-  const d = safeDate(date);
-  const limit = await rateLimit(`ai:report:${userId}`, 12, DAY);
-  if (!limit.ok) return { ok: false, error: "Daily report limit reached. Try again tomorrow." };
-  const res = await generateDailyReport(userId, d);
+  const res = await insightsSvc.makeReport(userId, date);
   revalidatePath("/insights");
   return res;
 }
@@ -605,11 +600,7 @@ export async function askAboutDayAction(
   question: string,
 ): Promise<{ ok: true; answer: string } | { ok: false; error: string }> {
   const userId = await requireUserId();
-  const q = clip(question, 500);
-  if (q.length < 3) return { ok: false, error: "Type a question first." };
-  const limit = await rateLimit(`ai:qa:${userId}`, 30, DAY);
-  if (!limit.ok) return { ok: false, error: "Question limit reached for today." };
-  return askAboutDay(userId, safeDate(date), q);
+  return insightsSvc.askDay(userId, date, question);
 }
 
 /* ------------------------------------------------------------------ */
@@ -854,53 +845,33 @@ export async function setTargetMode(mode: string): Promise<{ ok: true } | { erro
 /** Steady mode: take the plan's current number as the new target (from today). */
 export async function relockTarget(): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  const res = await db.update(goals).set({ relockedAt: new Date(), updatedAt: new Date() }).where(eq(goals.userId, userId));
-  if (!res.rowsAffected) return { error: "Set your goal first." };
-  revalidateAll();
-  return { ok: true };
+  const r = await planSvc.relockTarget(userId);
+  if ("ok" in r) revalidateAll();
+  return r;
 }
 
 /** Steady target: after a big-burn day, eat part of it back (added to today's target only). */
 export async function claimBurnBonus(amount: number): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  if (!Number.isFinite(amount) || amount <= 0) return { error: "Nothing to add." };
-  const bonus = Math.min(600, Math.round(amount / 10) * 10);
-  const today = await userToday();
-  const res = await db
-    .update(dailyTargets)
-    .set({ bonus, updatedAt: new Date() })
-    .where(and(eq(dailyTargets.userId, userId), eq(dailyTargets.date, today)));
-  if (!res.rowsAffected) return { error: "Open the Food page once today first." };
-  revalidateAll();
-  return { ok: true };
+  const r = await planSvc.claimBurnBonus(userId, amount);
+  if ("ok" in r) revalidateAll();
+  return r;
 }
 
 /** Weekly or monthly target review. */
 export async function setReviewCadence(cadence: string): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  if (cadence !== "weekly" && cadence !== "monthly") return { error: "Unknown option." };
-  const res = await db.update(goals).set({ reviewCadence: cadence, updatedAt: new Date() }).where(eq(goals.userId, userId));
-  if (!res.rowsAffected) return { error: "Set your goal first." };
-  revalidateAll();
-  return { ok: true };
+  const r = await planSvc.setReviewCadence(userId, cadence);
+  if ("ok" in r) revalidateAll();
+  return r;
 }
 
 /** Answer a pending review: take the suggested target, or keep the current one. */
 export async function decideReview(id: number, choice: string): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
-  if (!Number.isInteger(id) || (choice !== "updated" && choice !== "kept")) return { error: "Unknown option." };
-  const [r] = await db
-    .select()
-    .from(targetReviews)
-    .where(and(eq(targetReviews.id, id), eq(targetReviews.userId, userId)))
-    .limit(1);
-  if (!r || r.decision !== "pending" || r.suggested == null) return { error: "This review was already answered." };
-  await db
-    .update(targetReviews)
-    .set({ decision: choice, applied: choice === "updated" ? r.suggested : null, decidedAt: new Date() })
-    .where(eq(targetReviews.id, id));
-  revalidateAll();
-  return { ok: true };
+  const r = await planSvc.decideReview(userId, id, choice);
+  if ("ok" in r) revalidateAll();
+  return r;
 }
 
 /* ------------------------------------------------------------------ */

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useRefreshAll } from "../../src/api/hooks";
 import { useInsights } from "../../src/api/progress";
+import { CoachBrief } from "../../src/insights/CoachBrief";
 import { Button, Card, IconButton, EmptyState, LevelBar, LineChart, Pill, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, TickBar, toneWord, useScoreColor } from "../../src/ui";
 
 const n0 = (v: number | null | undefined, unit = "") => (v == null ? "-" : `${Math.round(v).toLocaleString("en-US")}${unit}`);
@@ -61,6 +62,8 @@ export default function Insights() {
         {d ? (
           <>
             {!d.readiness && !d.sleep ? <NoNight d={d} onLastNight={setPicked} /> : null}
+
+            <CoachBrief key={d.date} date={d.date} />
 
             {d.readiness ? (
               <Section title="Readiness">

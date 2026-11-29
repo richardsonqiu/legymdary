@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { deviceToday, useFoodActions, useMeals, useMenu, useMutation, useRecentMeals, useRefreshAll, useToday } from "../../../src/api/hooks";
 import { MEAL_LABEL, MealCard, MealThumb } from "../../../src/food/MealCard";
+import { usePlan } from "../../../src/api/progress";
+import { BurnBonusCard } from "../../../src/progress/Review";
 import { Button, Card, IconButton, EmptyState, MacroSummary, QueryBoundary, Screen, Section, Segmented, Sheet, SkeletonRows, StaleBanner, Text, confirm, useToast, useTones } from "../../../src/ui";
 
 const ZERO = { calories: 0, protein: 0, carbs: 0, fat: 0 };
@@ -23,6 +25,7 @@ export default function Food() {
   const { run, busy } = useMutation();
   const toast = useToast();
   const menu = useMenu();
+  const plan = usePlan();
   const all = useRefreshAll([day, meals, recent, menu]);
   const nowType = mealTypeForHour(new Date().getHours());
 
@@ -79,7 +82,7 @@ export default function Food() {
             <MacroSummary totals={day.data.eaten ?? ZERO} targets={withBonus(day.data.targets, day.data.bonus)} />
             {day.data.targets == null ? (
               <Text variant="caption" tone="muted">
-                Set a goal in the web app to get daily targets.
+                Set a goal in Progress to get daily targets.
               </Text>
             ) : null}
             {day.data.bonus > 0 ? (
@@ -90,6 +93,8 @@ export default function Food() {
           </Card>
         ) : null}
       </QueryBoundary>
+
+      {plan.data && date === today ? <BurnBonusCard data={plan.data} /> : null}
 
       <Button title="Add a meal" onPress={() => add(nowType)} />
 
