@@ -19,3 +19,4 @@ export * from "./Photo";
 export * from "./Icons";
 export * from "./Score";
 export * from "./Logo";
+export * from "./AiLabel";

@@ -2,7 +2,7 @@ import { plainText } from "@legymdary/shared";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { dailyReports } from "@/db/schema";
+import { dailyReports, ouraConnections, sourceDaily } from "@/db/schema";
 import { structuredCall } from "@/lib/ai/structured";
 import { buildAnalysis, type DayCard } from "@/lib/analysis/service";
 
@@ -32,6 +32,7 @@ export type Report = z.infer<typeof ReportSchema>;
 const SYSTEM = `You are the coach inside One Up, a personal gym and nutrition diary. Each morning you receive a "day card": numbers already computed from the user's Garmin watch (sleep, HRV, resting HR, Body Battery, activities), their food log, strength workouts and their goal plan. Write today's brief.
 
 How to write:
+- This is general fitness and wellness guidance, not medical advice.
 - Use ONLY numbers and facts present in the card. Never compute, estimate or invent values. If something is null or missing, don't mention it.
 - Compare to the user's own usual values (the card gives "usual" / baselines) rather than population norms.
 - Be specific and practical. No jargon without a short explanation. Total under 110 words. Each field is one or two short sentences.
@@ -45,7 +46,58 @@ How to write:
 - bodyComposition is the latest InBody-style scan (daysAgo tells how fresh). Use it to steer advice: if sincePrevious shows muscle loss with fat gain, prioritise protein and progressive strength training over extra cardio; if segmental.advice mentions legs, suggest lower-body emphasis; never restate scan numbers as if measured today.
 - Patterns are correlations from the user's own history: say "is associated with", never claim causation.
 - Health: no diagnoses. Only for repeated low SpO2 or a strong illness signal in flags, suggest seeing a doctor.
+- If wearableDataExcluded is true, the user's watch and ring data was withheld for privacy. Base the brief on food, training, weight and plan only, don't guess sleep or recovery, and keep the recovery line to general advice.
 Voice: write like a good trainer texting a client. Short, plain sentences. Everyday words. No em dashes, no semicolons, no filler ("it's worth noting", "overall", "remember that"), no pep talk. Say the number, then what to do.`;
+
+/**
+ * Oura's API agreement forbids sending Oura data to AI models without Oura's
+ * prior written consent. Until that consent exists (OURA_AI_CONSENT=true),
+ * a user with any Oura data gets AI briefs built only from what they logged
+ * themselves (food, gym sessions, weigh-ins, scans, plan). All watch and ring
+ * numbers are removed, because after merging we can't always tell which
+ * device a value came from.
+ */
+export async function usesOura(userId: string): Promise<boolean> {
+  const [c] = await db.select({ u: ouraConnections.userId }).from(ouraConnections).where(eq(ouraConnections.userId, userId)).limit(1);
+  if (c) return true;
+  const [d] = await db.select({ u: sourceDaily.userId }).from(sourceDaily).where(and(eq(sourceDaily.userId, userId), eq(sourceDaily.source, "oura"))).limit(1);
+  return !!d;
+}
+
+export type AiCard = DayCard & { wearableDataExcluded?: boolean };
+
+/** The day card with every wearable-derived value removed (see usesOura). */
+export function withoutWearables(card: DayCard): AiCard {
+  const y = card.yesterday;
+  return {
+    ...card,
+    readiness: null,
+    lastNight: {
+      ...card.lastNight,
+      sleepHours: null, sleepScore: null, deepPct: null, remPct: null, awakeMin: null, bedtime: null, wake: null, hrv: null, hrvUsual: null,
+      hrvStatus: null, restingHr: null, restingHrUsual: null, respiration: null, spo2Low: null, sleepStress: null, bodyBatteryAtWake: null,
+    },
+    sleep: null,
+    bodyBattery: null,
+    sleepDebtHours: null,
+    sleepConsistency: null,
+    yesterday: { ...y, strain: 0, load: 0, activities: [], steps: null, intensityMinutes: null, stressAvg: null, burnedKcal: null, netKcal: null },
+    load: null,
+    trends7d: { weight: card.trends7d.weight, intakeKcal: card.trends7d.intakeKcal } as DayCard["trends7d"],
+    energy7d: { ...card.energy7d, avgNetKcal: null, impliedKgPerWeek: null },
+    plan: { ...card.plan, vo2max: null },
+    patterns: [],
+    flags: card.flags.filter((f) => /food|protein|logged/i.test(f.text)),
+    coverage: { ...card.coverage, garminDays: 0, hrvDays: 0, sleepDays: 0 },
+    wearableDataExcluded: true,
+  };
+}
+
+/** The card the AI may see for this user. */
+export async function cardForAi(userId: string, card: DayCard): Promise<AiCard> {
+  if (process.env.OURA_AI_CONSENT === "true") return card;
+  return (await usesOura(userId)) ? withoutWearables(card) : card;
+}
 
 export async function getStoredReport(userId: string, date: string) {
   const [row] = await db
@@ -62,7 +114,7 @@ export async function generateDailyReport(
   userId: string,
   date: string,
 ): Promise<{ ok: true; report: Report; model: string } | { ok: false; error: string }> {
-  const { card } = await buildAnalysis(userId, date);
+  const card = await cardForAi(userId, (await buildAnalysis(userId, date)).card);
   if (!card.readiness && card.lastNight.sleepHours == null && card.yesterday.meals === 0 && card.yesterday.load === 0) {
     return { ok: false, error: "Not enough data for this day yet. Sync Garmin or log a meal first." };
   }
@@ -98,7 +150,7 @@ export async function askAboutDay(
   question: string,
   card?: DayCard,
 ): Promise<{ ok: true; answer: string } | { ok: false; error: string }> {
-  const c = card ?? (await buildAnalysis(userId, date)).card;
+  const c = await cardForAi(userId, card ?? (await buildAnalysis(userId, date)).card);
   const res = await structuredCall({
     userId,
     feature: "daily_qa",

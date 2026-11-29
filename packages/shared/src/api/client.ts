@@ -113,6 +113,8 @@ export function createApiClient(opts: ApiClientOptions) {
     googleLogin: (body: GoogleLoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/google", authResponseSchema, body),
     logout: (): Promise<LogoutResponse> => request("POST", "/api/v1/auth/logout", logoutResponseSchema, {}),
     me: (): Promise<MeResponse> => request("GET", "/api/v1/me", meResponseSchema),
+    /** Deletes the account and all its data. */
+    deleteAccount: (): Promise<OkResponse> => request("DELETE", "/api/v1/me", okResponseSchema, { confirm: "DELETE" }),
 
     today: (date?: string): Promise<TodayResponse> => request("GET", `/api/v1/today${date ? `?date=${date}` : ""}`, todayResponseSchema),
     /** Meals from `from` to `to` (YYYY-MM-DD, up to 62 days). */

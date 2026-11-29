@@ -15,7 +15,7 @@
  */
 import { and, eq, isNull, like, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { garminActivities, garminRaw, ouraConnections, sourceDaily } from "@/db/schema";
+import { dailyReports, garminActivities, garminRaw, ouraConnections, sourceDaily } from "@/db/schema";
 import { decryptSecret, encryptSecret } from "@/lib/garmin/crypto";
 import { listCollection, OuraError, refreshTokens } from "@/lib/oura/client";
 import { rateLimit } from "@/lib/rate-limit";
@@ -68,10 +68,10 @@ async function accessToken(userId: string): Promise<string> {
       return t.accessToken;
     } catch (err) {
       if (err instanceof OuraError && err.isAuth) {
-        await db
-          .update(ouraConnections)
-          .set({ status: "error", lastError: "Oura sign-in expired. Connect again." })
-          .where(eq(ouraConnections.userId, userId));
+        // Oura refused the refresh token: the user revoked access (or it can no longer be used).
+        // Treat it as a disconnect and delete their Oura data now (privacy policy: within 72 hours).
+        await removeOura(userId);
+        throw new OuraError("Oura access was removed, so its data was deleted. Connect again to keep using Oura.", err.status, true);
       }
       throw err;
     }
@@ -346,6 +346,7 @@ export async function syncOuraForUser(userId: string, opts: { days?: number } = 
     }
 
     await resolveDays(userId, { from: start, to: end });
+    await purgeOldOuraData(userId);
     await db
       .update(ouraConnections)
       .set({
@@ -383,10 +384,31 @@ export async function staleOuraUsers(staleMs: number): Promise<string[]> {
   return rows.map((r) => r.userId);
 }
 
-/** Removes everything Oura added. Other devices, manual and imported data stay. */
+/**
+ * Removes everything Oura added. Other devices, manual and imported data stay.
+ * Saved coach briefs are removed too: older ones may quote Oura-derived numbers.
+ */
 export async function deleteOuraData(userId: string) {
   await db.delete(sourceDaily).where(and(eq(sourceDaily.userId, userId), eq(sourceDaily.source, "oura")));
   await db.delete(garminActivities).where(and(eq(garminActivities.userId, userId), like(garminActivities.activityId, "oura-%")));
   await db.delete(garminRaw).where(and(eq(garminRaw.userId, userId), like(garminRaw.key, "oura-%")));
+  await db.delete(dailyReports).where(eq(dailyReports.userId, userId));
   await resolveDays(userId);
+}
+
+/** Disconnect: forget the tokens and delete all Oura data (used when access is revoked). */
+export async function removeOura(userId: string) {
+  await db.delete(ouraConnections).where(eq(ouraConnections.userId, userId));
+  await deleteOuraData(userId);
+}
+
+/** How long Oura data is kept: about 13 months, enough for the year recap and trends. */
+export const OURA_RETENTION_DAYS = 400;
+
+/** Deletes Oura data older than the retention window (runs after every sync). */
+export async function purgeOldOuraData(userId: string) {
+  const cutoff = addDaysStr(todayStr(), -OURA_RETENTION_DAYS);
+  await db.delete(sourceDaily).where(and(eq(sourceDaily.userId, userId), eq(sourceDaily.source, "oura"), lt(sourceDaily.date, cutoff)));
+  await db.delete(garminActivities).where(and(eq(garminActivities.userId, userId), like(garminActivities.activityId, "oura-%"), lt(garminActivities.date, cutoff)));
+  await db.delete(garminRaw).where(and(eq(garminRaw.userId, userId), like(garminRaw.key, "oura-%"), lt(garminRaw.date, cutoff)));
 }

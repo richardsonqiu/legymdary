@@ -15,7 +15,8 @@
 const AUTH_BASE = (process.env.OURA_AUTH_BASE || "https://cloud.ouraring.com").replace(/\/+$/, "");
 const API_BASE = (process.env.OURA_API_BASE || "https://api.ouraring.com").replace(/\/+$/, "");
 /** Space-separated. "daily" covers sleep, readiness, activity, stress, resilience. */
-export const OURA_SCOPES = (process.env.OURA_SCOPES || "personal daily workout spo2").trim();
+/** Only what the app reads: daily summaries (sleep, readiness, activity, stress…), workouts and SpO2. */
+export const OURA_SCOPES = (process.env.OURA_SCOPES || "daily workout spo2").trim();
 
 export function ouraConfigured(): boolean {
   return !!process.env.OURA_CLIENT_ID && !!process.env.OURA_CLIENT_SECRET;
@@ -123,16 +124,4 @@ export async function listCollection<T = Record<string, unknown>>(
     if (!next) break;
   }
   return out;
-}
-
-export async function getPersonalInfo(token: string): Promise<Record<string, unknown> | null> {
-  try {
-    const res = await fetch(`${API_BASE}/v2/usercollection/personal_info`, {
-      headers: { authorization: `Bearer ${token}`, accept: "application/json" },
-      signal: AbortSignal.timeout(15_000),
-    });
-    return res.ok ? ((await res.json()) as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
 }

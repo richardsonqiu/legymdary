@@ -25,6 +25,11 @@ AI (Claude) is used in only four places, and never for arithmetic:
 | **Coach's brief** (Insights) | Turns the computed day card into a short written brief. | Every number in it. The prompt forbids computing or inventing values. |
 | **Ask about your day** (Insights Q&A) | Answers a question using only the day card. | Same as the brief |
 
+**Oura data never goes to AI.** For any user with Oura data, the coach's brief
+and answers receive only self-logged data (food, gym, weigh-ins, scans, plan);
+every watch and ring value is removed first (`cardForAi`). This follows Oura's
+API agreement, and stays so until Oura gives written consent (`OURA_AI_CONSENT`).
+
 Models: Claude Haiku 5.5 first, with Claude Sonnet 5.5 as a backup if Haiku
 fails or refuses. Both can be changed with environment variables. Effort is
 "low" to keep cost down. Every call's tokens and estimated cost are logged in

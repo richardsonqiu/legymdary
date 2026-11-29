@@ -9,6 +9,7 @@ import { Button, Field, inputClass } from "@/components/ui";
 import { analyzeMeal, saveMeal, saveMenuItem, updateMeal } from "@/lib/actions";
 import { baseOf, fmtClock, isDrink, MEAL_TYPES, SLOT_MINUTES, sumMacros, withEaten, type MealItem, type MealType } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
+import { AiBadge, AiNote } from "@/components/ai/AiLabel";
 
 export type ComposerInit = {
   /** Present when editing an existing meal. */
@@ -255,7 +256,8 @@ export function MealComposer({
                   </p>
                 )}
                 {status.kind === "done" && !status.notFood && (
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-sm">
+                  <div className="space-y-1.5 rounded-xl border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-sm">
+                    <AiBadge label="AI estimate" className="mr-2" />
                     <span
                       className={cn(
                         "mr-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
@@ -269,6 +271,7 @@ export function MealComposer({
                       {status.confidence} confidence
                     </span>
                     <span className="text-zinc-400">{status.notes}</span>
+                    <AiNote>AI estimates can be off. Check the portions and edit anything that looks wrong.</AiNote>
                   </div>
                 )}
               </div>

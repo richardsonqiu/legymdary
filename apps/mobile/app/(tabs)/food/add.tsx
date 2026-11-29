@@ -19,7 +19,7 @@ import { useAuth, deviceTimeZone } from "../../../src/auth";
 import { BandBadge, MEAL_LABEL } from "../../../src/food/MealCard";
 import { pickMealPhoto, type MealPhoto } from "../../../src/food/photo";
 import { Alert } from "react-native";
-import { Button, Card, Screen, Segmented, Text, TextField } from "../../../src/ui";
+import { Button, Card, Screen, Segmented, Text, TextField, AiBadge, AiNote } from "../../../src/ui";
 
 const AMOUNTS = [0.5, 1, 1.5, 2];
 const num = (s: string) => {
@@ -122,9 +122,11 @@ export default function AddMeal() {
               {analysis.advisor}
             </Text>
           ) : null}
+          <AiBadge label="AI estimate" />
           <Text variant="caption" tone="muted">
             Confidence: {analysis.confidence}. Check the amounts below.
           </Text>
+          <AiNote lead="AI estimates can be off. Check the portions and edit anything that looks wrong." />
           {items.map((it, idx) => (
             <Card key={`${it.name}-${idx}`} style={{ gap: 8 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>

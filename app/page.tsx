@@ -217,6 +217,17 @@ export default function LandingPage() {
       <footer className="px-5 pb-10 text-center text-xs text-zinc-500">
         <Logo className="text-2xl text-zinc-300" />
         <p className="mt-1">{SLOGAN}</p>
+        <nav className="mt-4 flex justify-center gap-5 text-zinc-400">
+          <Link href="/privacy" className="hover:text-zinc-100">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="hover:text-zinc-100">
+            Terms of Service
+          </Link>
+        </nav>
+        <p className="mx-auto mt-3 max-w-sm text-[11px] leading-snug text-zinc-600">
+          For general fitness and wellness, not medical advice. AI-assisted features can be inaccurate.
+        </p>
       </footer>
     </div>
   );

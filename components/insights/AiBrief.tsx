@@ -7,6 +7,7 @@ import { Button, Card, inputClass } from "@/components/ui";
 import type { Report } from "@/lib/analysis/report";
 import { askAboutDayAction, generateReportAction } from "@/lib/actions";
 import { cn } from "@/lib/utils";
+import { AiBadge, AiNote } from "@/components/ai/AiLabel";
 
 export function AiBrief({
   date,
@@ -58,6 +59,7 @@ export function AiBrief({
   const r = report?.report;
   return (
     <Card className="space-y-4">
+      <AiBadge />
       {r ? (
         <div className="space-y-3">
           <p className="text-base font-medium leading-snug">{r.headline}</p>
@@ -89,7 +91,7 @@ export function AiBrief({
           )}
           {r.pattern && <p className="text-xs text-zinc-400">{r.pattern}</p>}
           <div className="flex items-center justify-between text-[11px] text-zinc-600">
-            <span>Written by AI from your data</span>
+            <span>Written by AI from your numbers</span>
             <button onClick={generate} disabled={pending} className="underline disabled:opacity-50">
               {pending ? "Rewriting…" : "Regenerate"}
             </button>
@@ -129,6 +131,7 @@ export function AiBrief({
         </div>
       </div>
       {error && <p className="text-sm text-amber-300">{error}</p>}
+      <AiNote>AI-assisted analysis can be inaccurate. Oura data is never sent to AI.</AiNote>
     </Card>
   );
 }

@@ -334,6 +334,26 @@ Each user taps *Connect Oura*, signs in on Oura's site and approves. A new Oura
 app can connect 10 users until Oura approves it, and Gen3 and newer rings need an
 Oura Membership for API access.
 
+**Oura review requirements.** Oura's developer portal asks for live Privacy
+Policy and Terms URLs: they are `<site>/privacy` and `<site>/terms` (public, no
+sign-in). Set `LEGAL_CONTACT_EMAIL` to the address for privacy requests before
+submitting; until then the pages show a placeholder. What the policy promises
+is enforced in code:
+
+- **Scopes:** only `daily workout spo2` (the unused `personal` scope was dropped).
+- **Retention:** Oura data older than about 13 months (`OURA_RETENTION_DAYS`)
+  is deleted after every sync.
+- **Deletion:** disconnecting always deletes all Oura data; a refresh token
+  that Oura refuses (access revoked on Oura's side) does the same at the next
+  sync; *Delete account* (Connections, or `DELETE /api/v1/me` from the phone)
+  removes everything. Make sure database backups (Turso point-in-time
+  restore) are kept no longer than 72 hours, as the policy promises.
+- **No Oura data in AI:** for any user with Oura data, the coach's brief and
+  answers get only self-logged data (food, gym, weigh-ins, scans, plan); all
+  watch and ring values are stripped (`cardForAi` in `lib/analysis/report.ts`).
+  Set `OURA_AI_CONSENT=true` only after Oura gives written consent, and update
+  the privacy policy first.
+
 - **Security.** The sign-in uses a one-time `state` bound to the signed-in user
   (httpOnly cookie, 10 minutes, checked in constant time). Tokens are stored
   encrypted (same key as Garmin). Oura's refresh tokens are single use, so each

@@ -33,7 +33,6 @@ export function OuraConnect({
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(flash ? (FLASH[flash] ?? null) : null);
   const [confirming, setConfirming] = useState(false);
-  const [deleteData, setDeleteData] = useState(false);
 
   function sync() {
     setMsg(null);
@@ -45,9 +44,9 @@ export function OuraConnect({
   }
   function disconnect() {
     start(async () => {
-      await disconnectOura(deleteData);
+      await disconnectOura();
       setConfirming(false);
-      setMsg({ ok: true, text: deleteData ? "Disconnected and Oura data removed." : "Disconnected. Imported data was kept." });
+      setMsg({ ok: true, text: "Disconnected. All Oura data was deleted." });
       router.refresh();
     });
   }
@@ -140,12 +139,12 @@ export function OuraConnect({
         </div>
         {confirming && (
           <div className="space-y-2 rounded-xl border border-zinc-700 p-3 text-sm">
-            <label className="flex items-start gap-2 text-zinc-300">
-              <input type="checkbox" checked={deleteData} onChange={(e) => setDeleteData(e.target.checked)} className="mt-1" />
-              Also remove the Oura data already imported (sleep, readiness, workouts)
-            </label>
+            <p className="text-zinc-300">
+              Disconnecting deletes all the Oura data in One Up (sleep, readiness, activity, workouts). Data from other devices and what you
+              logged yourself stay.
+            </p>
             <Button className="w-full" onClick={disconnect} disabled={pending}>
-              {deleteData ? "Disconnect and remove data" : "Disconnect, keep data"}
+              Disconnect and delete Oura data
             </Button>
           </div>
         )}

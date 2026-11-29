@@ -42,7 +42,8 @@ import { batchSchema, ImportError, storeBatch, undoImport, type BatchResult } fr
 import { syncGarminForUser, type SyncResult } from "@/lib/garmin/sync";
 import { resolveDays, savePrefs } from "@/lib/sources";
 import { revokeToken } from "@/lib/oura/client";
-import { deleteOuraData, syncOuraForUser } from "@/lib/oura/sync";
+import { removeOura, syncOuraForUser } from "@/lib/oura/sync";
+import { deleteAccount as deleteAccountData } from "@/lib/services/account";
 import { requireUserId, userToday } from "@/lib/session";
 import { rateLimit, tooMany } from "@/lib/rate-limit";
 import * as bodySvc from "@/lib/services/body";
@@ -919,8 +920,11 @@ export async function syncOuraNow(): Promise<{ ok: true; days: number; nights: n
   return r.ok ? { ok: true, days: r.days, nights: r.nights, workouts: r.workouts } : { error: r.error ?? "Oura sync failed." };
 }
 
-/** Disconnects Oura (revoking the token) and optionally removes its data. */
-export async function disconnectOura(deleteData: boolean): Promise<void> {
+/**
+ * Disconnects Oura: revokes the token and deletes all Oura data right away
+ * (the privacy policy promises deletion within 72 hours of disconnecting).
+ */
+export async function disconnectOura(): Promise<void> {
   const userId = await requireUserId();
   const [c] = await db.select().from(ouraConnections).where(eq(ouraConnections.userId, userId)).limit(1);
   if (c) {
@@ -930,8 +934,7 @@ export async function disconnectOura(deleteData: boolean): Promise<void> {
       /* best effort */
     }
   }
-  await db.delete(ouraConnections).where(eq(ouraConnections.userId, userId));
-  if (deleteData) await deleteOuraData(userId);
+  await removeOura(userId);
   revalidateAll();
 }
 
@@ -1044,5 +1047,15 @@ export async function setMealTime(input: { id: number; minutes: number; mealType
     .set(mealType ? { eatenAt: minutes, mealType } : { eatenAt: minutes })
     .where(and(eq(meals.id, input.id), eq(meals.userId, userId)));
   revalidateAll();
+  return { ok: true };
+}
+
+/** Deletes the signed-in account and all its data. The user must type DELETE to confirm. */
+export async function deleteAccountAction(confirm: string): Promise<{ ok: true } | { error: string }> {
+  const userId = await requireUserId();
+  if (confirm.trim() !== "DELETE") return { error: "Type DELETE to confirm." };
+  const limit = await rateLimit(`account:delete:${userId}`, 5, HOUR);
+  if (!limit.ok) return { error: tooMany(limit.retryAfterSec) };
+  await deleteAccountData(userId);
   return { ok: true };
 }

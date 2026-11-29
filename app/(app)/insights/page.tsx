@@ -196,6 +196,12 @@ export default async function InsightsPage({
         </Link>
       </p>
       {garmin && <GarminAttribution className="text-center" />}
+      <p className="text-center text-[11px] leading-snug text-zinc-600">
+        One Up is for general fitness and wellness. It isn&apos;t a medical device and doesn&apos;t diagnose, treat or prevent any condition.{" "}
+        <Link href="/terms#medical" className="underline">
+          Terms
+        </Link>
+      </p>
     </PageTransition>
   );
 }

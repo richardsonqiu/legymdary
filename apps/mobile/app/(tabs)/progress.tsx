@@ -2,6 +2,7 @@ import { useState } from "react";
 import { deviceToday, useRefreshAll } from "../../src/api/hooks";
 import { useBodyStats, useConsistency, usePlan } from "../../src/api/progress";
 import { HealthSection } from "../../src/health/HealthSection";
+import { AccountSection } from "../../src/account/AccountSection";
 import { ConsistencyCard } from "../../src/progress/Consistency";
 import { GoalSummary, GoalsSheet, PaceCard } from "../../src/progress/Plan";
 import { BodyTrend, WeighInForm, WeighInList } from "../../src/progress/WeighIns";
@@ -72,6 +73,10 @@ export default function Progress() {
             {stats.length === 0 ? <EmptyState icon="progress" title="No entries yet" description="Log your first weigh-in above." /> : <WeighInList stats={stats} />}
           </QueryBoundary>
         )}
+      </Section>
+
+      <Section title="Your data">
+        <AccountSection />
       </Section>
     </Screen>
   );

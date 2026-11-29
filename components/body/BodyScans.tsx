@@ -15,6 +15,7 @@ import type { ExtractedScan } from "@/lib/body-scan-ai";
 import { compareScans, leanMass, parseSegments, SEGMENT_LABEL, SEGMENTS, segmentBalance, formatMedium, formatShort } from "@legymdary/shared";
 import { prepareScreenshotTiles } from "@/lib/image";
 import { cn } from "@/lib/utils";
+import { AiBadge, AiNote } from "@/components/ai/AiLabel";
 
 const fmt = (v: number | null | undefined, p = 1) => (v == null ? "–" : String(Math.round(v * 10 ** p) / 10 ** p));
 const signed = (v: number | null | undefined, unit = "", p = 1) =>
@@ -342,6 +343,12 @@ function AddScanSheet({ mode, onClose, onSaved }: { mode: "upload" | "manual"; o
               </>
             )}
             {status && <p className="text-sm text-zinc-400">{busy ? "⏳ " : ""}{status}</p>}
+            {mode === "upload" && scans.length > 0 && (
+              <div className="space-y-1">
+                <AiBadge label="Read by AI" />
+                <AiNote>AI can misread numbers. Compare each value with your scan before saving.</AiNote>
+              </div>
+            )}
             {error && <p className="text-sm text-amber-300">{error}</p>}
 
             {scans.map((s, i) => (

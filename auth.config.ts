@@ -15,6 +15,8 @@ export default {
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;
       const p = nextUrl.pathname;
+      // Legal pages are open to everyone, signed in or not (Oura reviews them).
+      if (p === "/privacy" || p === "/terms") return true;
       const isPublic = p === "/" || p === "/login";
       if (isLoggedIn) {
         // Signed-in users shouldn't sit on the landing or login screens.

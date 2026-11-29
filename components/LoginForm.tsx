@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState, useTransition } from "react";
@@ -136,6 +137,17 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
           </button>
         </p>
       </Card>
+      <p className="mt-4 text-center text-xs leading-relaxed text-zinc-500">
+        By continuing you agree to the{" "}
+        <Link href="/terms" className="underline">
+          Terms of Service
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="underline">
+          Privacy Policy
+        </Link>
+        . For general wellness only, not medical advice.
+      </p>
     </div>
   );
 }

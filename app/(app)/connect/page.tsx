@@ -2,6 +2,7 @@ import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { PageTransition } from "@/components/PageTransition";
 import { SourcePrefsCard } from "@/components/connect/SourcePrefsCard";
+import { DeleteAccountCard } from "@/components/account/DeleteAccountCard";
 import { type Device, formatPretty } from "@legymdary/shared";
 import { AppleIcon, ChevronRightIcon, DownloadIcon, ScaleIcon, SheetIcon, WatchIcon, RingIcon } from "@/components/icons";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
@@ -176,6 +177,19 @@ export default async function ConnectPage() {
             </div>
           </Card>
         </div>
+      </section>
+
+      <section className="space-y-2">
+        <SectionTitle>Your account</SectionTitle>
+        <div className="flex gap-4 px-1 text-sm">
+          <Link href="/privacy" className="text-zinc-300 underline">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" className="text-zinc-300 underline">
+            Terms of Service
+          </Link>
+        </div>
+        <DeleteAccountCard />
       </section>
     </PageTransition>
   );
