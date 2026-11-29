@@ -50,7 +50,7 @@ export function LaunchSplash() {
       aria-label="Loading One Up"
       className={`launch-splash fixed inset-0 z-[100] flex flex-col items-center justify-center bg-zinc-950 px-6 transition-opacity duration-400 ${state === "leaving" ? "pointer-events-none opacity-0" : "opacity-100"}`}
     >
-      <Logo className="launch-logo text-5xl text-zinc-50" />
+      <Logo className="launch-logo text-7xl text-zinc-50" />
       <p className="launch-tag mt-4 text-sm text-zinc-500">{SLOGAN}</p>
       <div className="launch-wait mt-10 flex flex-col items-center gap-3" aria-hidden>
         <div className="h-1 w-28 overflow-hidden rounded-full bg-zinc-800">

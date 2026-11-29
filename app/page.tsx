@@ -19,7 +19,7 @@ export default function LandingPage() {
   return (
     <div className="mx-auto min-h-dvh max-w-5xl">
       <header className="flex items-center justify-between px-5 py-5">
-        <Logo className="text-xl" />
+        <Logo className="text-3xl" />
         <Link href="/login" className="text-sm font-medium text-zinc-300 transition-colors hover:text-zinc-50">
           Sign in
         </Link>
@@ -71,7 +71,7 @@ export default function LandingPage() {
       </section>
 
       <footer className="px-5 pb-10 text-center text-xs text-zinc-500">
-        <Logo className="text-base text-zinc-300" />
+        <Logo className="text-2xl text-zinc-300" />
         <p className="mt-1">{SLOGAN}</p>
       </footer>
     </div>

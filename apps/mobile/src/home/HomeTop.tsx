@@ -18,7 +18,7 @@ export function HomeHeader({ name, initial, date, onAccount }: { name?: string; 
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Logo size={18} />
+        <Logo size={26} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Account"

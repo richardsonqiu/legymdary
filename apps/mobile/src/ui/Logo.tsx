@@ -1,13 +1,13 @@
 import { LOGO, LOGO_MARK, SLOGAN } from "@legymdary/shared";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, View } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, G, Path } from "react-native-svg";
 import { useTheme } from "../theme";
 import { Text } from "./Text";
 
 /**
- * The One Up logo, same as the web: "one" and a percent sign made of "u", a
- * slashed "p" and the accent dot. `size` works like a font size.
+ * The One Up logo, same as the web: a round "one" and a slanted "up" that is
+ * also a percent sign, with the accent dot. `size` works like a font size.
  */
 export function Logo({ size = 18, mark = false, color }: { size?: number; mark?: boolean; color?: string }) {
   const t = useTheme();
@@ -17,9 +17,10 @@ export function Logo({ size = 18, mark = false, color }: { size?: number; mark?:
   return (
     <View accessible accessibilityRole="image" accessibilityLabel="one up">
       <Svg width={(w / 1000) * size} height={(h / 1000) * size} viewBox={`${x} ${y} ${w} ${h}`}>
-        {"one" in g ? <Path d={g.one} fill={ink} /> : null}
-        <Path d={g.slash} fill={ink} />
-        <Path d={g.strokes} fill="none" stroke={ink} strokeWidth={g.stroke} />
+        {"one" in g ? <Path d={g.one} fill="none" stroke={ink} strokeWidth={g.stroke} /> : null}
+        <G transform={`matrix(1 0 ${-g.lean} 1 0 0)`}>
+          <Path d={g.up} fill="none" stroke={ink} strokeWidth={g.stroke} />
+        </G>
         <Circle cx={g.dot.cx} cy={g.dot.cy} r={g.dot.r} fill={t.dark ? "#DED97A" : "#8A851F"} />
       </Svg>
     </View>
@@ -49,7 +50,7 @@ export function LaunchScreen() {
   }, [slide]);
   return (
     <View accessibilityRole="progressbar" accessibilityLabel="Loading One Up" style={{ flex: 1, backgroundColor: t.page, alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <Logo size={48} />
+      <Logo size={68} />
       <Text tone="muted" style={{ marginTop: 16, fontSize: 14 }}>
         {SLOGAN}
       </Text>

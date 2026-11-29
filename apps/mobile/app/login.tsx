@@ -60,7 +60,7 @@ export default function Login() {
         {/* Same layout as the web LoginForm: centred column, max-w-sm, form inside a Card. */}
         <View style={{ width: "100%", maxWidth: 384 }}>
           <View style={{ marginBottom: 24, alignItems: "center" }}>
-            <Logo size={24} />
+            <Logo size={36} />
             <Text accessibilityRole="header" style={{ marginTop: 16, fontSize: 24, fontWeight: "600", letterSpacing: -0.4, color: t.text }}>
               Welcome back
             </Text>

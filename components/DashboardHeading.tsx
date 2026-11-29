@@ -31,7 +31,7 @@ export function DashboardHeading({ firstName }: { firstName: string | null }) {
 
   return (
     <div className="min-w-0">
-      <Logo className="block text-lg text-zinc-50" />
+      <Logo className="block text-2xl text-zinc-50" />
       <h1 className="mt-3 text-[30px] font-semibold leading-[1.1] tracking-tight">
         {greet}
         {firstName ? `, ${firstName}.` : "."}
