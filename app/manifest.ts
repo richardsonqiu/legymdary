@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "One Up",
     short_name: "One Up",
-    description: "One more rep, one better than yesterday. Training, food and recovery in one place.",
+    description: "One more rep, 1% better every day. Training, food and recovery in one place.",
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",
