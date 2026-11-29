@@ -1,6 +1,7 @@
 /**
  * Renders the review PDFs (docs/*.pdf) from analysis.mjs / freemium.mjs.
- * Run: node scripts/docs-pdf/render.mjs analysis   (or freemium)
+ * Run: npx tsx scripts/docs-pdf/render.mjs analysis   (or freemium)
+ * tsx is needed because the analysis examples run the app's TypeScript code.
  * Uses Playwright's Chromium to print the HTML to A4.
  */
 import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
