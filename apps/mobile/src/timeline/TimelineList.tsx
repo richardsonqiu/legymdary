@@ -38,13 +38,15 @@ function route(e: TimelineEvent): Href | null {
   return null;
 }
 
-/** The day as a vertical timeline, newest first (same as the web). */
+/** The day as a vertical timeline, morning to night (same as the web). */
 export function TimelineList({ data, limit }: { data: TimelineResponse; limit?: number }) {
   const t = useTheme();
   const tones = useTones();
   const router = useRouter();
-  const shown = limit ? data.events.slice(0, limit) : data.events;
-  const nowIdx = data.now != null && !limit ? shown.findIndex((e) => e.start <= data.now!) : -1;
+  const shown = limit ? data.events.slice(-limit) : data.events;
+  // "Now" sits before the first event still to come, or at the end of the day so far.
+  const nowIdx = data.now != null && !limit ? shown.findIndex((e) => e.start > data.now!) : -1;
+  const nowAtEnd = data.now != null && !limit && nowIdx === -1;
   if (!shown.length) {
     return (
       <View style={{ borderWidth: 1, borderStyle: "dashed", borderColor: t.border, borderRadius: 24, padding: 20 }}>
@@ -57,7 +59,7 @@ export function TimelineList({ data, limit }: { data: TimelineResponse; limit?: 
   const bandColor = (b: TimelineEvent["band"]) => (b === "limited" ? tones.warn : b === "fair" ? t.muted : t.accent);
   return (
     <View>
-      <View style={{ position: "absolute", left: 21, top: 24, bottom: 24, width: 1, backgroundColor: t.border }} />
+      <View style={{ position: "absolute", left: 21, top: 24, bottom: nowAtEnd ? 6 : 24, width: 1, backgroundColor: t.border }} />
       {shown.map((e, i) => {
         const to = route(e);
         return (
@@ -130,6 +132,12 @@ export function TimelineList({ data, limit }: { data: TimelineResponse; limit?: 
           </View>
         );
       })}
+      {nowAtEnd ? (
+        <View style={{ paddingLeft: 56, flexDirection: "row", alignItems: "center", minHeight: 12 }}>
+          <View style={{ position: "absolute", left: 16, width: 12, height: 12, borderRadius: 6, backgroundColor: t.accent }} />
+          <Text style={{ fontSize: 11, fontWeight: "600", letterSpacing: 1.2, color: tones.good, textTransform: "uppercase" }}>Now · {timelineClock(data.now!)}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }

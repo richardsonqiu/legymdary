@@ -31,7 +31,7 @@ export type TimelineEvent = z.infer<typeof timelineEventSchema>;
 
 export const timelineResponseSchema = z.object({
   date: z.string(),
-  /** Newest first. */
+  /** Morning to night (oldest first). */
   events: z.array(timelineEventSchema),
   /** Minutes after midnight now, when `date` is today (for a "Now" marker). */
   now: z.number().nullable(),

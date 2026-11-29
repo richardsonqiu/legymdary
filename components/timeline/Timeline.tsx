@@ -42,16 +42,18 @@ function when(e: TimelineEvent) {
   return `${e.estimated ? "about " : ""}${range}${e.start < 0 ? " (night before)" : ""}`;
 }
 
-/** The day as a vertical timeline, newest first, like Oura's. */
+/** The day as a vertical timeline, morning to night. A preview (`limit`) shows the latest few, still in order. */
 export function Timeline({ data, limit }: { data: TimelineResponse; limit?: number }) {
-  const shown = limit ? data.events.slice(0, limit) : data.events;
-  const nowIdx = data.now != null && !limit ? shown.findIndex((e) => e.start <= data.now!) : -1;
+  const shown = limit ? data.events.slice(-limit) : data.events;
+  // "Now" sits before the first event still to come, or at the end of the day so far.
+  const nowIdx = data.now != null && !limit ? shown.findIndex((e) => e.start > data.now!) : -1;
+  const nowAtEnd = data.now != null && !limit && nowIdx === -1;
   if (!shown.length) {
     return <p className="rounded-3xl border border-dashed border-zinc-800 px-4 py-8 text-center text-sm text-zinc-500">Nothing logged yet. Log a meal or a workout and it shows here.</p>;
   }
   return (
     <ol className="relative">
-      <span aria-hidden className="absolute bottom-6 left-[21px] top-6 w-px bg-zinc-800" />
+      <span aria-hidden className={cn("absolute left-[21px] top-6 w-px bg-zinc-800", nowAtEnd ? "bottom-3" : "bottom-6")} />
       {shown.map((e, i) => {
         const Icon = KIND_ICON[e.kind];
         const card = (
@@ -119,6 +121,12 @@ export function Timeline({ data, limit }: { data: TimelineResponse; limit?: numb
           </li>
         );
       })}
+      {nowAtEnd && (
+        <li className="relative flex items-center gap-2 pl-14 text-[11px] font-semibold uppercase tracking-wider text-teal-200">
+          <span className="absolute left-[16px] h-3 w-3 rounded-full bg-citron ring-4 ring-zinc-950" aria-hidden />
+          Now · {timelineClock(data.now!)}
+        </li>
+      )}
     </ol>
   );
 }

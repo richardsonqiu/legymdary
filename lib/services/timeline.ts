@@ -186,7 +186,7 @@ export async function getTimeline(
     );
   }
 
-  events.sort((a, b) => b.start - a.start);
+  events.sort((a, b) => a.start - b.start);
   const now = date === today && tz ? localDateMinutes(new Date(), tz).minutes : null;
   return { date, events, now };
 }

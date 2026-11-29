@@ -206,13 +206,13 @@ async function main() {
     check("today for another date has no Home scores", r.json.scores == null || r.json.date === t.json.date, r.json.scores);
   }
   {
-    // Timeline: parses with the shared schema, newest first, includes the synced night and workouts.
+    // Timeline: parses with the shared schema, morning to night, includes the synced night and workouts.
     const { timelineResponseSchema } = await import("@legymdary/shared");
     const tl = await call("timeline", "GET", { query: `?date=${day}` });
     const parsed = timelineResponseSchema.safeParse(tl.json);
     const ev = parsed.success ? parsed.data.events : [];
     check("timeline parses with the shared schema", parsed.success, parsed.success ? null : parsed.error.issues.slice(0, 3));
-    check("timeline is newest first", ev.every((e, i) => i === 0 || ev[i - 1].start >= e.start), ev.map((e) => e.start));
+    check("timeline runs morning to night", ev.every((e, i) => i === 0 || ev[i - 1].start <= e.start), ev.map((e) => e.start));
     const bad = await call("timeline", "GET", { query: "?date=2026-13-40" });
     check("timeline with a bad date is 400", bad.status === 400, bad.status);
   }
