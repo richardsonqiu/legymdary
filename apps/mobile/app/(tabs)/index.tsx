@@ -1,13 +1,15 @@
 import { MEAL_TYPES, SKIPPABLE_MEALS, formatPretty, formatShort, kg, withBonus } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
+import { HealthSection } from "../../src/health/HealthSection";
 import { deviceToday, useActiveWorkout, useLastWorkouts, useRefreshAll, useTimeline, useToday } from "../../src/api/hooks";
 import { TimelineList } from "../../src/timeline/TimelineList";
 import { useAuth } from "../../src/auth";
 import { MEAL_LABEL } from "../../src/food/MealCard";
 import { useTheme } from "../../src/theme";
 import { HomeHeader, HomeScoresView } from "../../src/home/HomeTop";
-import { Button, Card, EmptyState, Icon, ListRow, MacroSummary, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, confirm, useTones, type PhotoName } from "../../src/ui";
+import { Button, Card, EmptyState, Icon, ListRow, MacroSummary, QueryBoundary, Screen, Section, Sheet, SkeletonRows, StaleBanner, Text, confirm, useTones, type PhotoName } from "../../src/ui";
 
 /** One scene a day, like the web (lib/scenes.ts). */
 const SCENES: PhotoName[] = ["sunrise", "mountains", "ocean", "evening"];
@@ -19,6 +21,7 @@ export default function Home() {
   const tones = useTones();
   const theme = useTheme();
   const { user, signOut } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
   const today = useToday();
   const active = useActiveWorkout();
   const last = useLastWorkouts(1);
@@ -37,7 +40,7 @@ export default function Home() {
           name={first}
           initial={(user?.name || user?.email || "?").charAt(0).toUpperCase()}
           date={formatPretty(d?.date ?? deviceToday())}
-          onAccount={() => void confirm({ title: user?.email ?? "Account", message: "Sign out of One Up on this phone?", confirmText: "Sign out", destructive: true }).then((yes) => { if (yes) void signOut(); })}
+          onAccount={() => setMenuOpen(true)}
         />
       }
       onRefresh={all.refresh}
@@ -103,6 +106,16 @@ export default function Home() {
         )}
       </Section>
 
+      <Sheet visible={menuOpen} title={user?.name || "Account"} onClose={() => setMenuOpen(false)}>
+        {user?.email ? <Text variant="body" tone="muted">{user.email}</Text> : null}
+        <HealthSection />
+        <ListRow title="Goal and plan" subtitle="Targets, pace and weekly review" onPress={() => { setMenuOpen(false); router.navigate("/progress"); }} />
+        <Button
+          title="Sign out"
+          variant="secondary"
+          onPress={() => void confirm({ title: user?.email ?? "Account", message: "Sign out of One Up on this phone?", confirmText: "Sign out", destructive: true }).then((yes) => { if (yes) { setMenuOpen(false); void signOut(); } })}
+        />
+      </Sheet>
     </Screen>
   );
 }
