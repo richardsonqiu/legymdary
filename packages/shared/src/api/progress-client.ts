@@ -14,6 +14,7 @@ import {
 } from "./body-plan";
 import { insightsResponseSchema, type InsightsResponse } from "./insights";
 import { progressChartsResponseSchema, type ProgressChartsResponse } from "./progress-charts";
+import { garminStatusResponseSchema, garminSyncResponseSchema, type GarminConnectRequest, type GarminStatusResponse, type GarminSyncResponse } from "./garmin";
 import { timelineResponseSchema, type TimelineResponse } from "./timeline";
 
 /** The typed request function `createApiClient` hands to this file. */
@@ -30,6 +31,11 @@ export function progressMethods(request: Requester) {
     bodyStats: (): Promise<BodyStatsResponse> => request("GET", "/api/v1/body-stats", bodyStatsResponseSchema),
     /** Weekly training, gym volume, exercise progress and this week vs last (the web Progress charts). */
     progressCharts: (): Promise<ProgressChartsResponse> => request("GET", "/api/v1/progress/charts", progressChartsResponseSchema),
+    garminStatus: (): Promise<GarminStatusResponse> => request("GET", "/api/v1/garmin", garminStatusResponseSchema),
+    /** Connects with a Personal API key (verified with Garmin, stored encrypted) and backfills 30 days. */
+    connectGarmin: (body: GarminConnectRequest): Promise<GarminStatusResponse> => request("POST", "/api/v1/garmin", garminStatusResponseSchema, body),
+    syncGarmin: (): Promise<GarminSyncResponse> => request("POST", "/api/v1/garmin/sync", garminSyncResponseSchema, {}),
+    disconnectGarmin: (deleteData: boolean): Promise<GarminStatusResponse> => request("DELETE", `/api/v1/garmin${deleteData ? "?deleteData=1" : ""}`, garminStatusResponseSchema, {}),
     logBodyStat: (body: LogBodyStatRequest): Promise<OkResponse> => request("POST", "/api/v1/body-stats", okResponseSchema, body),
     deleteBodyStat: (id: number): Promise<OkResponse> => request("DELETE", `/api/v1/body-stats/${id}`, okResponseSchema, {}),
     plan: (): Promise<PlanResponse> => request("GET", "/api/v1/plan", planResponseSchema),

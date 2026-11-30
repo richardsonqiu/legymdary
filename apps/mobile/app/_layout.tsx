@@ -53,6 +53,7 @@ function Routes() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="timeline" />
           <Stack.Screen name="recap" />
+          <Stack.Screen name="account" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />

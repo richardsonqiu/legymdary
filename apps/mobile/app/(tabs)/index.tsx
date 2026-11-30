@@ -7,7 +7,7 @@ import { useAuth } from "../../src/auth";
 import { MEAL_LABEL } from "../../src/food/MealCard";
 import { useTheme } from "../../src/theme";
 import { HomeHeader, HomeScoresView } from "../../src/home/HomeTop";
-import { Button, Card, EmptyState, Icon, ListRow, MacroSummary, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, confirm, useTones, type PhotoName } from "../../src/ui";
+import { Button, Card, EmptyState, Icon, ListRow, MacroSummary, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, useTones, type PhotoName } from "../../src/ui";
 
 /** One scene a day, like the web (lib/scenes.ts). */
 const SCENES: PhotoName[] = ["sunrise", "mountains", "ocean", "evening"];
@@ -18,7 +18,7 @@ export default function Home() {
   const router = useRouter();
   const tones = useTones();
   const theme = useTheme();
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const today = useToday();
   const active = useActiveWorkout();
   const last = useLastWorkouts(1);
@@ -37,7 +37,7 @@ export default function Home() {
           name={first}
           initial={(user?.name || user?.email || "?").charAt(0).toUpperCase()}
           date={formatPretty(d?.date ?? deviceToday())}
-          onAccount={() => void confirm({ title: user?.email ?? "Account", message: "Sign out of One Up on this phone?", confirmText: "Sign out", destructive: true }).then((yes) => { if (yes) void signOut(); })}
+          onAccount={() => router.push("/account")}
         />
       }
       onRefresh={all.refresh}

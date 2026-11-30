@@ -82,7 +82,8 @@
             "backgroundColor": "#191919"
           }
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "extra": {
       "google": {
