@@ -18,6 +18,8 @@ type AuthState = {
   retry: () => Promise<void>;
   api: ReturnType<typeof createApiClient>;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Creates an email + password account and signs in. */
+  signUp: (email: string, password: string) => Promise<void>;
   signInWithGoogle: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -88,6 +90,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [api],
   );
 
+  const signUp = useCallback(
+    async (email: string, password: string) => {
+      const res = await api.signUp({ email, password, deviceName: "One Up app" });
+      await SecureStore.setItemAsync(TOKEN_KEY, res.token);
+      token.current = res.token;
+      setUser(res.user);
+    },
+    [api],
+  );
+
   const signInWithGoogle = useCallback(
     async (idToken: string) => {
       const res = await api.googleLogin({ idToken, deviceName: "One Up app" });
@@ -109,8 +121,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [api, clear]);
 
   const value = useMemo(
-    () => ({ ready, user, offline, retry: restore, api, signIn, signInWithGoogle, signOut }),
-    [ready, user, offline, restore, api, signIn, signInWithGoogle, signOut],
+    () => ({ ready, user, offline, retry: restore, api, signIn, signUp, signInWithGoogle, signOut }),
+    [ready, user, offline, restore, api, signIn, signUp, signInWithGoogle, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

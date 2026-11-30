@@ -116,6 +116,8 @@ export function createApiClient(opts: ApiClientOptions) {
     ...foodMethods(request),
     ...coachMethods(request),
     login: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/login", authResponseSchema, body),
+    /** Creates an email + password account and returns a token, like login. */
+    signUp: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/signup", authResponseSchema, body),
     googleLogin: (body: GoogleLoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/google", authResponseSchema, body),
     logout: (): Promise<LogoutResponse> => request("POST", "/api/v1/auth/logout", logoutResponseSchema, {}),
     me: (): Promise<MeResponse> => request("GET", "/api/v1/me", meResponseSchema),
