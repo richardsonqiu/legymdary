@@ -13,6 +13,7 @@ import {
   type TargetModeRequest,
 } from "./body-plan";
 import { insightsResponseSchema, type InsightsResponse } from "./insights";
+import { progressChartsResponseSchema, type ProgressChartsResponse } from "./progress-charts";
 import { timelineResponseSchema, type TimelineResponse } from "./timeline";
 
 /** The typed request function `createApiClient` hands to this file. */
@@ -27,6 +28,8 @@ export type Requester = <S extends z.ZodType>(
 export function progressMethods(request: Requester) {
   return {
     bodyStats: (): Promise<BodyStatsResponse> => request("GET", "/api/v1/body-stats", bodyStatsResponseSchema),
+    /** Weekly training, gym volume, exercise progress and this week vs last (the web Progress charts). */
+    progressCharts: (): Promise<ProgressChartsResponse> => request("GET", "/api/v1/progress/charts", progressChartsResponseSchema),
     logBodyStat: (body: LogBodyStatRequest): Promise<OkResponse> => request("POST", "/api/v1/body-stats", okResponseSchema, body),
     deleteBodyStat: (id: number): Promise<OkResponse> => request("DELETE", `/api/v1/body-stats/${id}`, okResponseSchema, {}),
     plan: (): Promise<PlanResponse> => request("GET", "/api/v1/plan", planResponseSchema),
