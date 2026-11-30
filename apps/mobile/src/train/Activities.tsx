@@ -1,4 +1,5 @@
 import { formatPretty, type ActivityDto } from "@legymdary/shared";
+import { useRouter } from "expo-router";
 import { useActivities } from "../api/hooks";
 import { EmptyState, ListRow, QueryBoundary, Section, SkeletonRows } from "../ui";
 
@@ -17,6 +18,7 @@ function line(a: ActivityDto): string {
 
 /** Workouts from Apple Health, Health Connect, Garmin or Oura in the last 30 days (the web History page's Activities). */
 export function Activities() {
+  const router = useRouter();
   const q = useActivities(30);
   const list = q.data?.activities ?? [];
   return (
@@ -26,9 +28,9 @@ export function Activities() {
       ) : (
         <QueryBoundary loading={false} error={q.error} hasData={q.hasData} onRetry={() => void q.refresh()}>
           {list.length === 0 ? (
-            <EmptyState icon="train" title="No synced workouts" description="Runs, rides and other workouts from Apple Health show here after a sync (Progress > Health sync)." />
+            <EmptyState icon="train" title="No synced workouts" description="Runs, rides and other workouts from your watch show here after a health sync (Progress > Health sync)." />
           ) : (
-            list.map((a) => <ListRow key={a.activityId} title={a.name} subtitle={line(a)} />)
+            list.map((a) => <ListRow key={a.activityId} title={a.name} subtitle={line(a)} onPress={() => router.push({ pathname: "/train/activity/[id]", params: { id: a.activityId } })} />)
           )}
         </QueryBoundary>
       )}

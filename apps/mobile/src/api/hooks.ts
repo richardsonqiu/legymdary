@@ -25,6 +25,8 @@ export const useTemplates = () => useApi(KEYS.templates, (api) => api.templates(
 export const usePrs = () => useApi(`${KEYS.workout}:prs`, (api) => api.prs());
 /** Synced watch / phone workouts. Keyed under workouts; a health sync refreshes everything. */
 export const useActivities = (days = 30) => useApi(`${KEYS.workout}:activities:${days}`, (api) => api.activities(days));
+/** One synced workout in detail (zones, splits, training effect). */
+export const useActivity = (id: string) => useApi(`${KEYS.workout}:activity:${id}`, (api) => api.activity(id));
 
 /** Meal photo source with the bearer header, or null while loading. */
 export function useMealPhoto(id: number, enabled: boolean) {
