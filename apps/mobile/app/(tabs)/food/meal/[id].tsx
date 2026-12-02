@@ -1,23 +1,13 @@
 import { MEAL_TYPES, formatPretty, type MealDto } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Image, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import { deviceToday, useApi, useFoodActions, useMealPhoto, useMutation } from "../../../../src/api/hooks";
 import { BandBadge, MEAL_LABEL, qualityOf } from "../../../../src/food/MealCard";
+import { MealTimeEditor } from "../../../../src/food/MealTimeEditor";
+import { LevelBar, LevelWord, QualityScale } from "../../../../src/food/QualityParts";
 import { useTheme } from "../../../../src/theme";
-import { Button, Card, ListRow, QueryBoundary, Screen, Section, Segmented, Sheet, Text, TextField, confirm, useTones } from "../../../../src/ui";
-
-const pad = (n: number) => String(n).padStart(2, "0");
-/** Minutes after midnight as "HH:MM". */
-const clock = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
-/** "7:30" / "07:30" / "1930" to minutes after midnight; undefined when it isn't a time. */
-function parseClock(v: string): number | undefined {
-  const m = v.trim().match(/^(\d{1,2}):?(\d{2})$/);
-  if (!m) return undefined;
-  const h = Number(m[1]);
-  const min = Number(m[2]);
-  return h < 24 && min < 60 ? h * 60 + min : undefined;
-}
+import { Button, Card, Icon, ListRow, Metric, QueryBoundary, Screen, Section, Segmented, Sheet, Text, TextField, confirm } from "../../../../src/ui";
 
 function Photo({ meal }: { meal: MealDto }) {
   const t = useTheme();
@@ -28,7 +18,7 @@ function Photo({ meal }: { meal: MealDto }) {
 
 export default function MealDetail() {
   const router = useRouter();
-  const tones = useTones();
+  const theme = useTheme();
   const { id: raw } = useLocalSearchParams<{ id: string }>();
   const id = Number(raw);
   // Name starts with "meals" so food writes refresh it.
@@ -38,8 +28,6 @@ export default function MealDetail() {
   const [name, setName] = useState("");
   const [type, setType] = useState("snack");
   const [notes, setNotes] = useState("");
-  const [time, setTime] = useState("");
-  const [timeError, setTimeError] = useState<string | null>(null);
   const { run, busy: busyKey } = useMutation();
 
   const meal = q.data?.meal;
@@ -47,13 +35,9 @@ export default function MealDetail() {
     setName(m.name);
     setType(m.mealType);
     setNotes(m.notes ?? "");
-    setTime(m.eatenAt == null ? "" : clock(m.eatenAt));
-    setTimeError(null);
     setEditing(true);
   };
   const saveEdit = async (m: MealDto) => {
-    const eatenAt = time.trim() ? parseClock(time) : m.eatenAt;
-    if (eatenAt === undefined) return setTimeError("Use 24-hour time, like 07:30 or 19:15.");
     const ok = await run("edit", () =>
         actions.updateMeal(m.id, {
           date: m.date,
@@ -66,7 +50,7 @@ export default function MealDetail() {
           fat: m.fat,
           notes: notes.trim() || null,
           aiEstimated: m.aiEstimated,
-          eatenAt,
+          eatenAt: m.eatenAt,
           advisor: m.advisor,
         }),
     );
@@ -106,6 +90,7 @@ export default function MealDetail() {
                 Protein {Math.round(meal.protein)} g · Carbs {Math.round(meal.carbs)} g · Fat {Math.round(meal.fat)} g
               </Text>
               {meal.advisor ? <Text variant="body">{meal.advisor}</Text> : null}
+              {quality.score != null ? <QualityScale score={quality.score} /> : <Text variant="body" tone="muted">Too few calories to rate.</Text>}
               {meal.notes ? (
                 <Text variant="body" tone="muted">
                   {meal.notes}
@@ -122,30 +107,57 @@ export default function MealDetail() {
             ) : null}
 
             {quality.score != null ? (
-              <Section title="Quality">
-                <Card style={{ gap: 8 }}>
-                  {quality.nutrients
-                    .filter((n) => n.level)
-                    .map((n) => (
-                      <View key={n.key} style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
+              <Section title="Nutrition breakdown">
+                <Card style={{ padding: 0 }}>
+                  {quality.nutrients.map((n, i) => (
+                    <Pressable
+                      key={n.key}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${n.label}, ${n.level ?? "not rated"}. Learn more`}
+                      onPress={() => router.push({ pathname: "/food/learn/[key]", params: { key: n.key, meal: String(meal.id) } })}
+                      style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 8, borderTopWidth: i ? 1 : 0, borderTopColor: theme.border }}
+                    >
+                      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                         <Text variant="body" style={{ flex: 1 }}>
                           {n.label}
                         </Text>
-                        <Text variant="label" style={{ color: n.tone === "good" ? tones.good : n.tone === "watch" ? tones.warn : undefined }}>
-                          {n.level}
-                          {n.detail ? ` · ${n.detail}` : ""}
-                        </Text>
+                        <LevelWord level={n.level} tone={n.tone} />
+                        <Icon name="chevronRight" size={16} color={theme.muted2} />
                       </View>
-                    ))}
-                  {quality.partial ? (
-                    <Text variant="caption" tone="muted">
-                      Fiber, sugar or processing level is unknown for this meal.
-                    </Text>
-                  ) : null}
+                      <LevelBar position={n.position} tone={n.tone} />
+                      {n.detail ? (
+                        <Text variant="caption" tone="muted">
+                          {n.detail}
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                  ))}
                 </Card>
+                {quality.partial ? (
+                  <Text variant="caption" tone="muted">
+                    Fiber, sugar and processing come with AI estimates. Re-estimate this meal to rate them.
+                  </Text>
+                ) : null}
               </Section>
             ) : null}
 
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {[
+                ["Protein", `${Math.round(meal.protein)} g`],
+                ["Carbs", `${Math.round(meal.carbs)} g`],
+                ["Fat", `${Math.round(meal.fat)} g`],
+                ["Fiber", meal.fiber != null ? `${Math.round(meal.fiber * 10) / 10} g` : "–"],
+                ["Added sugar", meal.sugar != null ? `${Math.round(meal.sugar * 10) / 10} g` : "–"],
+              ].map(([k, v]) => (
+                <View key={k} style={{ width: "31%", flexGrow: 1 }}>
+                  <Metric value={v} label={k} />
+                </View>
+              ))}
+            </View>
+
+            <Section title="Type and time">
+              <MealTimeEditor key={`${meal.mealType}-${meal.eatenAt}`} meal={meal} />
+            </Section>
             <Button title="Eat again today" variant="secondary" loading={busyKey === "again"} onPress={() => void eatAgain(meal)} />
             <Button title={pinned ? "Pinned to My menu" : "Pin to My menu"} variant="secondary" disabled={pinned} loading={busyKey === "pin"} onPress={() => void pin(meal)} />
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -156,12 +168,6 @@ export default function MealDetail() {
             <Sheet visible={editing} title="Edit meal" onClose={() => setEditing(false)}>
               <TextField label="Name" value={name} onChangeText={setName} />
               <Segmented value={type} onChange={setType} options={MEAL_TYPES.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
-              <TextField label="Time eaten (24h)" value={time} onChangeText={setTime} placeholder="e.g. 12:30" keyboardType="numbers-and-punctuation" maxLength={5} />
-              {timeError ? (
-                <Text variant="caption" tone="danger">
-                  {timeError}
-                </Text>
-              ) : null}
               <TextField label="Notes" value={notes} onChangeText={setNotes} multiline />
               <Button title="Save" loading={busyKey === "edit"} onPress={() => void saveEdit(meal)} />
             </Sheet>

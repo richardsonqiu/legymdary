@@ -1,9 +1,10 @@
-import { MEAL_TYPES, SKIPPABLE_MEALS, addDaysStr, formatPretty, mealTypeForHour, withBonus, type MealDto, type MenuItemDto } from "@legymdary/shared";
+import { MEAL_TYPES, SKIPPABLE_MEALS, addDaysStr, formatPretty, mealBudgets, mealTypeForHour, withBonus, type MealDto, type MealType, type MenuItemDto } from "@legymdary/shared";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { deviceToday, useFoodActions, useMeals, useMenu, useMutation, useRecentMeals, useRefreshAll, useToday } from "../../../src/api/hooks";
 import { MEAL_LABEL, MealCard, MealThumb } from "../../../src/food/MealCard";
+import { MealRhythm } from "../../../src/food/MealRhythm";
 import { usePlan } from "../../../src/api/progress";
 import { BurnBonusCard } from "../../../src/progress/Review";
 import { useTheme } from "../../../src/theme";
@@ -30,6 +31,11 @@ export default function Food() {
   const plan = usePlan();
   const all = useRefreshAll([day, meals, recent, menu]);
   const nowType = mealTypeForHour(new Date().getHours());
+
+  const skippedTypes = (day.data?.skipped ?? []).filter((t): t is MealType => (MEAL_TYPES as readonly string[]).includes(t));
+  const dayTarget = withBonus(day.data?.targets ?? null, day.data?.bonus ?? 0);
+  const eatenByType = Object.fromEntries(MEAL_TYPES.map((t) => [t, (meals.data?.meals ?? []).filter((m) => m.mealType === t).reduce((a, m) => a + m.calories, 0)])) as Partial<Record<MealType, number>>;
+  const budgets = dayTarget ? mealBudgets(dayTarget.calories, eatenByType, skippedTypes) : null;
 
   const [again, setAgain] = useState<MealDto | null>(null);
   const [againType, setAgainType] = useState<string>(nowType);
@@ -154,42 +160,76 @@ export default function Food() {
       <Text variant="caption" accessibilityRole="header" style={{ fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.6, color: theme.muted2, marginTop: 8 }}>
         Meals
       </Text>
+      {skippedTypes.length > 0 && budgets ? (
+        <View style={{ borderRadius: 12, borderWidth: 1, borderColor: tones.good, paddingHorizontal: 12, paddingVertical: 10 }}>
+          <Text variant="body">
+            Skipped {skippedTypes.join(" and ")}. That frees <Text variant="body" style={{ fontWeight: "700" }}>{budgets.freed.toLocaleString("en-US")} kcal</Text> for your other meals.
+          </Text>
+        </View>
+      ) : null}
       {meals.loading ? (
         <SkeletonRows count={4} />
       ) : (
         <QueryBoundary loading={false} error={meals.error} hasData={meals.hasData} onRetry={() => void meals.refresh()}>
           {MEAL_TYPES.map((type) => {
             const list = (meals.data?.meals ?? []).filter((m) => m.mealType === type);
-            const skipped = day.data?.skipped.includes(type) ?? false;
+            const skipped = skippedTypes.includes(type);
             const skippable = (SKIPPABLE_MEALS as readonly string[]).includes(type);
+            // Like the web diary: an empty snack has no box. Add one from the buttons above.
+            if (!list.length && !skipped && !skippable) return null;
+            const kcal = Math.round(list.reduce((a, m) => a + m.calories, 0));
+            const slot = budgets?.slots.find((x) => x.type === type);
+            const over = !!slot && slot.budget > 0 && kcal > slot.budget;
             return (
-              <Section key={type} title={MEAL_LABEL[type]} action={list.length ? "Add another" : undefined} onAction={() => add(type)}>
+              <View key={type} style={{ gap: 8 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", minHeight: 24 }}>
+                  <Text variant="label" accessibilityRole="header" style={{ color: theme.muted }}>
+                    {MEAL_LABEL[type]}
+                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <Text variant="caption" tone="muted">
+                      {skipped ? (
+                        "Skipped"
+                      ) : (
+                        <>
+                          <Text variant="caption" style={{ color: over ? tones.warn : theme.muted }}>{kcal} kcal</Text>
+                          {slot && slot.budget > 0 ? ` of about ${slot.budget.toLocaleString("en-US")}` : ""}
+                        </>
+                      )}
+                    </Text>
+                    {list.length ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Add another ${type}`} onPress={() => add(type)} hitSlop={10}>
+                        <Icon name="plus" size={18} color={theme.muted} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
                 {list.map((m) => (
                   <MealCard key={m.id} meal={m} onPress={() => open(m)} />
                 ))}
-                {list.length === 0 ? (
-                  <View style={{ flexDirection: "row", gap: 8 }}>
-                    {skipped ? (
-                      <>
-                        <Text variant="body" tone="muted" style={{ flex: 1, alignSelf: "center" }}>
-                          Skipped
-                        </Text>
-                        <Button title="Undo skip" variant="secondary" small loading={busy === `u${type}`} onPress={() => void run(`u${type}`, () => actions.unskipMeal(date, type))} />
-                      </>
-                    ) : (
-                      <>
-                        <Button title={`Log ${MEAL_LABEL[type].toLowerCase()}`} variant="secondary" small style={{ flex: 1 }} onPress={() => add(type)} />
-                        {skippable ? <Button title="Skip" variant="ghost" small loading={busy === `s${type}`} onPress={() => void run(`s${type}`, () => actions.skipMeal(date, type))} /> : null}
-                      </>
-                    )}
+                {skipped && list.length === 0 ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: tones.good, paddingHorizontal: 12, paddingVertical: 8 }}>
+                    <Text variant="body" style={{ flex: 1 }}>
+                      Skipped, nothing to log
+                    </Text>
+                    <Button title="Undo" variant="ghost" small loading={busy === `u${type}`} onPress={() => void run(`u${type}`, () => actions.unskipMeal(date, type))} />
                   </View>
                 ) : null}
-              </Section>
+                {!skipped && list.length === 0 ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: theme.controlBorder, paddingHorizontal: 12, paddingVertical: 8 }}>
+                    <Text variant="body" tone="muted" style={{ flex: 1 }}>
+                      Nothing yet
+                    </Text>
+                    <Button title={`Skip ${type}`} variant="secondary" small loading={busy === `s${type}`} onPress={() => void run(`s${type}`, () => actions.skipMeal(date, type))} />
+                  </View>
+                ) : null}
+              </View>
             );
           })}
         </QueryBoundary>
       )}
 
+      <MealRhythm date={date} />
       <Sheet visible={menuPick != null} title="Log from My menu" onClose={() => setMenuPick(null)}>
         {menuPick ? (
           <>
