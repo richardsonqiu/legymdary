@@ -32,7 +32,9 @@ export function EnergyBalanceCard({ series, today }: { series: SeriesPoint[]; to
   const H = 110;
   const mini = (label: string, value: string, color?: string) => (
     <View style={{ flex: 1 }}>
-      <Text style={{ fontSize: 11, textTransform: "uppercase", color: t.muted2 }}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ fontSize: 11, textTransform: "uppercase", color: t.muted2 }}>
+        {label}
+      </Text>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 18, fontWeight: "600", fontVariant: ["tabular-nums"], color: color ?? t.text }}>
         {value}
       </Text>
