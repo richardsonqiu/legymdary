@@ -15,7 +15,7 @@ From the repo root, `npm ci` once. Then in `apps/mobile`:
 - `app/login.tsx`: email + password via `POST /api/v1/auth/login`. Continue with Google uses @react-native-google-signin/google-signin (needs a dev build; hidden in Expo Go and web), sends the ID token to `POST /api/v1/auth/google`, and stores the returned token like email login. The Google account must have signed in on the web once (the server matches by Google `sub` only). Client IDs are in `app.json` under `extra.google`; the iOS URL scheme is in the plugin entry. The Android client is matched by Google from package name + SHA-1.
 - Token in `expo-secure-store`; sign-out calls `/api/v1/auth/logout`; a 401 clears the token.
 - `src/auth.tsx` builds the shared client (`createApiClient` in `packages/shared/src/api/client.ts`), which sends `Authorization: Bearer` and `X-Timezone` on every request and parses responses with the zod schemas from `@legymdary/shared`.
-- Tabs come from the shared `NAV` (moved from `lib/nav.ts` to `packages/shared/src/nav.ts`; web imports it from there). Only Today is built; the rest are placeholders.
+- Tabs come from the shared `NAV` (moved from `lib/nav.ts` to `packages/shared/src/nav.ts`; web imports it from there). Train and Progress have the web's sub-tabs (`src/ui/SubTabs.tsx`).
 - Theme: Carbon / Citron / Paper from `app/globals.css`, dark 7 PM to 6 AM like the web Auto rule.
 
 ## Look and feel (same as the web)
@@ -24,6 +24,13 @@ From the repo root, `npm ci` once. Then in `apps/mobile`:
 - Palette in `src/theme.tsx` mirrors `app/globals.css`; "good" tones are the accent (Citron, olive on Paper). Auto: dark from 7 PM to 6 AM.
 - Shapes: cards 24 radius, pill buttons, the web's line icons (`src/ui/Icons.tsx`) and a bottom tab bar with the active tab on a Citron pill (`src/ui/TabBar.tsx`).
 - Page headers sit on the web's editorial photos (`assets/editorial`, `src/ui/Photo.tsx`); Home has the daily backdrop, the "one up." wordmark, score rings and the readiness card (`src/home/HomeTop.tsx`), fed by `scores` on `GET /api/v1/today` (the same numbers as the web dashboard, from `lib/services/home-recovery.ts`).
+
+## Account and data sources
+
+- The Home avatar opens `app/account.tsx`: profile, Light / Dark / Auto, Garmin, Apple Health (Health Connect on Android), "Which device for what", export (CSV through the share sheet), sign out.
+- Garmin (`app/garmin.tsx`) uses a Personal API key, like the web: `POST /api/v1/garmin`, `/garmin/sync`, `PATCH`, `DELETE`. The key is stored encrypted on the server only.
+- The phone's health store syncs on its own when the app opens (at most every 15 minutes, only after the first manual connect): `src/health/useAutoSync.ts`.
+- Opening InBody, spreadsheet import or raw Garmin data goes to the website, which needs its own sign-in.
 
 ## Icon and splash
 
@@ -37,6 +44,6 @@ An Android OAuth client only works for builds signed with its SHA-1. Debug build
 
 Expo SDK 58 pins `react` 19.3.0 exactly (React Native 0.88.1). Next 16 accepts `^19` and its App Router runs on a bundled React 19.3 canary, so the root `react` / `react-dom` moved from 19.2.4 to 19.3.0 and root `overrides` force that one version everywhere. `npm ls react` shows a single deduped 19.3.0. Metro uses Expo's automatic monorepo config; no `metro.config.js`.
 
-## Not verified here
+## Verification
 
-No Xcode or Android SDK on the build machine, so the app was not run on a device or simulator. Only `tsc`, `expo-doctor` and `expo export` ran.
+Run on the iOS Simulator (iPhone 15 Pro) against a local web server. Not run on an Android device or emulator: only `tsc` and `expo export --platform android`.

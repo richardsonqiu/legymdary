@@ -77,7 +77,7 @@ const add = (a: Counts, b: Counts | null): Counts =>
  */
 export function makeSync(source: HealthSource, read: (from: string, to: string) => Promise<RawHealth>) {
   const fullHistory = source === "apple";
-  return async (
+  const run = async (
     api: Pick<ApiClient, "syncHealthBatch">,
     userId: string,
     opts: { full?: boolean; history?: boolean; onProgress?: (p: SyncProgress) => void } = {},
@@ -120,6 +120,33 @@ export function makeSync(source: HealthSource, read: (from: string, to: string) 
     await set(userId, source, "lastSync", started.toISOString());
     return { from, to, ...got, empty: false };
   };
+
+  // One sync at a time: a "Sync now" tap during the automatic one waits for it instead of reading twice.
+  let running: ReturnType<typeof run> | null = null;
+  return (...args: Parameters<typeof run>) => {
+    const opts = args[2];
+    if (running && !opts?.full && !opts?.history) return running;
+    const next = (running ?? Promise.resolve()).catch(() => {}).then(() => run(...args));
+    running = next;
+    void next.catch(() => {}).finally(() => {
+      if (running === next) running = null;
+    });
+    return next;
+  };
+}
+
+/** How old the last sync must be before opening the app syncs again. */
+const AUTO_GAP_MS = 15 * 60_000;
+
+/**
+ * Whether opening the app should sync on its own: only after a first sync (never starts a
+ * permission sheet or a long history import) and not more often than every 15 minutes.
+ */
+export async function autoSyncDue(userId: string, source: HealthSource, now = Date.now()): Promise<boolean> {
+  const last = await get(userId, source, "lastSync");
+  if (!last) return false;
+  if (source === "apple" && (await get(userId, source, "historyVersion")) !== String(READER_VERSION[source])) return false;
+  return now - Date.parse(last) >= AUTO_GAP_MS;
 }
 
 /** Marks that the iOS permission sheet was shown (HealthKit cannot be asked what was allowed). */

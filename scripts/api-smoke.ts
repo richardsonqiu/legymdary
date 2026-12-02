@@ -67,6 +67,7 @@ async function main() {
     ["sets/[id]", "DELETE"], ["exercises", "GET"], ["exercises", "POST"], ["templates", "GET"],
     ["body-stats", "GET"], ["body-stats", "POST"], ["body-stats/[id]", "DELETE"], ["plan", "GET"], ["plan/goals", "PUT"],
     ["plan/pace", "PUT"], ["plan/mode", "PUT"], ["stats/consistency", "GET"], ["insights", "GET"], ["timeline", "GET"], ["health/batch", "POST"], ["health/data", "DELETE"],
+    ["home", "GET"], ["workouts/recommended", "GET"], ["connections", "GET"], ["connections", "PUT"], ["garmin", "POST"], ["garmin", "PATCH"], ["garmin", "DELETE"], ["garmin/sync", "POST"],
   ];
   for (const [mod, method] of routes) {
     for (const t of [null, "not-a-real-token"]) {

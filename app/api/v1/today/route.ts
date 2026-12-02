@@ -1,6 +1,7 @@
 import type { TodayResponse } from "@legymdary/shared";
 import { hasHealthConnectData } from "@/lib/apple-health/store";
 import { getEnergyContext } from "@/lib/energy-data";
+import { scheduleGarminSync } from "@/lib/garmin/background";
 import { getActiveWorkout, getDailyTotals, getMealSlots } from "@/lib/queries";
 import { userToday } from "@/lib/session";
 import { dateParam, ok, route } from "@/lib/services/http";
@@ -40,6 +41,8 @@ export const GET = route(async (request, { userId }) => {
       source: energy.garmin || energy.oura || energy.healthConnect || hc ? "sync" : energy.appleHealth ? "apple_upload" : "none",
     };
   }
+  // Opening the app keeps Garmin fresh, as opening the web Home does.
+  if (date === today) scheduleGarminSync(userId, energy.garmin);
   const body: TodayResponse = {
     date,
     eaten,

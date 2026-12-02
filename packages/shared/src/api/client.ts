@@ -22,6 +22,7 @@ import { progressMethods } from "./progress-client";
 import { trainingMethods } from "./training-client";
 import { foodMethods } from "./food-client";
 import { coachMethods } from "./coach-client";
+import { connectionMethods } from "./connections";
 import {
   exercisesResponseSchema,
   logSetResponseSchema,
@@ -115,6 +116,7 @@ export function createApiClient(opts: ApiClientOptions) {
     ...trainingMethods(request),
     ...foodMethods(request),
     ...coachMethods(request),
+    ...connectionMethods(request),
     login: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/login", authResponseSchema, body),
     googleLogin: (body: GoogleLoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/google", authResponseSchema, body),
     logout: (): Promise<LogoutResponse> => request("POST", "/api/v1/auth/logout", logoutResponseSchema, {}),

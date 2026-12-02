@@ -1,5 +1,5 @@
 import { formatPretty, kg } from "@legymdary/shared";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { useApi, useRefreshAll } from "../src/api/hooks";
@@ -15,7 +15,8 @@ const vs = (now: number, before: number, unit: string) =>
 /** Last week, last month or this year in numbers (the web's Recap story). */
 export default function Recap() {
   const router = useRouter();
-  const [period, setPeriod] = useState<Period>("week");
+  const { p } = useLocalSearchParams<{ p?: string }>();
+  const [period, setPeriod] = useState<Period>(p === "month" || p === "year" ? p : "week");
   const q = useApi(`recap:${period}`, (api) => api.recap(period));
   const all = useRefreshAll([q]);
   const r = q.data;

@@ -11,6 +11,10 @@ export type Prefs = Record<Category, Device | "auto">;
 
 export const DEFAULT_PREFS: Prefs = { sleep: "auto", recovery: "auto", activity: "auto", workouts: "auto" };
 
+/** What "Auto" does, in the words both apps show. */
+export const AUTO_RULE =
+  "Nothing is counted twice. On Auto, Apple Health is used first, and Garmin when it has more for that day or workout.";
+
 export const DEVICE_LABEL: Record<Device, string> = { garmin: "Garmin", oura: "Oura", apple: "Apple Health", health_connect: "Health Connect" };
 export const CATEGORY_INFO: Record<Category, { label: string; covers: string }> = {
   sleep: { label: "Sleep", covers: "Time asleep, stages, sleep score, overnight heart rate and breathing" },
@@ -29,7 +33,10 @@ export function sourceOfKey(key: string | null | undefined): Device | "sheet" {
   return "garmin";
 }
 
-/** Devices in the order to try them for a category. */
+/**
+ * Devices in the order to try them for a category. On "Auto", days that both Apple Health and
+ * Garmin have are decided record by record instead (dedupe.ts); this order is the rest.
+ */
 export function orderFor(prefs: Prefs, cat: Category): Device[] {
   const first = prefs[cat];
   const base: Device[] = ["garmin", "oura", "apple", "health_connect"];
@@ -55,13 +62,4 @@ export function pickBySource<T extends { key: string | null }>(rows: T[], order:
     if (hit) return hit;
   }
   return rows[0] ?? null;
-}
-
-/** Activities for one day from the preferred device (spreadsheet imports always kept). */
-export function pickActivities<T extends { key: string | null }>(rows: T[], order: Device[]): T[] {
-  const device = order.find((d) => rows.some((r) => sourceOfKey(r.key) === d));
-  return rows.filter((r) => {
-    const s = sourceOfKey(r.key);
-    return s === "sheet" || s === device;
-  });
 }

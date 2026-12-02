@@ -8,11 +8,11 @@
  * garmin_daily (read across the app) is the result. resolveDays() rebuilds it
  * after every sync, upload, disconnect or preference change.
  */
-import { and, between, eq, inArray, sql } from "drizzle-orm";
+import { and, between, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { garminActivities, garminDaily, sourceDaily, sourcePrefs } from "@/db/schema";
+import { garminActivities, garminDaily, sourceDaily, sourcePrefs, workouts } from "@/db/schema";
 
-import { DEFAULT_PREFS, isPref, orderFor, sourceOfKey, type Category, type Device, type Prefs } from "@legymdary/shared";
+import { addDaysStr, chooseSession, DAY_GROUPS, DEFAULT_PREFS, groupSessions, isPref, orderFor, pickDayRecord, type Category, type Device, type Prefs } from "@legymdary/shared";
 
 export async function getPrefs(userId: string): Promise<Prefs> {
   const [row] = await db.select().from(sourcePrefs).where(eq(sourcePrefs.userId, userId)).limit(1);
@@ -51,11 +51,21 @@ export function mergeDay(rows: DailyRow[], prefs: Prefs) {
   const by = new Map(rows.map((r) => [r.source as Device, r]));
   const out: Record<string, unknown> = {};
   let activitySource: Device | null = null;
+  const apple = by.get("apple");
+  const garmin = by.get("garmin");
   for (const cat of ["activity", "sleep", "recovery"] as const) {
     const fields = FIELDS[cat];
-    const src = orderFor(prefs, cat).find((d) => hasAny(by.get(d), fields));
-    for (const f of fields) out[f] = src ? (by.get(src)![f] ?? null) : null;
-    if (cat === "activity") activitySource = src ?? null;
+    const fallback = orderFor(prefs, cat).find((d) => hasAny(by.get(d), fields));
+    if (prefs[cat] === "auto" && apple && garmin) {
+      for (const group of DAY_GROUPS[cat]) {
+        const row = pickDayRecord(apple, garmin, group) ?? (fallback ? by.get(fallback)! : null);
+        for (const f of group.fields) out[f] = row ? (row[f as keyof DailyRow] ?? null) : null;
+        if (cat === "activity" && row && !activitySource) activitySource = row.source as Device;
+      }
+      continue;
+    }
+    for (const f of fields) out[f] = fallback ? (by.get(fallback)![f] ?? null) : null;
+    if (cat === "activity") activitySource = fallback ?? null;
   }
   const g = by.get("garmin");
   for (const f of FIELDS.garminOnly) out[f] = g ? (g[f] ?? null) : null;
@@ -126,29 +136,45 @@ export async function resolveDays(userId: string, range?: { from: string; to: st
 }
 
 /**
- * Workouts: per day, only the preferred device's activities count (so a run
- * recorded by both a watch and the ring isn't counted twice). Spreadsheet
- * imports always count.
+ * Workouts: records of the same session from different apps are shown once
+ * (the others are marked excluded). A session only one app has is always kept,
+ * and so are spreadsheet imports.
  */
 async function resolveActivities(userId: string, prefs: Prefs, range?: { from: string; to: string }) {
+  // A day either side: the same session can sit across midnight in another app's time zone.
   const acts = await db
-    .select({ id: garminActivities.id, activityId: garminActivities.activityId, date: garminActivities.date, excluded: garminActivities.excluded })
+    .select({
+      id: garminActivities.id,
+      key: garminActivities.activityId,
+      start: garminActivities.startTimeLocal,
+      durationSec: garminActivities.durationSec,
+      distanceM: garminActivities.distanceM,
+      calories: garminActivities.calories,
+      avgHr: garminActivities.avgHr,
+      trainingLoad: garminActivities.trainingLoad,
+      excluded: garminActivities.excluded,
+    })
     .from(garminActivities)
-    .where(and(eq(garminActivities.userId, userId), range ? between(garminActivities.date, range.from, range.to) : undefined));
-  const order = orderFor(prefs, "workouts");
-  const devicesByDay = new Map<string, Set<Device>>();
-  for (const a of acts) {
-    const s = sourceOfKey(a.activityId);
-    if (s === "sheet") continue;
-    devicesByDay.set(a.date, (devicesByDay.get(a.date) ?? new Set()).add(s));
-  }
+    .where(
+      and(
+        eq(garminActivities.userId, userId),
+        range ? between(garminActivities.date, addDaysStr(range.from, -1), addDaysStr(range.to, 1)) : undefined,
+      ),
+    );
+
   const show: number[] = [];
   const hide: number[] = [];
-  for (const a of acts) {
-    const s = sourceOfKey(a.activityId);
-    const keep = s === "sheet" || order.find((d) => devicesByDay.get(a.date)?.has(d)) === s;
-    if (keep && a.excluded) show.push(a.id);
-    if (!keep && !a.excluded) hide.push(a.id);
+  const replaced = new Map<string, string>(); // hidden record → the one shown instead
+  for (const group of groupSessions(acts)) {
+    const winner = chooseSession(group, prefs.workouts);
+    for (const a of group) {
+      if (a === winner) {
+        if (a.excluded) show.push(a.id);
+      } else {
+        replaced.set(a.key, winner.key);
+        if (!a.excluded) hide.push(a.id);
+      }
+    }
   }
   for (const [ids, excluded] of [
     [show, false],
@@ -158,5 +184,24 @@ async function resolveActivities(userId: string, prefs: Prefs, range?: { from: s
       await db.update(garminActivities).set({ excluded }).where(inArray(garminActivities.id, ids.slice(i, i + 200)));
     }
   }
+  await relinkWorkouts(userId, replaced);
 }
 
+/**
+ * A logged workout linked to a record that is now hidden moves to the one shown,
+ * so the session is not counted twice (as the workout and as an activity).
+ */
+async function relinkWorkouts(userId: string, replaced: Map<string, string>) {
+  if (!replaced.size) return;
+  const linked = await db
+    .select({ id: workouts.id, key: workouts.garminActivityId })
+    .from(workouts)
+    .where(and(eq(workouts.userId, userId), isNotNull(workouts.garminActivityId)));
+  const taken = new Set(linked.map((w) => w.key));
+  for (const w of linked) {
+    const to = w.key ? replaced.get(w.key) : undefined;
+    if (!to || taken.has(to)) continue;
+    await db.update(workouts).set({ garminActivityId: to }).where(eq(workouts.id, w.id));
+    taken.add(to);
+  }
+}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { foodTone } from "@legymdary/shared";
+import { foodTone, stepTone } from "@legymdary/shared";
 import { ScoreRing, toneWord, type Tone } from "@/components/score/Score";
 import type { Readiness } from "@/lib/analysis/metrics";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ export type TodayScoresInput = {
   noSleepLastNight?: boolean;
   /** Watch data comes from an Apple Health upload (not a live sync). */
   appleHealth?: boolean;
-  /** Minutes after midnight in the user's time zone (null when unknown), for the Food ring colour. */
+  /** Minutes after midnight in the user's time zone (null when unknown), for the Food and Steps ring colours. */
   nowMinutes?: number | null;
 };
 
@@ -35,6 +35,8 @@ export function TodayScores({ s }: { s: TodayScoresInput }) {
   // Under is fine during the day; over, or far under in the evening, is flagged (see foodTone).
   const FOOD_TONE: Record<ReturnType<typeof foodTone>, Tone> = { ok: "great", under: "low", wayUnder: "bad", over: "low", wayOver: "bad" };
   const stepsPct = s.steps != null ? (s.steps / s.stepGoal) * 100 : null;
+  // A low count is normal early on; it is only flagged late in the day (see stepTone).
+  const STEP_TONE: Record<ReturnType<typeof stepTone>, Tone> = { done: "great", ok: "good", behind: "low", farBehind: "bad" };
 
   const r = s.readiness;
   const heroValue = r ? r.score : fuelPct != null ? Math.min(100, Math.round(fuelPct)) : null;
@@ -65,6 +67,7 @@ export function TodayScores({ s }: { s: TodayScoresInput }) {
           display={s.steps == null ? "–" : s.steps >= 10000 ? `${Math.round(s.steps / 1000)}k` : `${(s.steps / 1000).toFixed(1)}k`}
           label="Steps"
           href={s.garminConnected || s.appleHealth ? "/insights" : "/connect"}
+          tone={stepsPct == null ? undefined : STEP_TONE[stepTone(stepsPct, s.nowMinutes ?? null)]}
         />
         <ScoreRing value={s.battery} label="Battery" href="/insights" />
       </div>

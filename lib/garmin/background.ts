@@ -7,7 +7,7 @@ import { rateLimit } from "@/lib/rate-limit";
 export const GARMIN_SYNC_STALE_MS = 15 * 60 * 1000;
 
 /**
- * Called from pages with the Garmin status they already loaded, so it adds
+ * Called from pages and the apps' API with the Garmin status already loaded, so it adds
  * no database round trips to the response. All Garmin work runs *after* the
  * page is sent (Next.js `after()`).
  *
@@ -20,7 +20,7 @@ export function scheduleGarminSync(
 ): boolean {
   if (!status || status.status !== "ok") return false;
   const stale = !status.lastSyncAt || Date.now() - status.lastSyncAt.getTime() >= GARMIN_SYNC_STALE_MS;
-  after(async () => {
+  const task = async () => {
     try {
       // Dedupe: several tabs opened at once shouldn't each hit Garmin.
       if (stale && (await rateLimit(`garmin:bgsync:${userId}`, 1, 10 * 60 * 1000)).ok) {
@@ -33,6 +33,11 @@ export function scheduleGarminSync(
     } catch (err) {
       console.error("[garmin] background sync failed:", err);
     }
-  });
+  };
+  try {
+    after(task);
+  } catch {
+    return false; // no request to run after (scripts and tests)
+  }
   return stale;
 }

@@ -12,7 +12,7 @@ import {
   type MealItemDto,
 } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Image, View } from "react-native";
 import { deviceToday, errorMessage, useFoodActions, useMutation } from "../../../src/api/hooks";
 import { useAuth, deviceTimeZone } from "../../../src/auth";
@@ -33,7 +33,7 @@ export default function AddMeal() {
   const router = useRouter();
   const { api } = useAuth();
   const actions = useFoodActions();
-  const params = useLocalSearchParams<{ date?: string; type?: string }>();
+  const params = useLocalSearchParams<{ date?: string; type?: string; mode?: string }>();
   const date = params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : deviceToday();
   const [type, setType] = useState<string>(MEAL_TYPES.find((m) => m === params.type) ?? "snack");
   const [photo, setPhoto] = useState<MealPhoto | null>(null);
@@ -53,6 +53,17 @@ export default function AddMeal() {
       Alert.alert("Couldn't do that", errorMessage(e));
     }
   };
+
+  // "Snap a meal" and "From photos" on the Food tab open the camera or library straight away.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || (params.mode !== "camera" && params.mode !== "library")) return;
+    opened.current = true;
+    // After the modal finished sliding up, or iOS drops the picker.
+    const id = setTimeout(() => void pick(params.mode as "camera" | "library"), 500);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.mode]);
 
   const analyze = async () => {
     const a = await run("analyze", () => api.analyzeMeal({ image: photo?.analysis ?? null, hint: hint.trim() || null }));

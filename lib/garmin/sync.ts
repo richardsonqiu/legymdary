@@ -1,4 +1,4 @@
-import { and, eq, lt, or, isNull } from "drizzle-orm";
+import { and, eq, lt, or, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   bodyStats,
@@ -233,8 +233,12 @@ export async function syncGarminForUser(
       .values({ userId, date: w.summaryDate.slice(0, 10), ...vals, source: "garmin" })
       .onConflictDoUpdate({
         target: [bodyStats.userId, bodyStats.date],
-        set: vals,
-        setWhere: eq(bodyStats.source, "garmin"), // manual rows are left alone
+        set: { ...vals, source: "garmin" },
+        // Manual and InBody rows are left alone. An Apple Health row is replaced only
+        // when Garmin has more (e.g. body fat as well as weight).
+        setWhere: sql`body_stats.source = 'garmin' or (body_stats.source = 'apple'
+          and (excluded.weight is not null) + (excluded.body_fat is not null)
+            > (body_stats.weight is not null) + (body_stats.body_fat is not null))`,
       });
     weighIns++;
   }

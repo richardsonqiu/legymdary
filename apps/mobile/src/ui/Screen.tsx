@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ImageBackground, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme";
@@ -37,11 +37,19 @@ export function Screen({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  // Once scrolled, a solid strip keeps the page from running under the clock. At the top it
+  // stays clear so a backdrop photo reaches the edge of the screen.
+  const [scrolled, setScrolled] = useState(false);
   return (
+    <View style={{ flex: 1, backgroundColor: t.page }}>
     <ScrollView
-      style={{ flex: 1, backgroundColor: t.page }}
-      contentContainerStyle={{ paddingTop: (topInset ? insets.top : 0) + 24, paddingHorizontal: 16, paddingBottom: 40, gap: 16 }}
+      style={{ flex: 1 }}
+      contentContainerStyle={{ paddingTop: (topInset ? insets.top : 0) + (topInset ? 12 : 24), paddingHorizontal: 16, paddingBottom: 40, gap: 16 }}
       keyboardShouldPersistTaps="handled"
+      // iOS: scroll the focused field and the button under it above the keyboard.
+      automaticallyAdjustKeyboardInsets
+      scrollEventThrottle={32}
+      onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > 6)}
       refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.muted} /> : undefined}
     >
       {backdrop ? (
@@ -78,5 +86,7 @@ export function Screen({
       ) : null}
       {children}
     </ScrollView>
+    {topInset && scrolled ? <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.page }} /> : null}
+    </View>
   );
 }

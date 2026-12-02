@@ -20,6 +20,8 @@ type AuthState = {
   signIn: (email: string, password: string) => Promise<void>;
   signInWithGoogle: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** A signed GET that returns text (CSV exports, which are not JSON). */
+  fetchText: (path: string) => Promise<string>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -108,9 +110,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clear();
   }, [api, clear]);
 
+  const fetchText = useCallback(async (path: string) => {
+    const res = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token.current}`, "X-Timezone": deviceTimeZone() } });
+    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    return res.text();
+  }, []);
+
   const value = useMemo(
-    () => ({ ready, user, offline, retry: restore, api, signIn, signInWithGoogle, signOut }),
-    [ready, user, offline, restore, api, signIn, signInWithGoogle, signOut],
+    () => ({ ready, user, offline, retry: restore, api, signIn, signInWithGoogle, signOut, fetchText }),
+    [ready, user, offline, restore, api, signIn, signInWithGoogle, signOut, fetchText],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

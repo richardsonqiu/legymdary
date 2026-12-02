@@ -8,7 +8,6 @@ export default function TrainLayout() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.page } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="workout/[id]" />
-      <Stack.Screen name="prs" />
     </Stack>
   );
 }
