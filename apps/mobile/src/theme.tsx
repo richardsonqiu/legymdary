@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import * as SecureStore from "expo-secure-store";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 /** Palette from the web theme tokens in app/globals.css (Carbon / Citron / Paper). */
 export type Palette = {
@@ -49,14 +50,37 @@ export const LIGHT: Palette = {
 /** Same Auto rule as the web THEME_SCRIPT in app/layout.tsx: dark from 7 PM to 6 AM. */
 export const isNight = (d: Date = new Date()) => d.getHours() >= 19 || d.getHours() < 6;
 
+/** "system" is the web's Auto rule (by time of day); the others pin one look. */
+export type ThemeChoice = "system" | "light" | "dark";
+const CHOICE_KEY = "oneup.theme";
+
 const ThemeContext = createContext<Palette>(DARK);
+const ThemeChoiceContext = createContext<{ choice: ThemeChoice; setChoice: (c: ThemeChoice) => void }>({ choice: "system", setChoice: () => {} });
 export const useTheme = () => useContext(ThemeContext);
+export const useThemeChoice = () => useContext(ThemeChoiceContext);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [night, setNight] = useState(isNight);
+  const [choice, setChoiceState] = useState<ThemeChoice>("system");
   useEffect(() => {
     const id = setInterval(() => setNight(isNight()), 60_000);
     return () => clearInterval(id);
   }, []);
-  return <ThemeContext.Provider value={night ? DARK : LIGHT}>{children}</ThemeContext.Provider>;
+  useEffect(() => {
+    SecureStore.getItemAsync(CHOICE_KEY).then(
+      (v) => (v === "light" || v === "dark") && setChoiceState(v),
+      () => {},
+    );
+  }, []);
+  const setChoice = useCallback((c: ThemeChoice) => {
+    setChoiceState(c);
+    void (c === "system" ? SecureStore.deleteItemAsync(CHOICE_KEY) : SecureStore.setItemAsync(CHOICE_KEY, c)).catch(() => {});
+  }, []);
+  const dark = choice === "system" ? night : choice === "dark";
+  const value = useMemo(() => ({ choice, setChoice }), [choice, setChoice]);
+  return (
+    <ThemeChoiceContext.Provider value={value}>
+      <ThemeContext.Provider value={dark ? DARK : LIGHT}>{children}</ThemeContext.Provider>
+    </ThemeChoiceContext.Provider>
+  );
 }

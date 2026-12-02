@@ -1,108 +1,123 @@
-import { MEAL_TYPES, SKIPPABLE_MEALS, formatPretty, formatShort, kg, withBonus } from "@legymdary/shared";
+import { formatPretty, formatShort, kg } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
-import { View } from "react-native";
-import { deviceToday, useActiveWorkout, useLastWorkouts, useRefreshAll, useTimeline, useToday } from "../../src/api/hooks";
-import { TimelineList } from "../../src/timeline/TimelineList";
+import { Platform, Pressable, View } from "react-native";
+import { deviceToday, useActiveWorkout, useActivities, useApi, useLastWorkouts, useRefreshAll, useTimeline, useToday } from "../../src/api/hooks";
+import { useConsistency } from "../../src/api/progress";
 import { useAuth } from "../../src/auth";
-import { MEAL_LABEL } from "../../src/food/MealCard";
-import { useTheme } from "../../src/theme";
+import { Guide } from "../../src/home/Guide";
 import { HomeHeader, HomeScoresView } from "../../src/home/HomeTop";
-import { Button, Card, EmptyState, Icon, ListRow, MacroSummary, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, useTones, type PhotoName } from "../../src/ui";
+import { appHref } from "../../src/home/links";
+import { RecapBanner } from "../../src/home/RecapBanner";
+import { ConsistencyCard } from "../../src/progress/Consistency";
+import { useTheme } from "../../src/theme";
+import { TimelineList } from "../../src/timeline/TimelineList";
+import { ActivityRow } from "../../src/train/Activities";
+import { WorkoutSummary } from "../../src/train/WorkoutSummary";
+import { Card, EmptyState, Icon, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, type PhotoName } from "../../src/ui";
 
 /** One scene a day, like the web (lib/scenes.ts). */
 const SCENES: PhotoName[] = ["sunrise", "mountains", "ocean", "evening"];
 const sceneFor = (date: string) => SCENES[((Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000) % SCENES.length) + SCENES.length) % SCENES.length];
-const ZERO = { calories: 0, protein: 0, carbs: 0, fat: 0 };
 
+/** The web Home, in the same order. */
 export default function Home() {
   const router = useRouter();
-  const tones = useTones();
-  const theme = useTheme();
+  const t = useTheme();
   const { user } = useAuth();
   const today = useToday();
+  const home = useApi("today:home", (api) => api.home());
+  const timeline = useTimeline();
   const active = useActiveWorkout();
   const last = useLastWorkouts(1);
-  const first = user?.name?.split(" ")[0];
-  const d = today.data;
-  const lastWorkout = last.data?.workouts[0];
+  const activities = useActivities(30);
+  const consistency = useConsistency();
+  const all = useRefreshAll([today, home, timeline, active, last, activities, consistency]);
 
-  const timeline = useTimeline();
-  const all = useRefreshAll([today, active, last, timeline]);
+  const d = today.data;
+  const date = d?.date ?? deviceToday();
+  const first = user?.name?.split(" ")[0];
+  const lastWorkout = last.data?.workouts.find((w) => w.finished);
+  const activity = activities.data?.activities[0];
+  const prs = home.data?.weekPrs ?? [];
+  // Newest first: a watch activity and the last gym session, as on the web.
+  const activityFirst = !!activity && (!lastWorkout || activity.date >= lastWorkout.date);
 
   return (
     <Screen
-      backdrop={sceneFor(d?.date ?? deviceToday())}
-      header={
-        <HomeHeader
-          name={first}
-          initial={(user?.name || user?.email || "?").charAt(0).toUpperCase()}
-          date={formatPretty(d?.date ?? deviceToday())}
-          onAccount={() => router.push("/account")}
-        />
-      }
+      backdrop={sceneFor(date)}
+      header={<HomeHeader name={first} initial={(user?.name || user?.email || "?").charAt(0).toUpperCase()} date={formatPretty(date)} onAccount={() => router.push("/account" as Href)} />}
       onRefresh={all.refresh}
       refreshing={all.refreshing}
     >
       <QueryBoundary loading={today.loading} error={today.error} hasData={today.hasData} onRetry={() => void today.refresh()}>
-        {d ? (
-        <>
-          <HomeScoresView d={d} />
-          <Card onPress={() => router.navigate("/food")} accessibilityLabel="Today's food. Open the food diary">
-            <MacroSummary compact totals={d.eaten ?? ZERO} targets={withBonus(d.targets, d.bonus)} />
-            {d.bonus > 0 ? (
-              <Text variant="caption" style={{ color: tones.good }}>
-                +{d.bonus} kcal added for extra activity
-              </Text>
-            ) : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {MEAL_TYPES.map((m) => {
-                const done = d.logged.includes(m);
-                const skipped = d.skipped.includes(m);
-                const needed = (SKIPPABLE_MEALS as readonly string[]).includes(m);
-                if (!done && !skipped && !needed) return null;
-                return (
-                  <Text key={m} variant="caption" tone={done ? "good" : "muted"} style={{ fontWeight: "600" }}>
-                    {done ? "✓" : skipped ? "–" : "○"} {MEAL_LABEL[m]}
-                  </Text>
-                );
-              })}
-            </View>
-            <Button title={d.eaten.count > 0 ? "Add another meal" : "Log your first meal today"} variant="secondary" onPress={() => router.push({ pathname: "/food/add", params: { date: d.date } })} />
-          </Card>
-
-        </>
-        ) : null}
+        {d ? <HomeScoresView d={d} /> : null}
       </QueryBoundary>
 
-      <StaleBanner error={active.hasData ? active.error : last.hasData ? last.error : null} onRetry={all.refresh} />
+      {home.data?.recap ? <RecapBanner recap={home.data.recap} /> : null}
 
-      {active.data?.workout ? (
-        <ListRow
-          title={`Continue: ${active.data.workout.name}`}
-          subtitle={`${active.data.workout.exerciseCount} exercises · ${active.data.workout.totalSets} sets`}
-          trailing={<View style={{ flexDirection: "row", alignItems: "center" }}><Text variant="label">Open</Text><Icon name="chevronRight" size={18} color={theme.text} /></View>}
-          onPress={() => router.navigate("/train")}
-        />
-      ) : null}
-
-      <Section title="Today so far" action="Full timeline ›" onAction={() => router.push("/timeline" as Href)}>
+      <Section title="Today so far" action="Full timeline →" onAction={() => router.push("/timeline" as Href)}>
         {timeline.data ? <TimelineList data={timeline.data} limit={3} /> : timeline.loading ? <SkeletonRows count={2} height={88} /> : null}
       </Section>
 
-      <Section title="Last workout" action="Train ›" onAction={() => router.navigate("/train")}>
+      <StaleBanner error={home.hasData ? home.error : null} onRetry={all.refresh} />
+      {home.data ? <Guide guide={home.data.guide} /> : home.loading ? <SkeletonRows count={1} height={260} /> : null}
+
+      {consistency.data ? (
+        <ConsistencyCard data={consistency.data} today={date} active={active.data?.workout} onStart={() => router.navigate(appHref("/log"))} />
+      ) : null}
+
+      {d && !d.wearable ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push("/account" as Href)} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: t.controlBorder, paddingHorizontal: 16, paddingVertical: 12 }}>
+          <Icon name="watch" size={20} color={t.muted2} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 14, fontWeight: "700" }}>Connect Garmin or {Platform.OS === "ios" ? "Apple Watch" : "Health Connect"}</Text>
+            <Text variant="caption" style={{ color: t.muted2 }}>
+              See calories in vs out, recovery and your real maintenance calories.
+            </Text>
+          </View>
+        </Pressable>
+      ) : null}
+
+      <Section title="Last workout" action="History →" onAction={() => router.navigate({ pathname: "/train", params: { tab: "history" } } as unknown as Href)}>
+        {activityFirst ? <ActivityRow a={activity} /> : null}
         {lastWorkout ? (
-          <ListRow
-            title={lastWorkout.name}
-            subtitle={`${formatShort(lastWorkout.date)} · ${lastWorkout.exerciseCount} exercises · ${lastWorkout.totalSets} sets · ${kg(lastWorkout.totalVolume)} kg`}
-            onPress={() => router.navigate("/train")}
-          />
-        ) : last.loading ? (
-          <SkeletonRows count={1} />
-        ) : (
-          <EmptyState icon="train" title="No workouts yet" description="Log a gym session in Train." />
-        )}
+          <Card>
+            <WorkoutSummary workout={lastWorkout} />
+          </Card>
+        ) : null}
+        {activity && !activityFirst ? <ActivityRow a={activity} /> : null}
+        {!lastWorkout && !activity ? (
+          last.loading ? (
+            <SkeletonRows count={1} />
+          ) : (
+            <EmptyState icon="train" title="No workouts yet" description="Log a gym session in Train, or connect Garmin to bring in runs, rides and more." />
+          )
+        ) : null}
       </Section>
 
+      {prs.length > 0 ? (
+        <Section title="PRs this week" action="All PRs →" onAction={() => router.navigate({ pathname: "/progress", params: { tab: "prs" } } as unknown as Href)}>
+          {prs.map((p) => (
+            <View key={p.exerciseId} style={{ flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.card, paddingHorizontal: 12, paddingVertical: 10 }}>
+              <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: t.border }}>
+                <Icon name="trophy" size={16} color={t.text} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: "500" }} numberOfLines={1}>
+                  {p.exerciseName}
+                </Text>
+                <Text variant="caption" style={{ color: t.muted2 }}>
+                  {kg(p.weight)} kg × {p.reps} · {formatShort(p.date)}
+                </Text>
+              </View>
+              <View style={{ alignItems: "flex-end" }}>
+                <Text style={{ fontSize: 14, fontWeight: "600" }}>{kg(p.e1rm)} kg</Text>
+                <Text style={{ fontSize: 10, textTransform: "uppercase", color: t.muted2 }}>est 1RM</Text>
+              </View>
+            </View>
+          ))}
+        </Section>
+      ) : null}
     </Screen>
   );
 }

@@ -1,4 +1,5 @@
 export * from "./Banners";
+export * from "./BarChart";
 export * from "./Button";
 export * from "./Card";
 export * from "./confirm";
@@ -14,6 +15,7 @@ export * from "./Section";
 export * from "./Sheet";
 export * from "./Skeleton";
 export * from "./States";
+export * from "./SubTabs";
 export * from "./Text";
 export * from "./tones";
 export * from "./Photo";

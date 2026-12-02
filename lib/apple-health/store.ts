@@ -241,8 +241,14 @@ export async function storeAppleHealthBatch(
       .values(part.map((w) => ({ userId, date: w.date, weight: w.weight, bodyFat: w.bodyFat, source })))
       .onConflictDoUpdate({
         target: [bodyStats.userId, bodyStats.date],
-        set: { weight: keep("body_stats", "weight"), bodyFat: keep("body_stats", "body_fat") },
-        setWhere: eq(bodyStats.source, source),
+        set: { weight: keep("body_stats", "weight"), bodyFat: keep("body_stats", "body_fat"), source: ex("source") },
+        // Apple Health also takes over a Garmin row that has no more data than its own.
+        setWhere:
+          source === "apple"
+            ? sql`body_stats.source = 'apple' or (body_stats.source = 'garmin'
+                and (excluded.weight is not null) + (excluded.body_fat is not null)
+                  >= (body_stats.weight is not null) + (body_stats.body_fat is not null))`
+            : eq(bodyStats.source, source),
       });
   }
 

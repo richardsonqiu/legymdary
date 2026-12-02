@@ -1,4 +1,4 @@
-import { orderFor, pickActivities, pickBySource, type Category } from "@legymdary/shared";
+import { dedupeSessions, orderFor, pickBySource, type Category } from "@legymdary/shared";
 import { and, between, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -388,7 +388,20 @@ export async function extractDays(
     const us = one("user_summary", d);
     const bb = one("body_battery_daily", d);
     const tg = typedBy.get(d);
-    const acts = pickActivities(rawBy.get(`activities|${d}`) ?? [], orderFor(prefs, "workouts")).map((a) => a.p);
+    // Same matching as the activity list, so one session recorded by two apps counts once.
+    const acts = dedupeSessions(
+      (rawBy.get(`activities|${d}`) ?? []).map((a) => ({
+        key: a.key ?? "",
+        start: str(a.p, "startTimeLocal"),
+        durationSec: num(a.p, "duration"),
+        distanceM: num(a.p, "distance"),
+        calories: num(a.p, "calories"),
+        avgHr: num(a.p, "averageHR"),
+        trainingLoad: num(a.p, "activityTrainingLoad"),
+        p: a.p,
+      })),
+      prefs.workouts,
+    ).map((a) => a.p);
 
     // Sleep need may be an object ({actual, baseline}) or a number of minutes.
     // Sleep need may be an object ({actual, baseline}) or a plain number of minutes.
@@ -520,24 +533,25 @@ export async function extractDays(
       bbWake: num(us, "bodyBatteryAtWakeTime") ?? (!us && (tg?.sleepSeconds ?? 0) > 0 ? (tg?.bodyBatteryHigh ?? null) : null),
       bbCharged: num(bb, "charged") ?? tg?.bodyBatteryCharged ?? null,
       bbDrained: num(bb, "drained") ?? tg?.bodyBatteryDrained ?? null,
+      // The merged row (tg) already settled Apple Health vs Garmin; Garmin's raw summaries only fill gaps.
       steps:
+        tg?.steps ??
         num(ds, "movement.steps.value") ??
         num(us, "totalSteps") ??
-        tg?.steps ??
         null,
       intensityMin:
         im != null || iv != null
           ? (im ?? 0) + 2 * (iv ?? 0)
           : (tg?.intensityMinutes ?? null),
       activeKcal:
+        tg?.activeKcal ??
         num(ds, "calories.burnedActive") ??
         num(us, "activeKilocalories") ??
-        tg?.activeKcal ??
         null,
       totalKcal:
+        tg?.totalKcal ??
         num(ds, "calories.burnedTotal") ??
         num(us, "totalKilocalories") ??
-        tg?.totalKcal ??
         null,
       respirationAvg: num(ds, "respiration.avgValue"),
       activities: actList,

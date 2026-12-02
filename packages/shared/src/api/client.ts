@@ -22,6 +22,8 @@ import { progressMethods } from "./progress-client";
 import { trainingMethods } from "./training-client";
 import { foodMethods } from "./food-client";
 import { coachMethods } from "./coach-client";
+import { connectionMethods } from "./connections";
+import { trendMethods } from "./trends";
 import {
   exercisesResponseSchema,
   logSetResponseSchema,
@@ -115,6 +117,8 @@ export function createApiClient(opts: ApiClientOptions) {
     ...trainingMethods(request),
     ...foodMethods(request),
     ...coachMethods(request),
+    ...connectionMethods(request),
+    ...trendMethods(request),
     login: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/login", authResponseSchema, body),
     /** Creates an email + password account and returns a token, like login. */
     signUp: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/signup", authResponseSchema, body),
