@@ -89,7 +89,7 @@ export function ProjectionChart({ weights, plan, current, today }: { weights: { 
   const t = useTheme();
   const [w, setW] = useState(0);
   const goal = plan.goalWeight;
-  const rows = weights.length === 0 && current != null ? [{ date: today, weight: current }] : weights;
+  const rows = weights.length === 0 && current != null ? [{ date: today, weight: current }] : [...weights].sort((a, b) => a.date.localeCompare(b.date));
   if (rows.length === 0) return <EmptyState icon="progress" title="No projection yet" description="Log your weight to see where you are heading." />;
   const latest = rows[rows.length - 1];
   const last = latest.date < today ? { date: today, weight: latest.weight } : latest;
