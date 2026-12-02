@@ -67,7 +67,7 @@ async function main() {
     ["sets/[id]", "DELETE"], ["exercises", "GET"], ["exercises", "POST"], ["templates", "GET"],
     ["body-stats", "GET"], ["body-stats", "POST"], ["body-stats/[id]", "DELETE"], ["plan", "GET"], ["plan/goals", "PUT"],
     ["plan/pace", "PUT"], ["plan/mode", "PUT"], ["stats/consistency", "GET"], ["insights", "GET"], ["timeline", "GET"], ["health/batch", "POST"], ["health/data", "DELETE"],
-    ["home", "GET"], ["workouts/recommended", "GET"], ["connections", "GET"], ["connections", "PUT"], ["garmin", "POST"], ["garmin", "PATCH"], ["garmin", "DELETE"], ["garmin/sync", "POST"],
+    ["home", "GET"], ["stats/trends", "GET"], ["recap", "GET"], ["workouts/recommended", "GET"], ["connections", "GET"], ["connections", "PUT"], ["garmin", "POST"], ["garmin", "PATCH"], ["garmin", "DELETE"], ["garmin/sync", "POST"],
   ];
   for (const [mod, method] of routes) {
     for (const t of [null, "not-a-real-token"]) {
@@ -168,6 +168,22 @@ async function main() {
   check("GET today", r.status === 200 && typeof r.json.eaten.calories === "number" && Array.isArray(r.json.logged), r);
   r = await call("stats/consistency", "GET");
   check("GET consistency", r.status === 200 && Array.isArray(r.json.days) && "current" in r.json.foodStreak, r);
+  {
+    const { trendsResponseSchema } = await import("@legymdary/shared");
+    r = await call("stats/trends", "GET");
+    const parsed = trendsResponseSchema.safeParse(r.json);
+    check("GET trends matches the schema", r.status === 200 && parsed.success, parsed.success ? r.status : parsed.error.issues.slice(0, 3));
+    check("trends has 12 weeks of volume and a week balance", r.json.volume.length === 12 && r.json.balance.byPeriod.week.days === 7, r.json.balance);
+  }
+  {
+    const { recapResponseSchema } = await import("@legymdary/shared");
+    for (const p of ["week", "month", "year"]) {
+      r = await call("recap", "GET", { query: `?p=${p}` });
+      const parsed = recapResponseSchema.safeParse(r.json);
+      check(`GET ${p} recap matches the schema`, r.status === 200 && parsed.success, parsed.success ? r.status : parsed.error.issues.slice(0, 3));
+    }
+    check("year recap has 12 months of rhythm", r.json.training.rhythm.length === 12, r.json.training.rhythm);
+  }
   r = await call("insights", "GET");
   check("GET insights", r.status === 200 && typeof r.json.date === "string" && Array.isArray(r.json.series) && "yesterday" in r.json, r);
   r = await call("insights", "GET", { query: "?date=2999-01-01" });

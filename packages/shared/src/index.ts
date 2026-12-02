@@ -11,6 +11,8 @@ export * from "./api/coach-client";
 export * from "./api/workouts";
 export * from "./api/client";
 export * from "./api/connections";
+export * from "./api/trends";
+export * from "./weekly-checkin";
 export * from "./apple-health/parse";
 export * from "./apple-health/types";
 export * from "./balance";

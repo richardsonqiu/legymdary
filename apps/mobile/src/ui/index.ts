@@ -1,4 +1,5 @@
 export * from "./Banners";
+export * from "./BarChart";
 export * from "./Button";
 export * from "./Card";
 export * from "./confirm";

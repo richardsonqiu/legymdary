@@ -2,11 +2,13 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { deviceToday, useRefreshAll } from "../../src/api/hooks";
-import { useBodyStats, usePlan } from "../../src/api/progress";
+import { useBodyStats, usePlan, useTrends } from "../../src/api/progress";
+import { CalorieBalance } from "../../src/progress/CalorieBalance";
 import { GoalSummary, GoalsSheet, PaceCard } from "../../src/progress/Plan";
 import { Prs } from "../../src/progress/Prs";
 import { RecapTiles } from "../../src/progress/RecapTiles";
 import { BurnBonusCard, RelockCard, ReviewCard } from "../../src/progress/Review";
+import { ExerciseProgress, GymVolume, WeekCompare, WeeklyTraining } from "../../src/progress/Training";
 import { BodyTrend, WeighInForm, WeighInList } from "../../src/progress/WeighIns";
 import { EmptyState, PhotoBanner, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, SubTabs } from "../../src/ui";
 
@@ -32,10 +34,13 @@ export default function Progress() {
   const today = deviceToday();
   const body = useBodyStats();
   const plan = usePlan();
-  const all = useRefreshAll([body, plan]);
+  const trends = useTrends();
+  const all = useRefreshAll([body, plan, trends]);
   const [editing, setEditing] = useState(false);
   const stats = body.data?.bodyStats ?? [];
   const latest = [...stats].reverse().find((s) => s.weight != null) ?? null;
+  const charts = trends.data;
+  const hasGym = !!charts && (charts.volume.some((w) => w.sets > 0) || charts.exercises.length > 0);
 
   return (
     <Screen
@@ -60,6 +65,15 @@ export default function Progress() {
           <Section title="Recaps">
             <RecapTiles />
           </Section>
+          <Section title="Calorie balance">
+            {trends.loading ? (
+              <SkeletonRows count={1} height={160} />
+            ) : (
+              <QueryBoundary loading={false} error={trends.error} hasData={trends.hasData} onRetry={() => void trends.refresh()}>
+                {charts ? <CalorieBalance data={charts.balance} /> : null}
+              </QueryBoundary>
+            )}
+          </Section>
           <Section title="Log body stats">
             <WeighInForm latest={latest} today={today} />
           </Section>
@@ -72,6 +86,27 @@ export default function Progress() {
               </QueryBoundary>
             )}
           </Section>
+          {/* The Calorie balance section above shows the loading and error states for all of these. */}
+          {charts ? (
+            <>
+              <Section title="This week vs last week">
+                <WeekCompare data={charts.checkin} />
+              </Section>
+              <Section title="Weekly training">
+                <WeeklyTraining data={charts.training} />
+              </Section>
+              {hasGym ? (
+                <>
+                  <Section title="Gym volume">
+                    <GymVolume data={charts.volume} />
+                  </Section>
+                  <Section title="Exercise progress">
+                    <ExerciseProgress exercises={charts.exercises} />
+                  </Section>
+                </>
+              ) : null}
+            </>
+          ) : null}
           <Section title="Weigh-ins">
             {body.loading ? (
               <SkeletonRows count={3} />

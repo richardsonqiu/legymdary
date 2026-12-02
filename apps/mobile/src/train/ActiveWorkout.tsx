@@ -6,6 +6,7 @@ import { deviceToday, useMutation, useWorkoutActions } from "../api/hooks";
 import { useTheme } from "../theme";
 import { Bar, Button, Card, EmptyState, Icon, IconButton, NumberStepper, Segmented, Sheet, Text, confirm, useTones, useToast } from "../ui";
 import { ExercisePicker } from "./ExercisePicker";
+import { restTimer } from "./restStore";
 import { Stat, volumeText } from "./WorkoutSummary";
 
 type Input = { weight: number; reps: number; warmup: boolean };
@@ -73,6 +74,7 @@ export function ActiveWorkout({ workout }: { workout: WorkoutDto }) {
     const key = `set${ex.workoutExerciseId}`;
     const res = await once(key, () => run(key, () => actions.logSet(ex.workoutExerciseId, { reps: inp.reps, weight: inp.weight, isWarmup: inp.warmup })));
     if (!res) return;
+    restTimer.start();
     patch(ex, { warmup: false });
     if (res.isPR) toast.show(`New PR · ${ex.name} · est. 1RM ${kg(res.e1rm)} kg`);
   };
@@ -107,12 +109,16 @@ export function ActiveWorkout({ workout }: { workout: WorkoutDto }) {
   };
   const finish = async () => {
     if (await run("finish", () => actions.finish(workout.id))) {
+      restTimer.stop();
       setSummary(null);
       router.push({ pathname: "/train/workout/[id]", params: { id: String(workout.id) } });
     }
   };
   const discard = async () => {
-    if (await confirm({ title: "Discard this workout?", message: "All its sets are deleted.", confirmText: "Discard", destructive: true })) await run("discard", () => actions.discard(workout.id));
+    if (await confirm({ title: "Discard this workout?", message: "All its sets are deleted.", confirmText: "Discard", destructive: true })) {
+      restTimer.stop();
+      await run("discard", () => actions.discard(workout.id));
+    }
   };
 
   return (

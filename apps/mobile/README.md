@@ -17,6 +17,9 @@ From the repo root, `npm ci` once. Then in `apps/mobile`:
 - `src/auth.tsx` builds the shared client (`createApiClient` in `packages/shared/src/api/client.ts`), which sends `Authorization: Bearer` and `X-Timezone` on every request and parses responses with the zod schemas from `@legymdary/shared`.
 - Tabs come from the shared `NAV` (moved from `lib/nav.ts` to `packages/shared/src/nav.ts`; web imports it from there). Train and Progress have the web's sub-tabs (`src/ui/SubTabs.tsx`).
 - Theme: Carbon / Citron / Paper from `app/globals.css`, dark 7 PM to 6 AM like the web Auto rule.
+- Progress › Body charts (calorie balance, week vs last week, weekly training, gym volume, exercise progress) come from `GET /api/v1/stats/trends`, built from the same code as the web page (`lib/services/balance.ts`, `weekly-checkin.ts` in shared). Deploy the web before an app build that calls it.
+- Recaps (`app/recap.tsx`, `src/recap/`): the web's week / month / year story. The slides and wording mirror `components/recap/RecapStory.tsx`, so change both together. With Reduce Motion or VoiceOver on, slides wait for a tap.
+- Rest timer (`src/train/RestTimer.tsx`): starts after each set and vibrates when it ends. It has no sound or lock-screen alert; those need a native module.
 
 ## Look and feel (same as the web)
 

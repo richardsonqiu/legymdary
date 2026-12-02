@@ -14,6 +14,7 @@ export function Screen({
   onRefresh,
   refreshing = false,
   topInset = true,
+  floating,
   photo,
   subtitle,
   header,
@@ -34,6 +35,8 @@ export function Screen({
   refreshing?: boolean;
   /** false when a native header already covers the status bar. */
   topInset?: boolean;
+  /** Stays above the tab bar while the page scrolls (the rest timer). */
+  floating?: ReactNode;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -44,7 +47,7 @@ export function Screen({
     <View style={{ flex: 1, backgroundColor: t.page }}>
     <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingTop: (topInset ? insets.top : 0) + (topInset ? 12 : 24), paddingHorizontal: 16, paddingBottom: 40, gap: 16 }}
+      contentContainerStyle={{ paddingTop: (topInset ? insets.top : 0) + (topInset ? 12 : 24), paddingHorizontal: 16, paddingBottom: floating ? 100 : 40, gap: 16 }}
       keyboardShouldPersistTaps="handled"
       // iOS: scroll the focused field and the button under it above the keyboard.
       automaticallyAdjustKeyboardInsets
@@ -86,6 +89,11 @@ export function Screen({
       ) : null}
       {children}
     </ScrollView>
+    {floating ? (
+      <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
+        {floating}
+      </View>
+    ) : null}
     {topInset && scrolled ? <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.page }} /> : null}
     </View>
   );
