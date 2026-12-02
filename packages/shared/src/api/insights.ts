@@ -4,6 +4,9 @@ import { ymdSchema } from "./food";
 /** GET /api/v1/insights?date=YYYY-MM-DD: the recovery and nutrition summary the web Insights page shows (no AI brief). */
 
 const nn = z.number().nullable();
+/** Optional field that never fails the whole reply: missing or malformed becomes undefined. */
+const soft = <T extends z.ZodType>(s: T) => s.optional().catch(undefined);
+const trendSchema = z.object({ now: nn, usual: nn, dir: z.enum(["up", "down", "flat"]).nullable() });
 
 export const insightsReadinessSchema = z.object({
   score: z.number(),
@@ -29,6 +32,59 @@ export const insightsSleepSchema = z.object({
   verdict: z.enum(["excellent", "good", "fair", "poor"]).nullable(),
 });
 
+const stageSchema = z.object({
+  key: z.enum(["deep", "rem", "light", "awake"]),
+  minutes: z.number(),
+  pct: z.number(),
+  typical: z.tuple([z.number(), z.number()]).nullable(),
+  status: z.enum(["low", "ok", "high"]).nullable(),
+});
+
+export const insightsSleepSummarySchema = z.object({
+  date: ymdSchema,
+  hours: z.number(),
+  minutes: z.number(),
+  needHours: z.number(),
+  pctOfNeed: z.number(),
+  score: nn,
+  verdict: z.enum(["excellent", "good", "fair", "poor"]),
+  headline: z.string(),
+  stages: z.array(stageSchema),
+  efficiency: nn,
+  awakeMin: nn,
+  awakeCount: nn,
+  restless: nn,
+  bed: z.string().nullable(),
+  wake: z.string().nullable(),
+  bedVsUsualMin: nn,
+  vsUsual: z.object({ score: nn, hours: nn }),
+  recovery: z.object({ hrv: nn, hrvUsual: nn, rhr: nn, rhrUsual: nn, bodyBatteryCharged: nn, bodyBatteryWake: nn }),
+  parts: z.array(z.object({ label: z.string(), rating: z.string() })),
+  drivers: z.array(z.object({ tone: z.enum(["good", "bad"]), text: z.string() })),
+  tip: z.string().nullable(),
+  week: z.array(z.object({ date: ymdSchema, score: nn, hours: nn })),
+  weekAvgScore: nn,
+  prevWeekAvgScore: nn,
+});
+export type InsightsSleepSummary = z.infer<typeof insightsSleepSummarySchema>;
+
+export const insightsBodyCompositionSchema = z.object({
+  date: ymdSchema,
+  daysAgo: z.number(),
+  weightKg: nn,
+  skeletalMuscleKg: nn,
+  fatMassKg: nn,
+  bodyFatPct: nn,
+  leanMassKg: nn,
+  visceralFatLevel: nn,
+  waistHipRatio: nn,
+  bmrKcal: nn,
+  sincePrevious: z
+    .object({ days: z.number(), weightKg: nn, muscleKg: nn, fatKg: nn, bodyFatPct: nn, verdict: z.string().nullable() })
+    .nullable(),
+  segmental: z.object({ armsPctOfIdeal: nn, legsPctOfIdeal: nn, upperLowerGap: nn, advice: z.string().nullable() }).nullable(),
+});
+
 export const insightsYesterdaySchema = z.object({
   date: ymdSchema,
   strain: z.number(),
@@ -44,6 +100,26 @@ export const insightsYesterdaySchema = z.object({
   steps: nn,
   strengthSets: z.number(),
   activities: z.number(),
+  /** Detail below is optional and soft: an older server omits it, and a parse problem drops only that field. */
+  load: soft(z.number()),
+  strengthVolumeKg: soft(z.number()),
+  intensityMinutes: soft(nn),
+  stressAvg: soft(nn),
+  lastMeal: soft(z.string().nullable()),
+  alcohol: soft(z.boolean()),
+  activityList: soft(
+    z.array(
+      z.object({
+        id: z.string().nullable(),
+        name: z.string(),
+        type: z.string().nullable(),
+        min: z.number(),
+        kcal: nn,
+        load: nn,
+        aerobicTE: nn,
+      }),
+    ),
+  ),
 });
 
 export const insightsSeriesPointSchema = z.object({
@@ -80,6 +156,18 @@ export const insightsResponseSchema = z.object({
   patterns: z.array(z.string()),
   coverage: z.object({ sleepDays: z.number(), hrvDays: z.number(), loggedDays: z.number() }),
   series: z.array(insightsSeriesPointSchema),
+  /** The full morning sleep summary: stages, drivers, week (Insights and Home). */
+  sleepSummary: soft(insightsSleepSummarySchema.nullable()),
+  bodyBattery: soft(
+    z
+      .object({ wake: nn, usualWake: nn, charged: nn, drainedYesterday: nn, highYesterday: nn, lowYesterday: nn, week: z.array(nn) })
+      .nullable(),
+  ),
+  bodyComposition: soft(insightsBodyCompositionSchema.nullable()),
+  /** Training load, acute vs chronic. */
+  load: soft(z.object({ acute: z.number(), chronic: z.number(), ratio: nn }).nullable()),
+  sleepConsistency: soft(z.object({ bedSd: z.number(), wakeSd: nn }).nullable()),
+  trends7d: soft(z.record(z.string(), trendSchema)),
 });
 export type InsightsResponse = z.infer<typeof insightsResponseSchema>;
 

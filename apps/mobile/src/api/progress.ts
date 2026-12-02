@@ -17,3 +17,12 @@ export function invalidateBody() {
   invalidate(PKEYS.insights);
   invalidate("today");
 }
+
+/** Meal-time regularity for a day. Keyed under "meals" so every food write refreshes it. */
+export const useMealRhythm = (date: string) => useApi(`meals:rhythm:${date}`, (api) => api.mealRhythm(date));
+/** Calorie balance for the week, month and year. Keyed under "today" so food writes and syncs refresh it. */
+export const useCalorieBalance = () => useApi("today:balance", (api) => api.calorieBalance());
+/** InBody scans (read only). */
+export const useBodyScans = () => useApi(`${PKEYS.body}:scans`, (api) => api.bodyScans());
+/** The inputs of the Home Today guide. */
+export const useHomeGuide = () => useApi("today:guide", (api) => api.homeGuide());

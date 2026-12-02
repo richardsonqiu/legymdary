@@ -5,6 +5,7 @@ export * from "./api/health";
 export * from "./api/insights";
 export * from "./api/progress-charts";
 export * from "./api/garmin";
+export * from "./api/parity";
 export * from "./api/timeline";
 export * from "./api/progress-client";
 export * from "./api/training-client";
