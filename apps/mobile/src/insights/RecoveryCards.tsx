@@ -44,7 +44,7 @@ export function BodyBatteryCard({ b }: { b: NonNullable<InsightsResponse["bodyBa
       <StatRow>
         <Stat label="Charged overnight" value={b.charged != null ? `+${b.charged}` : "-"} />
         <Stat label="Drained yesterday" value={b.drainedYesterday != null ? `-${b.drainedYesterday}` : "-"} />
-        <Stat label="Yesterday's range" value={b.lowYesterday != null && b.highYesterday != null ? `${b.lowYesterday} to ${b.highYesterday}` : "-"} />
+        <Stat label="Day range" value={b.lowYesterday != null && b.highYesterday != null ? `${b.lowYesterday} to ${b.highYesterday}` : "-"} />
       </StatRow>
       {have >= 3 ? (
         <View style={{ gap: 6 }}>

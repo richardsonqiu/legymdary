@@ -5,7 +5,7 @@ import { Text, useTones } from "../ui";
 export type StatTone = "good" | "bad" | null | undefined;
 
 /** "7h 05m" from minutes (same shape as the web's hoursMinutes). */
-export const hm = (min: number) => `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, "0")}m`;
+export const hm = (min: number) => (min < 60 ? `${Math.round(min)} min` : `${Math.floor(min / 60)}h ${String(Math.round(min % 60)).padStart(2, "0")}m`);
 
 /** The web's Insights Metric: a small bordered box with a label, a value and a line under it. */
 export function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string | null; tone?: StatTone }) {
