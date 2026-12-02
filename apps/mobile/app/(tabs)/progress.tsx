@@ -2,9 +2,10 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { deviceToday, useRefreshAll } from "../../src/api/hooks";
-import { useBodyStats, usePlan, useTrends } from "../../src/api/progress";
+import { useBodyStats, useInsights, usePlan, useTrends } from "../../src/api/progress";
 import { CalorieBalance } from "../../src/progress/CalorieBalance";
 import { GoalSummary, GoalsSheet, PaceCard } from "../../src/progress/Plan";
+import { BodyScans, EnergyBalanceCard, ProjectionChart, ReviewBanner, WhyCard } from "../../src/progress/Parity";
 import { Prs } from "../../src/progress/Prs";
 import { RecapTiles } from "../../src/progress/RecapTiles";
 import { BurnBonusCard, RelockCard, ReviewCard } from "../../src/progress/Review";
@@ -35,7 +36,8 @@ export default function Progress() {
   const body = useBodyStats();
   const plan = usePlan();
   const trends = useTrends();
-  const all = useRefreshAll([body, plan, trends]);
+  const insights = useInsights(null);
+  const all = useRefreshAll([body, plan, trends, insights]);
   const [editing, setEditing] = useState(false);
   const stats = body.data?.bodyStats ?? [];
   const latest = [...stats].reverse().find((s) => s.weight != null) ?? null;
@@ -107,6 +109,9 @@ export default function Progress() {
               ) : null}
             </>
           ) : null}
+          <Section title="Body scans">
+            <BodyScans />
+          </Section>
           <Section title="Weigh-ins">
             {body.loading ? (
               <SkeletonRows count={3} />
@@ -124,8 +129,14 @@ export default function Progress() {
           <QueryBoundary loading={false} error={plan.error} hasData={plan.hasData} onRetry={() => void plan.refresh()}>
             {plan.data ? (
               <>
+                <ReviewBanner data={plan.data} />
                 <BurnBonusCard data={plan.data} />
                 <GoalSummary data={plan.data} today={today} onEdit={() => setEditing(true)} />
+                <WhyCard data={plan.data} />
+                <Section title="Projection">
+                  <ProjectionChart weights={stats.filter((x) => x.weight != null).map((x) => ({ date: x.date, weight: x.weight as number }))} plan={plan.data.plan} current={plan.data.weight} today={today} />
+                </Section>
+                {insights.data ? (<Section title="Energy balance"><EnergyBalanceCard series={insights.data.series} today={today} /></Section>) : null}
                 <RelockCard data={plan.data} />
                 <ReviewCard data={plan.data} />
                 <PaceCard data={plan.data} today={today} />
