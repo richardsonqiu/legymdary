@@ -4,7 +4,7 @@ import { dayTotalsSchema, readinessSchema, targetsSchema, ymdSchema } from "./fo
 import type { Requester } from "./progress-client";
 
 /**
- * Data the phone needs to match the web screens: meal rhythm, the Home guide, calorie balance,
+ * Data the phone needs to match the web screens: meal rhythm, the Home guide,
  * body scans. Every route is read-only and additive. A client that finds one missing (an older
  * server answers 404) shows the screen without that card.
  */
@@ -61,39 +61,6 @@ export const rhythmResponseSchema = z.object({
   week: z.array(timedMealSchema),
 });
 export type RhythmResponse = z.infer<typeof rhythmResponseSchema>;
-
-/* ---------------- GET /api/v1/stats/balance ---------------- */
-
-export const balanceSchema = z.object({
-  period: z.enum(["week", "month", "year"]),
-  from: ymdSchema,
-  to: ymdSchema,
-  days: z.number(),
-  counted: z.number(),
-  eaten: z.number(),
-  burned: z.number(),
-  balance: z.number(),
-  avgDaily: nn,
-  estimateKg: nn,
-  scale: z.object({ change: z.number(), from: z.number(), to: z.number(), weighIns: z.number() }).nullable(),
-  vsTarget: nn,
-  vsTargetDays: z.number(),
-  compareDays: z.number(),
-  estimatedBurn: z.boolean(),
-  bars: z.array(z.object({ label: z.string(), value: nn, date: ymdSchema })),
-});
-export type BalanceDto = z.infer<typeof balanceSchema>;
-
-const byPeriod = <T extends z.ZodType>(s: T) => z.object({ week: s, month: s, year: s });
-
-export const balanceResponseSchema = z.object({
-  direction: z.enum(["lose", "gain", "maintain"]),
-  /** The plan's daily calorie change vs maintenance, or null without a plan. */
-  planDaily: nn,
-  balance: byPeriod(balanceSchema),
-  verdicts: byPeriod(z.string().nullable()),
-});
-export type BalanceResponse = z.infer<typeof balanceResponseSchema>;
 
 /* ---------------- GET /api/v1/body-scans ---------------- */
 
@@ -163,8 +130,6 @@ export function parityMethods(request: Requester) {
   return {
     /** Meal-time regularity and the meals behind it (the web's Meal rhythm card). */
     mealRhythm: (date?: string): Promise<RhythmResponse> => request("GET", `/api/v1/meals/rhythm${date ? `?date=${date}` : ""}`, rhythmResponseSchema),
-    /** Calorie balance for the last week, month and year (the web's Calorie balance card). */
-    calorieBalance: (): Promise<BalanceResponse> => request("GET", "/api/v1/stats/balance", balanceResponseSchema),
     /** InBody scans, read only. Adding or editing a scan stays on the web. */
     bodyScans: (): Promise<BodyScansResponse> => request("GET", "/api/v1/body-scans", bodyScansResponseSchema),
     /** What the web's Today guide is built from. */

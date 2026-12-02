@@ -9,10 +9,7 @@ import {
   getAllExerciseProgress,
   getBodyScans,
   getBodyStats,
-  getDailyTotals,
-  getGarminDaily,
   getGoals,
-  getTargetHistory,
   getLatestBodyStat,
   getTrainingOverview,
   getWeeklyCheckin,
@@ -23,7 +20,7 @@ import { getEnergyContext } from "@/lib/energy-data";
 import { TrainingWeeksChart } from "@/components/charts/TrainingWeeksChart";
 import { RecapTiles } from "@/components/recap/RecapTiles";
 import { CalorieBalance } from "@/components/progress/CalorieBalance";
-import { balanceVerdict, computeBalance, type Balance, type Period, addDaysStr } from "@legymdary/shared";
+import { balanceOverview } from "@/lib/services/balance";
 import { userToday } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -41,23 +38,7 @@ export default async function StatsPage() {
     getWeeklyCheckin(),
     getEnergyContext(),
   ]);
-  // Calorie balance: a year of food logs and watch burn, with weigh-ins.
-  const today = await userToday();
-  const [yearTotals, yearBurn, targetHistory] = await Promise.all([
-    getDailyTotals(addDaysStr(today, -366), today),
-    getGarminDaily(addDaysStr(today, -366), today),
-    getTargetHistory(addDaysStr(today, -366), today),
-  ]);
-  const burnBy = new Map(yearBurn.map((g) => [g.date, g.totalKcal]));
-  const balanceDays = yearTotals.map((t) => ({ date: t.date, eaten: t.calories, meals: t.count, skipped: t.skipped, burned: burnBy.get(t.date) ?? null }));
-  const weightsAll = bodyStats.filter((s) => s.weight != null).map((s) => ({ date: s.date, weight: s.weight as number }));
-  const fallbackBurn = energy.plan.tdee ?? null;
-  const balance = Object.fromEntries(
-    (["week", "month", "year"] as const).map((p) => [p, computeBalance(p, today, balanceDays, weightsAll, fallbackBurn, targetHistory)]),
-  ) as Record<Period, Balance>;
-  const verdicts = Object.fromEntries(
-    (["week", "month", "year"] as const).map((p) => [p, balanceVerdict(balance[p], energy.plan.direction)]),
-  ) as Record<Period, string | null>;
+  const balance = await balanceOverview(await userToday(), bodyStats, energy);
   const hasGym = weekly.some((w) => w.sets > 0) || progress.exercises.length > 0;
 
   return (
@@ -71,12 +52,7 @@ export default async function StatsPage() {
 
       <section id="balance" className="scroll-mt-6">
         <SectionTitle>Calorie balance</SectionTitle>
-        <CalorieBalance
-          data={balance}
-          direction={energy.plan.direction}
-          planDaily={energy.plan.calorieTarget != null ? energy.plan.dailyDelta : null}
-          verdicts={verdicts}
-        />
+        <CalorieBalance data={balance.byPeriod} direction={balance.direction} planDaily={balance.planDaily} verdicts={balance.verdicts} />
       </section>
 
       <section>

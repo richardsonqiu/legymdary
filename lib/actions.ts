@@ -10,15 +10,12 @@ import {
   garminActivities,
   garminConnections,
   garminDatasets,
-  garminRaw,
   workouts,
   sheetImports,
-  sourceDaily,
   ouraConnections,
 } from "@/db/schema";
 import type { MealAnalysis } from "@/lib/food-ai";
-import { exchangeKey, GarminError } from "@/lib/garmin/client";
-import { decryptSecret, encryptSecret } from "@/lib/garmin/crypto";
+import { decryptSecret } from "@/lib/garmin/crypto";
 import type { Report } from "@/lib/analysis/report";
 import { extractBodyScans, type ExtractedScan } from "@/lib/body-scan-ai";
 import { runGarminImport, type ImportStatus } from "@/lib/garmin/raw-import";
@@ -31,7 +28,7 @@ import {
 import { z } from "zod";
 import { cleanText } from "@/lib/sheet-import/format";
 import { batchSchema, ImportError, storeBatch, undoImport, type BatchResult } from "@/lib/sheet-import/store";
-import { syncGarminForUser, type SyncResult } from "@/lib/garmin/sync";
+import { type SyncResult } from "@/lib/garmin/sync";
 import { resolveDays, savePrefs } from "@/lib/sources";
 import { revokeToken } from "@/lib/oura/client";
 import { deleteOuraData, syncOuraForUser } from "@/lib/oura/sync";
@@ -39,6 +36,7 @@ import { requireUserId, userToday } from "@/lib/session";
 import { rateLimit, tooMany } from "@/lib/rate-limit";
 import * as bodySvc from "@/lib/services/body";
 import * as foodSvc from "@/lib/services/food";
+import * as garminSvc from "@/lib/services/garmin";
 import * as insightsSvc from "@/lib/services/insights";
 import * as planSvc from "@/lib/services/plan";
 import * as workoutsSvc from "@/lib/services/workouts";
@@ -425,78 +423,33 @@ export async function connectGarmin(
   apiKey: string,
 ): Promise<{ ok: true; sync: SyncResult } | { error: string }> {
   const userId = await requireUserId();
-  const limit = await rateLimit(`garmin:connect:${userId}`, 10, HOUR);
-  if (!limit.ok) return { error: tooMany(limit.retryAfterSec) };
-  const key = apiKey?.trim();
-  if (!key || key.length < 16 || key.length > 4096 || /\s/.test(key)) {
-    return { error: "That doesn't look like a Garmin API key. Copy it exactly as shown." };
-  }
-  let token: { token: string; expiresAt: Date };
-  try {
-    token = await exchangeKey(key);
-  } catch (err) {
-    return {
-      error:
-        err instanceof GarminError
-          ? err.message
-          : "Couldn't reach Garmin right now. Please try again.",
-    };
-  }
-  const vals = {
-    apiKeyEnc: encryptSecret(key),
-    keyHint: key.slice(-4),
-    tokenEnc: encryptSecret(token.token),
-    tokenExpiresAt: token.expiresAt,
-    status: "ok",
-    lastError: null,
-    connectedAt: new Date(),
-  };
-  await db
-    .insert(garminConnections)
-    .values({ userId, ...vals })
-    .onConflictDoUpdate({ target: garminConnections.userId, set: vals });
-  const sync = await syncGarminForUser(userId, { days: 30 });
-  revalidateAll();
-  return { ok: true, sync };
+  const r = await garminSvc.connectGarmin(userId, apiKey);
+  if (!("error" in r)) revalidateAll();
+  return r;
 }
 
 export async function syncGarminNow(): Promise<SyncResult> {
   const userId = await requireUserId();
-  const limit = await rateLimit(`garmin:sync:${userId}`, 20, HOUR);
-  if (!limit.ok) {
-    return { ok: false, days: 0, activities: 0, weighIns: 0, warnings: [], error: tooMany(limit.retryAfterSec) };
+  try {
+    const res = await garminSvc.syncGarminNow(userId);
+    revalidateAll();
+    return res;
+  } catch (err) {
+    if (!(err instanceof RateLimitError)) throw err;
+    return { ok: false, days: 0, activities: 0, weighIns: 0, warnings: [], error: err.message };
   }
-  const res = await syncGarminForUser(userId, { days: 7 });
-  revalidateAll();
-  return res;
 }
 
 export async function setGarminActivityAdjust(on: boolean): Promise<void> {
   const userId = await requireUserId();
-  await db
-    .update(garminConnections)
-    .set({ adjustForActivity: !!on })
-    .where(eq(garminConnections.userId, userId));
+  await garminSvc.setActivityAdjust(userId, on);
   revalidateAll();
 }
 
 /** Removes the stored key and, optionally, all imported Garmin data. */
 export async function disconnectGarmin(deleteData: boolean): Promise<void> {
   const userId = await requireUserId();
-  await db.delete(garminConnections).where(eq(garminConnections.userId, userId));
-  if (deleteData) {
-    // Other devices (Apple, Oura) and spreadsheet imports share these tables; keep them.
-    await db.delete(sourceDaily).where(and(eq(sourceDaily.userId, userId), eq(sourceDaily.source, "garmin")));
-    await db
-      .delete(garminActivities)
-      .where(and(eq(garminActivities.userId, userId), sql`${garminActivities.activityId} not like 'apple-%' and ${garminActivities.activityId} not like 'hc-%' and ${garminActivities.activityId} not like 'sheet-%' and ${garminActivities.activityId} not like 'oura-%'`));
-    await db.delete(garminRaw).where(and(eq(garminRaw.userId, userId), sql`${garminRaw.key} not like 'apple-%' and ${garminRaw.key} not like 'hc-%' and ${garminRaw.key} not like 'sheet-%' and ${garminRaw.key} not like 'oura-%'`));
-    await db.delete(garminDatasets).where(eq(garminDatasets.userId, userId));
-    await db
-      .delete(bodyStats)
-      .where(and(eq(bodyStats.userId, userId), eq(bodyStats.source, "garmin")));
-    await resolveDays(userId);
-  }
+  await garminSvc.disconnectGarmin(userId, deleteData);
   revalidateAll();
 }
 

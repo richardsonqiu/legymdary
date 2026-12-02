@@ -1,176 +1,118 @@
-import * as SecureStore from "expo-secure-store";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AppState, Pressable, Vibration, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, Pressable, Vibration, View } from "react-native";
 import { useTheme } from "../theme";
-import { Text, useTones } from "../ui";
-
-/**
- * Rest timer, like the web's (components/logger/RestTimer.tsx): starts by itself when a set is logged,
- * 1:00-3:00 presets and ±15 s, vibrates at zero, and survives closing the app (end time is saved).
- */
-const PRESETS = [60, 90, 120, 180];
-const DURATION_KEY = "legymdary.rest.duration";
-const END_KEY = "legymdary.rest.endAt";
-
-type State = { duration: number; endAt: number | null; done: boolean };
-let state: State = { duration: 90, endAt: null, done: false };
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
-function set(p: Partial<State>) {
-  state = { ...state, ...p };
-  emit();
-}
-const save = (key: string, v: string | null) => void (v == null ? SecureStore.deleteItemAsync(key) : SecureStore.setItemAsync(key, v)).catch(() => {});
-
-let loaded = false;
-async function load() {
-  if (loaded) return;
-  loaded = true;
-  const [d, e] = await Promise.all([SecureStore.getItemAsync(DURATION_KEY).catch(() => null), SecureStore.getItemAsync(END_KEY).catch(() => null)]);
-  const duration = Number(d) > 0 ? Number(d) : state.duration;
-  const endAt = Number(e) > Date.now() ? Number(e) : null;
-  set({ duration, endAt });
-}
-
-/** Called after a set is logged. */
-export function startRest(sec = state.duration) {
-  const endAt = Date.now() + sec * 1000;
-  set({ endAt, done: false });
-  save(END_KEY, String(endAt));
-}
-function stopRest() {
-  set({ endAt: null, done: false });
-  save(END_KEY, null);
-}
-function adjust(delta: number) {
-  if (state.endAt == null) return;
-  const endAt = Math.max(Date.now() + 5000, state.endAt + delta * 1000);
-  set({ endAt });
-  save(END_KEY, String(endAt));
-}
-function pick(sec: number) {
-  set({ duration: sec });
-  save(DURATION_KEY, String(sec));
-  startRest(sec);
-}
+import { IconButton, Text } from "../ui";
+import { REST_PRESETS, restTimer, useRestTimer } from "./restStore";
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => void listeners.delete(l);
-};
+/** iOS fixes each buzz's length and reads the numbers as waits; Android alternates wait and buzz. */
+const BUZZ = Platform.OS === "ios" ? [0, 400, 400] : [0, 200, 100, 200];
 
-function Chip({ label, onPress, active, a11y }: { label: string; onPress: () => void; active?: boolean; a11y?: string }) {
-  const t = useTheme();
-  const tones = useTones();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={a11y ?? label}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 40,
-        minWidth: 52,
-        paddingHorizontal: 10,
-        borderRadius: 999,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: active ? tones.good : "transparent",
-        borderWidth: 1,
-        borderColor: active ? tones.good : t.border,
-        opacity: pressed ? 0.7 : 1,
-      })}
-    >
-      <Text variant="label" style={active ? { color: t.dark ? "#191919" : "#fff" } : undefined}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** Floating bar above the tab bar. Collapsed it shows "Rest 1:30" and the presets on tap. */
+/** Floating above the tab bar while a workout is open, like the web's RestTimer. */
 export function RestTimer() {
   const t = useTheme();
-  const tones = useTones();
-  const s = useSyncExternalStore(subscribe, () => state);
+  const { duration, endAt } = useRestTimer();
   const [now, setNow] = useState(() => Date.now());
-  const [open, setOpen] = useState(false);
-  const fired = useRef<number | null>(null);
+  const [done, setDone] = useState(false);
+  const [presets, setPresets] = useState(false);
 
-  useEffect(() => void load(), []);
   useEffect(() => {
-    if (s.endAt == null) return;
+    if (endAt == null) return;
+    setDone(false);
     const tick = () => {
-      const n = Date.now();
-      setNow(n);
-      if (s.endAt != null && n >= s.endAt && fired.current !== s.endAt) {
-        fired.current = s.endAt;
-        Vibration.vibrate([0, 300, 150, 300]);
-        set({ endAt: null, done: true });
-        save(END_KEY, null);
-        setTimeout(() => set({ done: false }), 4000);
-      }
-    };
-    tick();
-    const id = setInterval(tick, 250);
-    // Coming back from the background: catch up straight away.
-    const sub = AppState.addEventListener("change", (a) => a === "active" && tick());
-    return () => {
+      const time = Date.now();
+      setNow(time);
+      if (time < endAt) return;
       clearInterval(id);
-      sub.remove();
+      // Came back long after it ended: just clear it.
+      if (time - endAt < 5000) {
+        Vibration.vibrate(BUZZ);
+        setDone(true);
+      }
+      restTimer.stop();
     };
-  }, [s.endAt]);
+    const id = setInterval(tick, 250);
+    tick();
+    return () => clearInterval(id);
+  }, [endAt]);
 
-  const running = s.endAt != null;
-  const remaining = running ? Math.max(0, Math.ceil((s.endAt! - now) / 1000)) : 0;
-  const pct = running ? Math.min(1, remaining / Math.max(s.duration, remaining)) : 0;
-  const shell = { backgroundColor: t.card, borderColor: s.done ? tones.good : t.border, borderWidth: 1, borderRadius: 20, overflow: "hidden" as const, elevation: 6, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } };
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => setDone(false), 4000);
+    return () => clearTimeout(id);
+  }, [done]);
 
-  if (!running && !s.done) {
+  const running = endAt != null;
+  const remaining = running ? Math.max(0, Math.ceil((endAt - now) / 1000)) : 0;
+  const pct = running ? Math.min(1, remaining / Math.max(duration, remaining)) : 0;
+  // Solid: without the web's backdrop blur, any transparency shows the text underneath.
+  const surface = t.card;
+
+  if (!running && !done) {
     return (
-      <View style={{ alignItems: "flex-end", gap: 8 }} pointerEvents="box-none">
-        {open ? (
-          <View style={[shell, { flexDirection: "row", gap: 6, padding: 6 }]}>
-            {PRESETS.map((p) => (
-              <Chip
+      <View pointerEvents="box-none" style={{ alignItems: "flex-end", paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}>
+        {presets ? (
+          <View style={{ flexDirection: "row", gap: 6, borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: surface, padding: 6 }}>
+            {REST_PRESETS.map((p) => (
+              <Pressable
                 key={p}
-                label={fmt(p)}
-                a11y={`Rest ${fmt(p)}, start now`}
-                active={p === s.duration}
+                accessibilityRole="button"
+                accessibilityLabel={`Rest ${fmt(p)}`}
+                accessibilityState={{ selected: p === duration }}
                 onPress={() => {
-                  setOpen(false);
-                  pick(p);
+                  setPresets(false);
+                  restTimer.pick(p);
                 }}
-              />
+                style={{ minWidth: 52, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: p === duration ? t.accent : "transparent" }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "500", fontVariant: ["tabular-nums"], color: p === duration ? t.onAccent : t.text }}>{fmt(p)}</Text>
+              </Pressable>
             ))}
           </View>
         ) : null}
-        <Pressable accessibilityRole="button" accessibilityLabel={`Rest timer, ${fmt(s.duration)}. Choose a length`} onPress={() => setOpen((o) => !o)} style={[shell, { paddingHorizontal: 14, minHeight: 44, justifyContent: "center" }]}>
-          <Text variant="label">⏱ Rest {fmt(s.duration)}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Rest timer, ${fmt(duration)}`}
+          accessibilityState={{ expanded: presets }}
+          onPress={() => setPresets((s) => !s)}
+          style={{ height: 44, borderRadius: 22, borderWidth: 1, borderColor: t.controlBorder, backgroundColor: surface, paddingHorizontal: 14, justifyContent: "center" }}
+        >
+          <Text style={{ fontSize: 13, fontWeight: "500", color: t.muted }}>⏱ Rest {fmt(duration)}</Text>
         </Pressable>
       </View>
     );
   }
 
+  const step = (label: string, seconds: number) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${seconds > 0 ? "Add" : "Remove"} 15 seconds`} onPress={() => restTimer.adjust(seconds)} style={{ height: 44, paddingHorizontal: 10, justifyContent: "center" }}>
+      <Text style={{ fontSize: 13, fontWeight: "500", color: t.muted }}>{label}</Text>
+    </Pressable>
+  );
   return (
-    <View style={shell} accessibilityLiveRegion="polite">
-      {running ? <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: `${pct * 100}%`, backgroundColor: tones.track }} /> : null}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8 }}>
-        <View style={{ flex: 1 }}>
-          <Text variant="caption" tone="muted" style={{ textTransform: "uppercase", letterSpacing: 0.6 }}>
-            {s.done ? "Rest over" : "Resting"}
-          </Text>
-          <Text variant="title" style={{ fontVariant: ["tabular-nums"] }} accessibilityLabel={s.done ? "Rest over, next set" : `${remaining} seconds left`}>
-            {s.done ? "Next set" : fmt(remaining)}
-          </Text>
+    <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+      <View style={{ borderRadius: 16, borderWidth: 1, overflow: "hidden", borderColor: done ? "rgba(52,211,153,0.5)" : t.controlBorder, backgroundColor: surface }}>
+        {running ? <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: `${pct * 100}%`, backgroundColor: t.dark ? "rgba(245,245,240,0.1)" : "rgba(25,25,25,0.07)" }} /> : null}
+        {done ? <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: "rgba(16,185,129,0.15)" }} /> : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, paddingVertical: 8 }}>
+          <View style={{ flex: 1 }} accessible accessibilityLiveRegion={done ? "assertive" : "none"} accessibilityLabel={done ? "Rest over" : `Resting, ${fmt(remaining)} left`}>
+            <Text style={{ fontSize: 10, letterSpacing: 0.5, textTransform: "uppercase", color: t.muted2 }}>{done ? "Rest over" : "Resting"}</Text>
+            <Text style={{ fontSize: 20, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{done ? "Next set 💪" : fmt(remaining)}</Text>
+          </View>
+          {running ? (
+            <>
+              {step("−15s", -15)}
+              {step("+15s", 15)}
+            </>
+          ) : null}
+          <IconButton
+            icon="x"
+            label="Stop rest timer"
+            onPress={() => {
+              setDone(false);
+              restTimer.stop();
+            }}
+          />
         </View>
-        {running ? (
-          <>
-            <Chip label="−15s" a11y="15 seconds less" onPress={() => adjust(-15)} />
-            <Chip label="+15s" a11y="15 seconds more" onPress={() => adjust(15)} />
-            <Chip label="Skip" a11y="Stop the rest timer" onPress={stopRest} />
-          </>
-        ) : null}
       </View>
     </View>
   );

@@ -52,8 +52,10 @@ function Routes() {
         <Stack.Protected guard={!!user}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="timeline" />
-          <Stack.Screen name="recap" />
+          <Stack.Screen name="recap" options={{ animation: "fade", gestureEnabled: false }} />
           <Stack.Screen name="account" />
+          <Stack.Screen name="garmin" />
+          <Stack.Screen name="health" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />

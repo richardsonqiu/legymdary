@@ -1,27 +1,19 @@
 import {
   addDaysStr,
-  balanceVerdict,
   compareScans,
-  computeBalance,
   mealRegularity,
   parseSegments,
   segmentBalance,
-  type Balance,
-  type BalanceResponse,
   type BodyScansResponse,
   type GuideResponse,
-  type Period,
   type RhythmResponse,
 } from "@legymdary/shared";
 import { getEnergyContext } from "@/lib/energy-data";
 import {
   getBodyScans,
-  getBodyStats,
   getConsistencyDays,
   getDailyTotals,
-  getGarminDaily,
   getMealSlots,
-  getTargetHistory,
   getTimedMeals,
 } from "@/lib/queries";
 import { userToday } from "@/lib/session";
@@ -48,31 +40,6 @@ export async function rhythmDto(date: string): Promise<RhythmResponse> {
     regularity,
     day: timed.filter((m) => m.date === date).map(dto),
     week: timed.filter((m) => m.date >= addDaysStr(date, -6)).map(dto),
-  };
-}
-
-/** Calorie balance for a week, month and year: a year of food logs and watch burn, with weigh-ins. Same maths as the web Progress page. */
-export async function balanceDto(): Promise<BalanceResponse> {
-  const today = await userToday();
-  const [energy, bodyStats, yearTotals, yearBurn, targetHistory] = await Promise.all([
-    getEnergyContext(),
-    getBodyStats(),
-    getDailyTotals(addDaysStr(today, -366), today),
-    getGarminDaily(addDaysStr(today, -366), today),
-    getTargetHistory(addDaysStr(today, -366), today),
-  ]);
-  const burnBy = new Map(yearBurn.map((g) => [g.date, g.totalKcal]));
-  const days = yearTotals.map((t) => ({ date: t.date, eaten: t.calories, meals: t.count, skipped: t.skipped, burned: burnBy.get(t.date) ?? null }));
-  const weights = bodyStats.filter((s) => s.weight != null).map((s) => ({ date: s.date, weight: s.weight as number }));
-  const fallbackBurn = energy.plan.tdee ?? null;
-  const periods = ["week", "month", "year"] as const;
-  const balance = Object.fromEntries(periods.map((p) => [p, computeBalance(p, today, days, weights, fallbackBurn, targetHistory)])) as Record<Period, Balance>;
-  const verdicts = Object.fromEntries(periods.map((p) => [p, balanceVerdict(balance[p], energy.plan.direction)])) as Record<Period, string | null>;
-  return {
-    direction: energy.plan.direction,
-    planDaily: energy.plan.calorieTarget != null ? energy.plan.dailyDelta : null,
-    balance,
-    verdicts,
   };
 }
 

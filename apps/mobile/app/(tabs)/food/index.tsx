@@ -6,12 +6,14 @@ import { deviceToday, useFoodActions, useMeals, useMenu, useMutation, useRecentM
 import { MEAL_LABEL, MealCard, MealThumb } from "../../../src/food/MealCard";
 import { usePlan } from "../../../src/api/progress";
 import { BurnBonusCard } from "../../../src/progress/Review";
-import { Button, Card, IconButton, EmptyState, MacroSummary, QueryBoundary, Screen, Section, Segmented, Sheet, SkeletonRows, StaleBanner, Text, confirm, useToast, useTones } from "../../../src/ui";
+import { useTheme } from "../../../src/theme";
+import { Button, Card, Icon, IconButton, EmptyState, MacroSummary, QueryBoundary, Screen, Section, Segmented, Sheet, SkeletonRows, StaleBanner, Text, confirm, useToast, useTones } from "../../../src/ui";
 
 const ZERO = { calories: 0, protein: 0, carbs: 0, fat: 0 };
 
 export default function Food() {
   const router = useRouter();
+  const theme = useTheme();
   const tones = useTones();
   const today = deviceToday();
   // null follows "today", so the screen stays right if the app is open past midnight.
@@ -62,7 +64,7 @@ export default function Food() {
     if (await run(`d${menuPick.id}`, () => actions.removeMenuItem(menuPick.id))) setMenuPick(null);
   };
 
-  const add = (type: string) => router.push({ pathname: "/food/add", params: { date, type } });
+  const add = (type: string, mode?: "camera" | "library") => router.push({ pathname: "/food/add", params: { date, type, ...(mode ? { mode } : null) } });
   const open = (m: MealDto) => router.push({ pathname: "/food/meal/[id]", params: { id: String(m.id) } });
 
   return (
@@ -82,7 +84,7 @@ export default function Food() {
             <MacroSummary totals={day.data.eaten ?? ZERO} targets={withBonus(day.data.targets, day.data.bonus)} />
             {day.data.targets == null ? (
               <Text variant="caption" tone="muted">
-                Set a goal in Progress to get daily targets.
+                Set a goal in Progress, Goal to get your daily calories.
               </Text>
             ) : null}
             {day.data.bonus > 0 ? (
@@ -96,8 +98,62 @@ export default function Food() {
 
       {plan.data && date === today ? <BurnBonusCard data={plan.data} /> : null}
 
-      <Button title="Add a meal" onPress={() => add(nowType)} />
+      <View style={{ gap: 8 }}>
+        <Button title="Snap a meal" icon={<Icon name="camera" size={20} color={theme.onAccent} />} onPress={() => add(nowType, "camera")} />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button title="From photos" variant="secondary" style={{ flex: 1 }} icon={<Icon name="image" size={18} color={theme.text} />} onPress={() => add(nowType, "library")} />
+          <Button title="Describe it" variant="secondary" style={{ flex: 1 }} icon={<Icon name="pencil" size={18} color={theme.text} />} onPress={() => add(nowType)} />
+        </View>
+      </View>
 
+      <Section title="My menu">
+        <StaleBanner error={menu.hasData ? menu.error : null} onRetry={() => void menu.refresh()} />
+        {menu.data && menu.data.items.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            {menu.data.items.map((m) => (
+              <Card key={m.id} onPress={() => openMenu(m)} accessibilityLabel={`My menu: ${m.name}`} style={{ width: 150, padding: 10, gap: 6 }}>
+                <Text variant="label" numberOfLines={2}>
+                  {m.name}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {Math.round(m.calories)} kcal · P {Math.round(m.protein)}
+                </Text>
+              </Card>
+            ))}
+          </ScrollView>
+        ) : menu.loading ? (
+          <SkeletonRows count={1} height={80} />
+        ) : (
+          <EmptyState icon="food" title="No saved meals" description="Open a meal you eat often and tap Pin to My menu to log it in one tap." />
+        )}
+      </Section>
+
+      <Section title="Eat again">
+        <StaleBanner error={recent.hasData ? recent.error : null} onRetry={() => void recent.refresh()} />
+        {recent.data && recent.data.meals.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            {recent.data.meals.map((m) => (
+              <Card key={m.id} onPress={() => openAgain(m)} accessibilityLabel={`Eat again: ${m.name}`} style={{ width: 150, padding: 10, gap: 6 }}>
+                <MealThumb id={m.id} has={m.hasPhoto} size={64} />
+                <Text variant="label" numberOfLines={2}>
+                  {m.name}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {Math.round(m.calories)} kcal
+                </Text>
+              </Card>
+            ))}
+          </ScrollView>
+        ) : recent.loading ? (
+          <SkeletonRows count={1} height={120} />
+        ) : (
+          <EmptyState icon="food" title="Nothing yet" description="Meals you log show up here for one-tap logging again." />
+        )}
+      </Section>
+
+      <Text variant="caption" accessibilityRole="header" style={{ fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.6, color: theme.muted2, marginTop: 8 }}>
+        Meals
+      </Text>
       {meals.loading ? (
         <SkeletonRows count={4} />
       ) : (
@@ -133,51 +189,6 @@ export default function Food() {
           })}
         </QueryBoundary>
       )}
-
-      <Section title="Eat again">
-        <StaleBanner error={recent.hasData ? recent.error : null} onRetry={() => void recent.refresh()} />
-        {recent.data && recent.data.meals.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-            {recent.data.meals.map((m) => (
-              <Card key={m.id} onPress={() => openAgain(m)} accessibilityLabel={`Eat again: ${m.name}`} style={{ width: 150, padding: 10, gap: 6 }}>
-                <MealThumb id={m.id} has={m.hasPhoto} size={64} />
-                <Text variant="label" numberOfLines={2}>
-                  {m.name}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {Math.round(m.calories)} kcal
-                </Text>
-              </Card>
-            ))}
-          </ScrollView>
-        ) : recent.loading ? (
-          <SkeletonRows count={1} height={120} />
-        ) : (
-          <EmptyState icon="food" title="Nothing yet" description="Meals you log show up here for one-tap logging again." />
-        )}
-      </Section>
-
-      <Section title="My menu">
-        <StaleBanner error={menu.hasData ? menu.error : null} onRetry={() => void menu.refresh()} />
-        {menu.data && menu.data.items.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-            {menu.data.items.map((m) => (
-              <Card key={m.id} onPress={() => openMenu(m)} accessibilityLabel={`My menu: ${m.name}`} style={{ width: 150, padding: 10, gap: 6 }}>
-                <Text variant="label" numberOfLines={2}>
-                  {m.name}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {Math.round(m.calories)} kcal · P {Math.round(m.protein)}
-                </Text>
-              </Card>
-            ))}
-          </ScrollView>
-        ) : menu.loading ? (
-          <SkeletonRows count={1} height={80} />
-        ) : (
-          <EmptyState icon="food" title="No saved meals" description="Open a meal you eat often and tap Pin to My menu to log it in one tap." />
-        )}
-      </Section>
 
       <Sheet visible={menuPick != null} title="Log from My menu" onClose={() => setMenuPick(null)}>
         {menuPick ? (

@@ -1,10 +1,12 @@
 import { addDaysStr, daysBetween, formatPretty, kg, noNightMessage, type InsightsResponse } from "@legymdary/shared";
+import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useRefreshAll } from "../../src/api/hooks";
 import { useInsights } from "../../src/api/progress";
 import { CoachBrief } from "../../src/insights/CoachBrief";
-import { Button, Card, IconButton, EmptyState, LevelBar, LineChart, Pill, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, TickBar, toneWord, useScoreColor } from "../../src/ui";
+import { useTheme } from "../../src/theme";
+import { Button, Card, Icon, IconButton, EmptyState, LevelBar, LineChart, Pill, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, TickBar, toneWord, useScoreColor } from "../../src/ui";
 
 const n0 = (v: number | null | undefined, unit = "") => (v == null ? "-" : `${Math.round(v).toLocaleString("en-US")}${unit}`);
 
@@ -38,6 +40,8 @@ function Trend({ title, series, pick, unit }: { title: string; series: InsightsR
 }
 
 export default function Insights() {
+  const router = useRouter();
+  const theme = useTheme();
   const scoreColor = useScoreColor();
   const [picked, setPicked] = useState<string | null>(null);
   const q = useInsights(picked);
@@ -47,7 +51,7 @@ export default function Insights() {
   const shown = picked ?? d?.date ?? null;
 
   return (
-    <Screen title="Insights" eyebrow="Recovery" photo="sleep" subtitle="Sleep and training vs your usual" onRefresh={all.refresh} refreshing={all.refreshing}>
+    <Screen title="Insights" right={<Button title="Sources" variant="secondary" small icon={<Icon name="plug" size={16} color={theme.text} />} onPress={() => router.push("/account" as Href)} />} eyebrow="Recovery" photo="sleep" subtitle="Sleep and training vs your usual" onRefresh={all.refresh} refreshing={all.refreshing}>
       {q.hasData ? <StaleBanner error={q.error} onRetry={() => void q.refresh()} /> : null}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <IconButton icon="chevronLeft" label="Previous day" disabled={!shown} onPress={() => shown && setPicked(addDaysStr(shown, -1))} />

@@ -1,10 +1,8 @@
-import type { GarminSyncResponse } from "@legymdary/shared";
-import { syncGarminNow } from "@/lib/actions";
+import * as garmin from "@/lib/services/garmin";
 import { ok, route } from "@/lib/services/http";
 
-/** "Sync now": the last 7 days from Garmin (rate limited like the web button). */
-export const POST = route(async () => {
-  const r = await syncGarminNow();
-  const res: GarminSyncResponse = { ok: r.ok, days: r.days, activities: r.activities, weighIns: r.weighIns, warnings: r.warnings, error: r.error };
-  return ok(res);
+/** "Sync now": the last 7 days. A failed sync is a 200 with ok:false and the reason. */
+export const POST = route(async (_request, { userId }) => {
+  const { ok: okSync, days, activities, weighIns, warnings, error } = await garmin.syncGarminNow(userId);
+  return ok({ ok: okSync, days, activities, weighIns, warnings, error });
 });

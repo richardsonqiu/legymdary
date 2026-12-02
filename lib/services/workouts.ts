@@ -51,6 +51,8 @@ export async function autoLinkActivity(userId: string, workoutId: number) {
       and(
         eq(garminActivities.userId, userId),
         eq(garminActivities.date, w.date),
+        // Two apps' copies of one session: only the shown one can be linked.
+        eq(garminActivities.excluded, false),
         sql`(${garminActivities.type} like '%strength%' or ${garminActivities.type} like '%weight%' or ${garminActivities.type} = 'hiit')`,
         sql`not exists (select 1 from ${workouts} x where x.user_id = ${userId} and x.garmin_activity_id = ${garminActivities.activityId})`,
       ),

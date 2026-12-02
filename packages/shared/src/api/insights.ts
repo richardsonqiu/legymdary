@@ -199,7 +199,16 @@ export type AskResponse = z.infer<typeof askResponseSchema>;
 const nb = z.number().nullable();
 /** GET /api/v1/recap?p=week|month|year: the web's Recap page numbers. */
 export const recapResponseSchema = z.object({
-  range: z.object({ period: z.enum(["week", "month", "year"]), from: ymdSchema, to: ymdSchema, label: z.string() }),
+  range: z.object({
+    period: z.enum(["week", "month", "year"]),
+    from: ymdSchema,
+    to: ymdSchema,
+    label: z.string(),
+    /** "week", "month" or "year" in a sentence. */
+    noun: z.string(),
+    /** The period is still running. */
+    partial: z.boolean(),
+  }),
   hasData: z.boolean(),
   training: z.object({
     activeDays: z.number(),
@@ -215,6 +224,10 @@ export const recapResponseSchema = z.object({
     types: z.array(z.object({ name: z.string(), minutes: z.number(), pct: z.number() })),
     longest: z.object({ name: z.string(), date: ymdSchema, minutes: z.number() }).nullable(),
     bestRhythm: z.string().nullable(),
+    /** Active minutes per weekday (Mon..Sun), or per month for a year. */
+    rhythm: z.array(z.object({ label: z.string(), minutes: z.number() })),
+    /** One per day: 0 nothing, 1 food only, 2 trained, 3 both. */
+    grid: z.array(z.object({ date: ymdSchema, v: z.number() })),
   }),
   prs: z.object({ count: z.number(), best: z.object({ name: z.string(), weight: z.number(), reps: z.number(), date: ymdSchema }).nullable() }),
   food: z.object({
@@ -226,8 +239,8 @@ export const recapResponseSchema = z.object({
     goTo: z.object({ name: z.string(), count: z.number() }).nullable(),
     biggest: z.object({ name: z.string(), kcal: z.number(), date: ymdSchema }).nullable(),
   }),
-  sleep: z.object({ nights: z.number(), avgHours: nb, avgScore: nb, prevAvgHours: nb }),
-  steps: z.object({ total: z.number(), avgPerDay: nb }),
+  sleep: z.object({ nights: z.number(), avgHours: nb, avgScore: nb, prevAvgHours: nb, best: z.object({ date: ymdSchema, score: z.number() }).nullable() }),
+  steps: z.object({ total: z.number(), avgPerDay: nb, best: z.object({ date: ymdSchema, steps: z.number() }).nullable() }),
   weight: z.object({ start: nb, end: nb, change: nb }),
 });
 export type RecapResponse = z.infer<typeof recapResponseSchema>;

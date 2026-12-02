@@ -50,7 +50,8 @@ export function ScoreRing({
         </Svg>
         <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={{ fontSize: 14, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{display ?? (value == null ? "–" : Math.round(value))}</Text>
       </View>
-      <Text numberOfLines={1} style={{ fontSize: 11, color: t.muted }}>
+      {/* Near-white with a soft shadow, as on the web, so it reads over the photo. */}
+      <Text numberOfLines={1} style={{ fontSize: 11, color: t.text, opacity: 0.9, ...(t.dark ? { textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 6 } : null) }}>
         {label}
       </Text>
     </Pressable>

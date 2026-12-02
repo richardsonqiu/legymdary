@@ -1,7 +1,6 @@
 /** Run: npx.cmd tsx scripts/test-parity-api.ts. Parses a sample payload of each new or widened v1 route with its schema. */
 import assert from "node:assert/strict";
 import {
-  balanceResponseSchema,
   bodyScansResponseSchema,
   guideResponseSchema,
   insightsResponseSchema,
@@ -18,18 +17,6 @@ const regularity = {
   sleep: null, actions: ["Eat dinner earlier"], excluded: 0,
 };
 assert.ok(rhythmResponseSchema.safeParse({ date: D, regularity, day: [meal], week: [meal] }).success, "rhythm");
-
-const bal = (period: string) => ({
-  period, from: "2026-11-25", to: D, days: 7, counted: 5, eaten: 10000, burned: 12000, balance: -2000, avgDaily: -400, estimateKg: -0.3,
-  scale: { change: -0.2, from: 80, to: 79.8, weighIns: 4 }, vsTarget: -300, vsTargetDays: 5, compareDays: 7, estimatedBurn: false,
-  bars: [{ label: "25", value: -300, date: "2026-11-25" }, { label: "26", value: null, date: "2026-11-26" }],
-});
-const balancePayload = {
-  direction: "lose", planDaily: -500,
-  balance: { week: bal("week"), month: bal("month"), year: bal("year") },
-  verdicts: { week: "Your scale agrees with your food log and burn. Keep going.", month: null, year: null },
-};
-assert.ok(balanceResponseSchema.safeParse(balancePayload).success, "balance");
 
 const scan = {
   id: 1, date: D, time: null, device: "InBody", score: 78, weight: 80, skeletalMuscle: 35, fatMass: 16, bodyFatPct: 20, bmi: 24, visceralFat: 6,
