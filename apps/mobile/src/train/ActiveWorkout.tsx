@@ -6,6 +6,7 @@ import { deviceToday, useMutation, useWorkoutActions } from "../api/hooks";
 import { useTheme } from "../theme";
 import { Bar, Button, Card, EmptyState, Icon, IconButton, NumberStepper, Segmented, Sheet, Text, confirm, useTones, useToast } from "../ui";
 import { ExercisePicker } from "./ExercisePicker";
+import { startRest } from "./RestTimer";
 import { Stat, volumeText } from "./WorkoutSummary";
 
 type Input = { weight: number; reps: number; warmup: boolean };
@@ -74,6 +75,8 @@ export function ActiveWorkout({ workout }: { workout: WorkoutDto }) {
     const res = await once(key, () => run(key, () => actions.logSet(ex.workoutExerciseId, { reps: inp.reps, weight: inp.weight, isWarmup: inp.warmup })));
     if (!res) return;
     patch(ex, { warmup: false });
+    // Like the web: rest starts by itself after a working set.
+    if (!inp.warmup) startRest();
     if (res.isPR) toast.show(`New PR · ${ex.name} · est. 1RM ${kg(res.e1rm)} kg`);
   };
   // The typed number in a stepper is committed when the box loses focus. Dismiss the keyboard first,

@@ -38,6 +38,7 @@ export function Screen({
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
+    <View style={{ flex: 1, backgroundColor: t.page }}>
     <ScrollView
       style={{ flex: 1, backgroundColor: t.page }}
       contentContainerStyle={{ paddingTop: (topInset ? insets.top : 0) + 24, paddingHorizontal: 16, paddingBottom: 40, gap: 16 }}
@@ -78,5 +79,8 @@ export function Screen({
       ) : null}
       {children}
     </ScrollView>
+      {/* The status bar is transparent (edge to edge on Android): keep scrolled content from running under the clock. */}
+      {topInset ? <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.page }} /> : null}
+    </View>
   );
 }

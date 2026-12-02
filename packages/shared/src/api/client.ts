@@ -116,6 +116,8 @@ export function createApiClient(opts: ApiClientOptions) {
     ...foodMethods(request),
     ...coachMethods(request),
     login: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/login", authResponseSchema, body),
+    /** Creates an email + password account and returns a token, like login. */
+    signUp: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/signup", authResponseSchema, body),
     googleLogin: (body: GoogleLoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/google", authResponseSchema, body),
     logout: (): Promise<LogoutResponse> => request("POST", "/api/v1/auth/logout", logoutResponseSchema, {}),
     me: (): Promise<MeResponse> => request("GET", "/api/v1/me", meResponseSchema),
@@ -156,6 +158,11 @@ export function createApiClient(opts: ApiClientOptions) {
     mealPhoto: async (id: number): Promise<{ uri: string; headers: Record<string, string> }> => {
       const token = await opts.getToken();
       return { uri: `${base}/api/v1/meals/${id}/photo`, headers: token ? { Authorization: `Bearer ${token}` } : {} };
+    },
+    /** A CSV export (workouts, meals, body, garmin) as a URL plus the auth header, for a file download. */
+    exportCsv: async (type: "workouts" | "meals" | "body" | "garmin"): Promise<{ uri: string; headers: Record<string, string> }> => {
+      const token = await opts.getToken();
+      return { uri: `${base}/api/export?type=${type}`, headers: token ? { Authorization: `Bearer ${token}` } : {} };
     },
   };
 }

@@ -21,12 +21,15 @@ export type HealthApi = {
   requestPermissions: () => Promise<boolean>;
   /** Reads steps, energy, resting HR, HRV, sleep, weight, body fat and workouts for from..to (YYYY-MM-DD, device zone). */
   read: (from: string, to: string) => Promise<RawHealth>;
-  /** Reads what changed since the last sync, posts it to /api/v1/health/batch in chunks, then saves the cursor. */
   /** Names of read types that are switched off (Android only; empty elsewhere). */
   missingPermissions: () => Promise<string[]>;
+  /** Whether all history can be read: always on iOS; on Android only when "Access past data" is allowed (else ~30 days). */
+  canReadHistory: () => Promise<boolean>;
   /**
+   * Reads what changed since the last sync, posts it to /api/v1/health/batch in chunks, then saves the cursor.
    * `full` ignores the cursor and reads the first-sync window (30 days) again. `history` re-imports all history
-   * (Apple Health; it also runs on its own the first time). `onProgress` reports each window of a history import.
+   * (Apple Health, or Health Connect with past-data access; it also runs on its own the first time).
+   * `onProgress` reports each window of a history import.
    */
   sync: (api: Pick<ApiClient, "syncHealthBatch">, userId: string, opts?: { full?: boolean; history?: boolean; onProgress?: (p: SyncProgress) => void }) => Promise<SyncResult>;
 };

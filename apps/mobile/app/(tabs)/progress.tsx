@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { deviceToday, useRefreshAll } from "../../src/api/hooks";
-import { useBodyStats, useConsistency, usePlan } from "../../src/api/progress";
+import { useBodyStats, useConsistency, usePlan, useProgressCharts } from "../../src/api/progress";
 import { HealthSection } from "../../src/health/HealthSection";
 import { ConsistencyCard } from "../../src/progress/Consistency";
 import { GoalSummary, GoalsSheet, PaceCard } from "../../src/progress/Plan";
 import { BurnBonusCard, RelockCard, ReviewCard } from "../../src/progress/Review";
 import { BodyTrend, WeighInForm, WeighInList } from "../../src/progress/WeighIns";
+import { ExerciseProgress, GymVolume, WeekVsLast, WeeklyTraining } from "../../src/progress/Charts";
 import { useRouter } from "expo-router";
 import { EmptyState, ListRow, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner } from "../../src/ui";
 
@@ -15,7 +16,8 @@ export default function Progress() {
   const body = useBodyStats();
   const plan = usePlan();
   const consistency = useConsistency();
-  const all = useRefreshAll([body, plan, consistency]);
+  const charts = useProgressCharts();
+  const all = useRefreshAll([body, plan, consistency, charts]);
   const [editing, setEditing] = useState(false);
   const stats = body.data?.bodyStats ?? [];
   const latest = [...stats].reverse().find((s) => s.weight != null) ?? null;
@@ -67,6 +69,33 @@ export default function Progress() {
           </QueryBoundary>
         )}
       </Section>
+
+      {charts.loading ? (
+        <SkeletonRows count={2} height={160} />
+      ) : (
+        <QueryBoundary loading={false} error={charts.error} hasData={charts.hasData} onRetry={() => void charts.refresh()}>
+          {charts.data ? (
+            <>
+              <Section title="This week vs last week">
+                <WeekVsLast c={charts.data.checkin} />
+              </Section>
+              <Section title="Weekly training">
+                <WeeklyTraining t={charts.data.training} />
+              </Section>
+              {charts.data.exerciseProgress.exercises.length > 0 ? (
+                <>
+                  <Section title="Gym volume">
+                    <GymVolume weeks={charts.data.weeklyVolume} />
+                  </Section>
+                  <Section title="Exercise progress">
+                    <ExerciseProgress p={charts.data.exerciseProgress} />
+                  </Section>
+                </>
+              ) : null}
+            </>
+          ) : null}
+        </QueryBoundary>
+      )}
 
       <Section title="Health sync">
         <HealthSection />

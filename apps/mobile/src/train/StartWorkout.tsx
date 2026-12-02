@@ -65,6 +65,7 @@ export function StartWorkout({ history, templates }: { history: ReturnType<typeo
       </Card>
 
       <ListRow title="Personal records" subtitle="Best estimated 1RM for every exercise" onPress={() => router.push("/train/prs")} />
+      <ListRow title="Exercise library" subtitle="How to do each exercise, or add your own" onPress={() => router.push("/train/exercises")} />
 
       <Section title="Your templates">
         <QueryBoundary loading={templates.loading} error={templates.error} hasData={templates.hasData} onRetry={() => void templates.refresh()}>

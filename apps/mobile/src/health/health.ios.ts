@@ -122,6 +122,8 @@ export const read: HealthApi["read"] = async (from, to) => {
   return out;
 };
 
-export const sync: HealthApi["sync"] = makeSync("apple", read);
-export const healthApi = { isAvailable, missingPermissions, getPermissionState, requestPermissions, read, sync } satisfies HealthApi;
+/** HealthKit keeps years of data and has no past-data limit. */
+export const canReadHistory: HealthApi["canReadHistory"] = async () => true;
+export const sync: HealthApi["sync"] = makeSync("apple", read, canReadHistory);
+export const healthApi = { isAvailable, missingPermissions, canReadHistory, getPermissionState, requestPermissions, read, sync } satisfies HealthApi;
 export type { PermissionState, SyncResult } from "./types";

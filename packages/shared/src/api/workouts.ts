@@ -144,3 +144,60 @@ export type ActivityDto = z.infer<typeof activityDtoSchema>;
 /** GET /api/v1/activities?days=30 (1..365): newest first. */
 export const activitiesResponseSchema = z.object({ activities: z.array(activityDtoSchema) });
 export type ActivitiesResponse = z.infer<typeof activitiesResponseSchema>;
+
+const nn = z.number().nullable();
+/** GET /api/v1/activities/[id]: one synced workout in detail (the web's /activities/[id] page). Garmin fills the most fields. */
+export const activityDetailSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: z.string().nullable(),
+  typeLabel: z.string(),
+  date: z.string().nullable(),
+  startLocal: z.string().nullable(),
+  location: z.string().nullable(),
+  /** "garmin" | "apple" | "health_connect" | "oura", from the id prefix. */
+  source: z.string(),
+  durationSec: nn,
+  movingSec: nn,
+  distanceKm: nn,
+  paceMinPerKm: nn,
+  speedKmh: nn,
+  maxSpeedKmh: nn,
+  elevationGain: nn,
+  elevationLoss: nn,
+  calories: nn,
+  avgHr: nn,
+  maxHr: nn,
+  minHr: nn,
+  /** Seconds in heart-rate zones 1..5. */
+  zonesSec: z.array(nn),
+  aerobicTE: nn,
+  anaerobicTE: nn,
+  /** Plain words for the aerobic and anaerobic training effect. */
+  aerobicWords: z.string().nullable(),
+  anaerobicWords: z.string().nullable(),
+  teLabel: z.string().nullable(),
+  load: nn,
+  vo2max: nn,
+  cadenceAvg: nn,
+  cadenceMax: nn,
+  cadenceUnit: z.string().nullable(),
+  powerAvg: nn,
+  powerMax: nn,
+  powerNorm: nn,
+  strideCm: nn,
+  groundContactMs: nn,
+  verticalOscCm: nn,
+  tempMin: nn,
+  tempMax: nn,
+  bodyBatteryImpact: nn,
+  sweatMl: nn,
+  intensityModerate: nn,
+  intensityVigorous: nn,
+  sets: z.array(z.object({ name: z.string(), sets: nn, reps: nn, maxWeightKg: nn, volumeKg: nn })),
+  steps: z.array(z.object({ name: z.string(), detail: z.string() })),
+  splits: z.array(z.object({ n: z.number(), distanceKm: nn, durationSec: nn, paceMinPerKm: nn, avgHr: nn, elevationGain: nn })),
+});
+export type ActivityDetail = z.infer<typeof activityDetailSchema>;
+export const activityDetailResponseSchema = z.object({ activity: activityDetailSchema });
+export type ActivityDetailResponse = z.infer<typeof activityDetailResponseSchema>;
