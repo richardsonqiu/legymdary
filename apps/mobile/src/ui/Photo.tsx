@@ -10,6 +10,10 @@ export const PHOTOS = {
   runner: require("../../assets/editorial/runner.jpg"),
   sleep: require("../../assets/editorial/sleep.jpg"),
   sunrise: require("../../assets/editorial/sunrise.jpg"),
+  blueberry: require("../../assets/editorial/blueberry.webp"),
+  bowl: require("../../assets/editorial/bowl.webp"),
+  coffee: require("../../assets/editorial/coffee.webp"),
+  oats: require("../../assets/editorial/oats.webp"),
   mountains: require("../../assets/editorial/mountains.jpg"),
   ocean: require("../../assets/editorial/ocean.jpg"),
   evening: require("../../assets/editorial/evening.jpg"),
@@ -18,14 +22,23 @@ export type PhotoName = keyof typeof PHOTOS;
 
 const PAPER = "#f5f5f0";
 
+/** rgba(r,g,b,a) becomes rgb + opacity: react-native-svg ignores the alpha inside stopColor once stopOpacity is set. */
+function stop(c: string): { color: string; opacity: number } {
+  if (c === "transparent") return { color: "#000000", opacity: 0 };
+  const m = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/.exec(c);
+  return m ? { color: `rgb(${m[1]},${m[2]},${m[3]})`, opacity: Number(m[4]) } : { color: c, opacity: 1 };
+}
+
 /** A vertical gradient over its parent (react-native-svg, no extra package). */
 export function Fade({ from, to, id, stops = [0, 1] }: { from: string; to: string; id: string; stops?: [number, number] }) {
+  const a = stop(from);
+  const b = stop(to);
   return (
     <Svg style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none">
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset={stops[0]} stopColor={from} stopOpacity={from === "transparent" ? 0 : 1} />
-          <Stop offset={stops[1]} stopColor={to} stopOpacity={to === "transparent" ? 0 : 1} />
+          <Stop offset={stops[0]} stopColor={a.color} stopOpacity={a.opacity} />
+          <Stop offset={stops[1]} stopColor={b.color} stopOpacity={b.opacity} />
         </LinearGradient>
       </Defs>
       <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
