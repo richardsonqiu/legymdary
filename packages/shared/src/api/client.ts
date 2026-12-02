@@ -22,6 +22,7 @@ import { progressMethods } from "./progress-client";
 import { trainingMethods } from "./training-client";
 import { foodMethods } from "./food-client";
 import { coachMethods } from "./coach-client";
+import { parityMethods } from "./parity";
 import { connectionMethods } from "./connections";
 import { trendMethods } from "./trends";
 import {
@@ -117,6 +118,7 @@ export function createApiClient(opts: ApiClientOptions) {
     ...trainingMethods(request),
     ...foodMethods(request),
     ...coachMethods(request),
+    ...parityMethods(request),
     ...connectionMethods(request),
     ...trendMethods(request),
     login: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/login", authResponseSchema, body),

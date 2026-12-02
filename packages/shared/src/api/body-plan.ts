@@ -105,6 +105,23 @@ export const nudgeDtoSchema = z.discriminatedUnion("kind", [
 ]);
 export type NudgeDto = z.infer<typeof nudgeDtoSchema>;
 
+/* ---------------- Plan: how we got your number (optional field of GET /api/v1/plan) ---------------- */
+
+export const planWhySchema = z.object({
+  steps: z.array(
+    z.object({
+      key: z.string(),
+      title: z.string(),
+      value: z.string(),
+      math: z.string().optional(),
+      note: z.string().optional(),
+      tone: z.enum(["plus", "minus", "neutral"]).optional(),
+    }),
+  ),
+  macros: z.array(z.object({ key: z.enum(["protein", "fat", "carbs"]), grams: z.number(), kcal: z.number(), math: z.string(), note: z.string() })),
+});
+export type PlanWhyDto = z.infer<typeof planWhySchema>;
+
 /** GET /api/v1/plan */
 export const planResponseSchema = z.object({
   goals: goalsDtoSchema.nullable(),
@@ -120,6 +137,8 @@ export const planResponseSchema = z.object({
   reviewCadence: z.enum(["weekly", "monthly"]).optional(),
   nextReview: ymdSchema.optional(),
   nudge: nudgeDtoSchema.nullable().optional(),
+  /** The steps behind the calorie target. Soft: an older server omits it, and a parse problem drops only this field. */
+  why: planWhySchema.nullable().optional().catch(undefined),
 });
 export type PlanResponse = z.infer<typeof planResponseSchema>;
 

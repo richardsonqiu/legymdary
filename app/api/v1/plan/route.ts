@@ -1,4 +1,4 @@
-import type { PlanResponse, TargetReviewDto } from "@legymdary/shared";
+import { explainPlan, type PlanResponse, type TargetReviewDto } from "@legymdary/shared";
 import type { TargetReview } from "@/db/schema";
 import { getEnergyContext } from "@/lib/energy-data";
 import { nudgeFrom } from "@/lib/nudge-data";
@@ -37,6 +37,7 @@ export const GET = route(async (_request, { userId }) => {
     reviewCadence: cadence,
     nextReview: nextReviewDate(today, cadence),
     nudge: nudgeFrom(e, today),
+    why: explainPlan(e.livePlan, e.planInput, { measured: e.measured, watch: e.garminMaint, locked: e.targets }),
   };
   return ok(res);
 });

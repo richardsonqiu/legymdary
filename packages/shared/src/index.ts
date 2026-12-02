@@ -47,3 +47,4 @@ export * from "./logo";
 export * from "./food-tone";
 export * from "./step-tone";
 export * from "./recovery-message";
+export * from "./api/parity";
