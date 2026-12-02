@@ -280,12 +280,12 @@ function QualityLanes({ view, date, day, week }: { view: "day" | "week"; date: s
                   ) : null;
                 })}
           </View>
-          <Text variant="caption" tone="muted" style={{ width: 70, textAlign: "right" }}>
+          <Text variant="caption" tone="muted" numberOfLines={1} style={{ width: 88, textAlign: "right" }}>
             {b.label}
           </Text>
         </View>
       ))}
-      <View style={{ height: 18, marginTop: 6, marginRight: 82 }}>
+      <View style={{ height: 18, marginTop: 6, marginRight: 100 }}>
         {view === "day"
           ? [0, 6, 12, 18].map((h) => (
               <Text key={h} variant="caption" tone="muted" style={{ position: "absolute", left: `${(h / 24) * 100}%`, fontSize: 10 }}>
