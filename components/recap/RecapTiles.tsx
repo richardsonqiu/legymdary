@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { recapBanner, type ConsistencyDay } from "@legymdary/shared";
 
 const TILES = [
   { p: "week", title: "Last week", sub: "Your week in review", bg: "#f2683c", fg: "#1b1410" },
@@ -28,24 +29,19 @@ export function RecapTiles() {
 }
 
 /** Home banner: shown early in a new week or month, when the last one's recap is fresh. */
-export function RecapBanner({ today, hasWeek, hasMonth }: { today: string; hasWeek: boolean; hasMonth: boolean }) {
-  const d = new Date(`${today}T12:00:00`);
-  const dom = d.getDate();
-  const dow = (d.getDay() + 6) % 7; // Mon = 0
-  const month = dom <= 3 && hasMonth;
-  if (!month && (dow > 2 || !hasWeek)) return null;
-  const label = month
-    ? `Your ${new Date(d.getFullYear(), d.getMonth() - 1, 1).toLocaleDateString("en-US", { month: "long" })} recap is ready`
-    : "Your week in review is ready";
+export function RecapBanner({ today, days }: { today: string; days: ConsistencyDay[] }) {
+  const banner = recapBanner(today, days);
+  if (!banner) return null;
+  const month = banner.period === "month";
   return (
     <Link
-      href={`/recap?p=${month ? "month" : "week"}`}
+      href={`/recap?p=${banner.period}`}
       className="press flex items-center justify-between gap-3 overflow-hidden rounded-2xl px-4 py-3.5"
       style={{ background: month ? "#27237a" : "#f2683c", color: month ? "#f1efff" : "#1b1410" }}
     >
       <span>
         <span className="block text-[10px] font-black tracking-[0.18em]">REWIND.</span>
-        <span className="recap-serif block text-xl font-bold leading-tight">{label}</span>
+        <span className="recap-serif block text-xl font-bold leading-tight">{banner.label}</span>
       </span>
       <span className="text-2xl">→</span>
     </Link>

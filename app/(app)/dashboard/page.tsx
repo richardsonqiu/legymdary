@@ -3,15 +3,16 @@ import { PageTransition } from "@/components/PageTransition";
 import { AccountMenu } from "@/components/AccountMenu";
 import { DashboardHeading } from "@/components/DashboardHeading";
 import { StreaksCard } from "@/components/consistency/StreaksCard";
-import { TodayGuide, type GuideInput } from "@/components/guide/TodayGuide";
+import { TodayGuide } from "@/components/guide/TodayGuide";
 import { SleepSummaryCard } from "@/components/insights/SleepSummaryCard";
 import { RecapBanner } from "@/components/recap/RecapTiles";
 import {
   TodayScores,
   type TodayScoresInput,
 } from "@/components/score/TodayScores";
+import { homeGuideInput } from "@/lib/services/home-guide";
 import { homeRecovery } from "@/lib/services/home-recovery";
-import { sceneFor, sceneStyle, compareScans, parseSegments, segmentBalance, addDaysStr, formatShort, kg, localDateMinutes, mealRegularity } from "@legymdary/shared";
+import { sceneFor, sceneStyle, addDaysStr, formatShort, kg, localDateMinutes, mealRegularity } from "@legymdary/shared";
 import { WorkoutSummary } from "@/components/WorkoutSummary";
 import { DumbbellIcon, TrophyIcon, WatchIcon, CalendarIcon, ChevronRightIcon } from "@/components/icons";
 import { Card, EmptyState, SectionTitle } from "@/components/ui";
@@ -106,71 +107,7 @@ export default async function DashboardPage() {
   };
 
   // ---- Inputs for the plain-language "Today" guide ----
-  const { plan, body, goals } = energy;
-  const [scanCur, scanPrev] = [
-    scans[scans.length - 1],
-    scans[scans.length - 2],
-  ];
-  const scanChange =
-    scanCur && scanPrev ? compareScans(scanPrev, scanCur) : null;
-  const legGap = scanCur
-    ? segmentBalance(parseSegments(scanCur.segmentalLean))?.upperLowerGap
-    : null;
-  const recentSleep = energy.garminDays.filter(
-    (d) => d.date >= addDaysStr(serverToday, -6) && d.sleepSeconds != null,
-  );
-  const sleepDebt =
-    recentSleep.length >= 3
-      ? Math.round(
-          recentSleep.reduce(
-            (a, d) => a + Math.max(0, 450 - d.sleepSeconds! / 60),
-            0,
-          ) / 6,
-        ) / 10
-      : null;
-  const guide: GuideInput = {
-    weight: body.weight,
-    weightDate: body.weightDate,
-    bodyFat: body.bodyFat,
-    bodyFatSource: body.bodyFatSource,
-    scan: scanCur
-      ? {
-          date: scanCur.date,
-          muscleChange: scanChange?.muscle ?? null,
-          fatChange: scanChange?.fat ?? null,
-          legAdvice: (legGap ?? 0) >= 8,
-        }
-      : null,
-    goalText:
-      plan.goalWeight != null
-        ? `${Math.round(plan.goalWeight * 10) / 10} kg${goals?.targetBodyFat ? ` at ${goals.targetBodyFat}% body fat` : ""}`
-        : null,
-    eta:
-      plan.weeksToGoal != null
-        ? addDaysStr(serverToday, Math.ceil(plan.weeksToGoal * 7))
-        : null,
-    weeklyRate:
-      plan.direction === "maintain"
-        ? null
-        : Math.round(plan.effectiveWeeklyRate * 10) / 10,
-    direction: plan.direction,
-    targets: foodTargets,
-    hasGoal:
-      !!goals &&
-      (goals.targetWeight != null ||
-        goals.targetBodyFat != null ||
-        goals.calorieOverride != null),
-    totals: foodTotals,
-    consistency: consistencyDays,
-    readinessByDate: energy.readinessByDate,
-    sleepDebtHours: sleepDebt,
-    garminConnected: energy.wearable,
-    loggedSlots: slots.logged,
-    skippedSlots: slots.skipped,
-    hasMeal: consistencyDays.some((d) => d.meals > 0),
-    hasWorkout: consistencyDays.some((d) => d.sets > 0 || d.garmin > 0),
-    hasScan: scans.length > 0,
-  };
+  const guide = homeGuideInput({ today: serverToday, energy, scans, totals: foodTotals, consistency: consistencyDays, slots });
   const garminSyncing = user?.id
     ? [scheduleGarminSync(user.id, energy.garmin), scheduleOuraSync(user.id, energy.oura)].some(Boolean)
     : false;
@@ -194,18 +131,7 @@ export default async function DashboardPage() {
 
       {!rhythm.calibrating && rhythm.score != null && <RhythmReadyCard label={rhythm.label} score={rhythm.score} action={rhythm.actions[0] ?? null} />}
 
-      <RecapBanner
-        today={serverToday}
-        hasWeek={consistencyDays.some(
-          (d) =>
-            d.date >= addDaysStr(serverToday, -7 - ((new Date(`${serverToday}T12:00:00`).getDay() + 6) % 7)) &&
-            d.date < addDaysStr(serverToday, -((new Date(`${serverToday}T12:00:00`).getDay() + 6) % 7)) &&
-            (d.sets > 0 || d.garmin > 0 || d.meals > 0 || d.skipped > 0),
-        )}
-        hasMonth={consistencyDays.some(
-          (d) => d.date.slice(0, 7) === addDaysStr(`${serverToday.slice(0, 7)}-01`, -1).slice(0, 7) && (d.sets > 0 || d.garmin > 0 || d.meals > 0),
-        )}
-      />
+      <RecapBanner today={serverToday} days={consistencyDays} />
 
       {card?.sleep && <SleepSummaryCard s={card.sleep} compact />}
 

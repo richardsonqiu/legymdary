@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Card } from "@/components/ui";
 import { setSourcePrefs } from "@/lib/actions";
-import { CATEGORIES, CATEGORY_INFO, DEVICE_LABEL, orderFor, type Category, type Device, type Prefs } from "@legymdary/shared";
+import { AUTO_RULE, CATEGORIES, CATEGORY_INFO, DEVICE_LABEL, orderFor, type Category, type Device, type Prefs } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
 
 /**
@@ -35,7 +35,11 @@ export function SourcePrefsCard({ prefs, devices }: { prefs: Prefs; devices: Dev
     });
   }
 
-  const used = (cat: Category) => orderFor(value, cat).find((d) => devices.includes(d));
+  // On Auto, Apple Health and Garmin are compared record by record (packages/shared dedupe.ts).
+  const used = (cat: Category) =>
+    devices.includes("apple") && devices.includes("garmin")
+      ? "Apple Health + Garmin"
+      : DEVICE_LABEL[orderFor(value, cat).find((d) => devices.includes(d))!];
 
   return (
     <Card className="space-y-4">
@@ -50,7 +54,7 @@ export function SourcePrefsCard({ prefs, devices }: { prefs: Prefs; devices: Dev
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm font-medium">{CATEGORY_INFO[cat].label}</span>
               <span className="text-[11px] text-zinc-500">
-                {saving && saved === cat ? "Saving…" : current === "auto" && used(cat) ? `Using ${DEVICE_LABEL[used(cat)!]}` : ""}
+                {saving && saved === cat ? "Saving…" : current === "auto" && used(cat) ? `Using ${used(cat)}` : ""}
               </span>
             </div>
             <div role="radiogroup" aria-label={CATEGORY_INFO[cat].label} className="flex gap-1 rounded-xl border border-zinc-800 bg-zinc-900/60 p-1">
@@ -76,8 +80,8 @@ export function SourcePrefsCard({ prefs, devices }: { prefs: Prefs; devices: Dev
         );
       })}
       <p className="text-[11px] text-zinc-500">
-        Auto uses Garmin first, then Oura, then Apple Health. Stress and Body Battery always come from Garmin; temperature,
-        SpO2 and Oura&apos;s readiness always come from Oura.
+        {AUTO_RULE} Stress and Body Battery always come from Garmin
+        {devices.includes("oura") ? "; temperature, SpO2 and Oura's readiness always come from Oura" : ""}.
       </p>
       {error && <p className="text-sm text-amber-300">{error}</p>}
     </Card>

@@ -12,7 +12,7 @@ export const GET = route(async (request, { userId }) => {
   const range = recapRange(period, today, null);
   const r = await buildRecap(userId, range, today, await getMealNames(range.from, range.to));
   const res: RecapResponse = {
-    range: { period: range.period, from: range.from, to: range.to, label: range.label },
+    range: { period: range.period, from: range.from, to: range.to, label: range.label, noun: range.noun, partial: range.partial },
     hasData: r.hasData,
     training: {
       activeDays: r.training.activeDays,
@@ -28,11 +28,13 @@ export const GET = route(async (request, { userId }) => {
       types: r.training.types,
       longest: r.training.longest,
       bestRhythm: r.training.bestRhythm,
+      rhythm: r.training.rhythm,
+      grid: r.training.grid,
     },
     prs: r.prs,
     food: r.food,
-    sleep: { nights: r.sleep.nights, avgHours: r.sleep.avgHours, avgScore: r.sleep.avgScore, prevAvgHours: r.sleep.prevAvgHours },
-    steps: { total: r.steps.total, avgPerDay: r.steps.avgPerDay },
+    sleep: { nights: r.sleep.nights, avgHours: r.sleep.avgHours, avgScore: r.sleep.avgScore, prevAvgHours: r.sleep.prevAvgHours, best: r.sleep.best },
+    steps: { total: r.steps.total, avgPerDay: r.steps.avgPerDay, best: r.steps.best },
     weight: r.weight,
   };
   return ok(res);

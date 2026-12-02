@@ -1,78 +1,194 @@
+import { AUTO_RULE, CATEGORIES, CATEGORY_INFO, DEVICE_LABEL, formatPretty, type ConnectionsResponse, type Device } from "@legymdary/shared";
 import { File, Paths } from "expo-file-system";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { useState } from "react";
-import { deviceToday, errorMessage, useMutation } from "../src/api/hooks";
-import { useAuth } from "../src/auth";
-import { GarminSection } from "../src/connect/GarminSection";
-import { HealthSection } from "../src/health/HealthSection";
-import { Button, Card, ListRow, Screen, Section, StaleBanner, Text, confirm } from "../src/ui";
+import { Linking, Platform, Pressable, View } from "react-native";
+import { ago, BackRow, ConnectionRow, Muted } from "../src/account/ui";
+import { useConnections } from "../src/api/account";
+import { deviceToday, invalidate, useMutation, useRefreshAll } from "../src/api/hooks";
+import { API_URL, useAuth } from "../src/auth";
+import { useTheme, useThemeChoice, type ThemeChoice } from "../src/theme";
+import { Button, Card, Icon, QueryBoundary, Screen, Section, SkeletonRows, SubTabs, Text, confirm } from "../src/ui";
 
-/** The same exports as the web account menu (app/api/export). */
+const THEMES: { value: ThemeChoice; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "Auto" },
+];
+
 const EXPORTS = [
-  { type: "workouts", title: "Workouts & sets", subtitle: "Every set you logged" },
-  { type: "meals", title: "Food log", subtitle: "Meals, calories and macros" },
-  { type: "body", title: "Body stats", subtitle: "Weight, waist and body fat" },
-  { type: "garmin", title: "Watch daily data", subtitle: "Steps, burn, sleep and HRV per day" },
+  ["workouts", "Workouts and sets"],
+  ["meals", "Food log"],
+  ["body", "Body stats"],
+  ["garmin", "Watch daily data"],
 ] as const;
 
-/** Account: who is signed in, connections, CSV export and sign out (the web's account menu and Connections page). */
+/** The web account menu and Connections page in one: profile, appearance, sources, export, sign out. */
 export default function Account() {
   const router = useRouter();
+  const t = useTheme();
   const { api, user, signOut } = useAuth();
+  const { choice, setChoice } = useThemeChoice();
   const { run, isBusy } = useMutation();
-  const [error, setError] = useState<string | null>(null);
+  const q = useConnections();
+  const all = useRefreshAll([q]);
+  const c = q.data;
+  const initial = (user?.name || user?.email || "?").charAt(0).toUpperCase();
 
-  const exportCsv = (type: (typeof EXPORTS)[number]["type"]) =>
-    run(`export-${type}`, async () => {
-      setError(null);
-      try {
+  const exportCsv = (type: (typeof EXPORTS)[number][0]) =>
+    run(
+      `export-${type}`,
+      async () => {
         const { uri, headers } = await api.exportCsv(type);
         const file = new File(Paths.cache, `one-up-${type}-${deviceToday()}.csv`);
         const saved = await File.downloadFileAsync(uri, file, { headers, idempotent: true });
-        if (!(await Sharing.isAvailableAsync())) return setError("Sharing isn't available on this device.");
+        if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing isn't available on this device.");
         // The share sheet saves to Files / Drive or sends it to another app.
         await Sharing.shareAsync(saved.uri, { mimeType: "text/csv", dialogTitle: "Save or share your export", UTI: "public.comma-separated-values-text" });
-      } catch (e) {
-        setError(errorMessage(e));
-      }
-    });
+      },
+      "Couldn't export",
+    );
+
+  const onSignOut = async () => {
+    if (await confirm({ title: "Sign out?", message: "Sign out of One Up on this phone.", confirmText: "Sign out", destructive: true })) await signOut();
+  };
+  const openWeb = (path: string) => void Linking.openURL(`${API_URL}${path}`);
 
   return (
-    <Screen title="Account" right={<Button title="Back" variant="ghost" small onPress={() => router.back()} />}>
-      <Card>
-        <Text variant="heading">{user?.name ?? "You"}</Text>
-        <Text variant="body" tone="muted">
-          {user?.email}
-        </Text>
+    <Screen header={<BackRow />} onRefresh={all.refresh} refreshing={all.refreshing}>
+      <Card style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: t.controlBorder }}>
+          <Text style={{ fontSize: 20, fontWeight: "600" }}>{initial}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          {user?.name ? <Text variant="heading">{user.name}</Text> : null}
+          <Text variant="caption" tone="muted" numberOfLines={1}>
+            {user?.email}
+          </Text>
+        </View>
       </Card>
 
-      <ListRow title="Goal and plan" subtitle="Target, pace and daily calories" onPress={() => router.navigate("/progress")} />
-
-      <Section title="Connections">
-        <HealthSection />
-        <GarminSection />
-        <Text variant="caption" tone="muted">
-          Oura, an Apple Health export file and spreadsheet imports are set up on the website (Connections). What they bring in shows here too.
-        </Text>
+      <Section title="Appearance">
+        <SubTabs tabs={THEMES} value={choice} onChange={setChoice} />
+        <Muted>Auto is dark from 7 PM to 6 AM, like the web.</Muted>
       </Section>
 
-      <Section title="Export CSV">
-        <StaleBanner error={error} />
-        {EXPORTS.map((x) => (
-          <ListRow key={x.type} title={x.title} subtitle={isBusy(`export-${x.type}`) ? "Preparing..." : x.subtitle} onPress={() => void exportCsv(x.type)} />
-        ))}
+      <Section title="Watch and phone">
+        <QueryBoundary loading={false} error={q.error} hasData={q.hasData} onRetry={() => void q.refresh()}>
+          {c ? <Sources c={c} /> : <SkeletonRows count={2} height={76} />}
+        </QueryBoundary>
       </Section>
 
-      <Button
-        title="Sign out"
-        variant="ghost"
-        onPress={() =>
-          void confirm({ title: user?.email ?? "Account", message: "Sign out of One Up on this phone?", confirmText: "Sign out", destructive: true }).then((yes) => {
-            if (yes) void signOut();
-          })
-        }
-      />
+      {c ? <SourcePrefs c={c} /> : null}
+
+      <Section title="Plan">
+        <ConnectionRow icon="target" title="Goal and plan" status="Target weight, pace, calories and your details" onPress={() => router.navigate({ pathname: "/progress", params: { tab: "goal" } } as unknown as Href)} />
+      </Section>
+
+      <Section title="Body scans">
+        <ConnectionRow icon="scale" title="InBody" status="Add scans on the website" onPress={() => openWeb("/stats#inbody")} />
+      </Section>
+
+      <Section title="Files">
+        <ConnectionRow icon="sheet" title="Import workouts from a spreadsheet" status="Opens the website" onPress={() => openWeb("/connect/import")} />
+        <Card style={{ gap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Icon name="download" size={16} color={t.muted} />
+            <Text style={{ fontWeight: "500" }}>Export your data (CSV)</Text>
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {EXPORTS.map(([type, label]) => (
+              <Pressable
+                key={type}
+                accessibilityRole="button"
+                accessibilityLabel={`Export ${label}`}
+                disabled={isBusy(`export-${type}`)}
+                onPress={() => void exportCsv(type)}
+                style={({ pressed }) => ({ width: "48.5%", minHeight: 44, justifyContent: "center", borderRadius: 10, paddingHorizontal: 12, backgroundColor: t.dark ? "rgba(45,45,43,0.6)" : "rgba(228,228,222,0.6)", opacity: pressed || isBusy(`export-${type}`) ? 0.6 : 1 })}
+              >
+                <Text style={{ fontSize: 14 }}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Card>
+      </Section>
+
+      <Button title="Sign out" variant="secondary" icon={<Icon name="logout" size={18} color={t.text} />} onPress={() => void onSignOut()} />
     </Screen>
+  );
+}
+
+function Sources({ c }: { c: ConnectionsResponse }) {
+  const router = useRouter();
+  const g = c.garmin;
+  const ios = Platform.OS === "ios";
+  const phone = ios ? !!c.apple : c.healthConnect;
+  const phoneStatus = ios
+    ? c.apple
+      ? `Synced ${ago(c.apple.importedAt)}${c.apple.lastDate ? ` · data to ${formatPretty(c.apple.lastDate)}` : ""}`
+      : "Not set up"
+    : c.healthConnect
+      ? "Connected"
+      : "Not set up";
+  return (
+    <View style={{ gap: 8 }}>
+      <ConnectionRow
+        icon="watch"
+        title="Garmin"
+        on={!!g && g.status !== "error"}
+        status={g ? (g.lastError ? "Connected, last sync had a problem" : g.lastSyncAt ? `Connected · synced ${ago(g.lastSyncAt)}` : "Connected") : "Not connected"}
+        note={g ? undefined : "Syncs calories burned, sleep, recovery and activities on its own"}
+        onPress={() => router.push("/garmin" as Href)}
+      />
+      <ConnectionRow
+        icon={ios ? "apple" : "heart"}
+        title={ios ? "Apple Health" : "Health Connect"}
+        on={phone}
+        status={phoneStatus}
+        note={phone ? undefined : ios ? "Apple Watch and iPhone data, synced from this phone" : "Data from your phone and watch apps"}
+        onPress={() => router.push("/health" as Href)}
+      />
+      {g && phone ? <Muted>{AUTO_RULE}</Muted> : <Muted>Wear a Garmin and use {ios ? "Apple Health" : "Health Connect"}? Connect both: nothing is counted twice.</Muted>}
+    </View>
+  );
+}
+
+/** "Which device for what" (the web card), shown when there are two or more sources. */
+function SourcePrefs({ c }: { c: ConnectionsResponse }) {
+  const { api } = useAuth();
+  const { run, busy } = useMutation();
+  const devices: Device[] = [c.garmin ? "garmin" : null, c.oura ? "oura" : null, c.apple ? "apple" : null, c.healthConnect ? "health_connect" : null].filter((d): d is Device => !!d);
+  if (devices.length < 2) return null;
+  const pick = (cat: (typeof CATEGORIES)[number], v: string) =>
+    void run(
+      cat,
+      async () => {
+        await api.setSourcePrefs({ ...c.prefs, [cat]: v });
+        invalidate();
+      },
+      "Couldn't save",
+    );
+  return (
+    <Section title="Which device for what">
+      <Card style={{ gap: 14 }}>
+        <Text tone="muted" style={{ fontSize: 14 }}>
+          {AUTO_RULE} Or pick one device for a kind of data; the other fills days it has nothing for.
+        </Text>
+        {CATEGORIES.map((cat) => (
+          <View key={cat} style={{ gap: 6 }}>
+            <Text style={{ fontSize: 14, fontWeight: "500" }}>
+              {CATEGORY_INFO[cat].label}
+              {busy === cat ? "  Saving…" : ""}
+            </Text>
+            <SubTabs
+              tabs={[{ value: "auto", label: "Auto" }, ...devices.map((d) => ({ value: d as string, label: d === "apple" ? "Apple" : DEVICE_LABEL[d] }))]}
+              value={devices.includes(c.prefs[cat] as Device) ? c.prefs[cat] : "auto"}
+              onChange={(v) => v !== c.prefs[cat] && pick(cat, v)}
+            />
+            <Muted>{CATEGORY_INFO[cat].covers}</Muted>
+          </View>
+        ))}
+      </Card>
+    </Section>
   );
 }

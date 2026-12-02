@@ -1,6 +1,6 @@
 import { NAV } from "@legymdary/shared";
 import { Tabs } from "expo-router";
-import { useAutoHealthSync } from "../../src/health/useAutoSync";
+import { useAutoSync } from "../../src/health/useAutoSync";
 import { useTheme } from "../../src/theme";
 import { TabBar } from "../../src/ui/TabBar";
 
@@ -9,7 +9,7 @@ const route = (key: string) => (key === "home" ? "index" : key);
 
 export default function TabsLayout() {
   const t = useTheme();
-  useAutoHealthSync();
+  useAutoSync();
   return (
     <Tabs
       tabBar={(props) => <TabBar {...props} />}

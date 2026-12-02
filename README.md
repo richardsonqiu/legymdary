@@ -362,10 +362,19 @@ activity and workouts, Oura for sleep and recovery.
   preference change. Raw rows are picked per day by the same rules in the
   analysis (`lib/analysis/extract.ts`).
 - If the chosen device has nothing for a day (not worn), the next one fills in.
-  Auto is Garmin, then Oura, then Apple Health.
-- Workouts: per day only the chosen device's activities count, so a walk logged
-  by both the watch and the ring isn't counted twice (`garmin_activities.excluded`);
-  spreadsheet imports always count. Each device's page still lists all of its own.
+  Auto with Apple Health and Garmin (Garmin Connect writes into Apple Health):
+  Apple Health first; Garmin when it has more data points for that kind of value,
+  or a steps / calories total over 10% higher (Apple Health's copy of the day is
+  incomplete). Nothing is ever added together (`packages/shared/src/dedupe.ts`).
+  Otherwise Auto is Garmin, then Oura, then Apple Health / Health Connect.
+- Workouts: records of one session from different apps (overlapping times, or
+  identical but a time-zone step apart) show once; the others are marked
+  `garmin_activities.excluded`, and a linked logged workout moves to the shown
+  one. A session only one app has is always kept, as are spreadsheet imports.
+  Days stored before this rule are settled on connecting Garmin, or by saving
+  any "Which device for what" choice.
+- `npm run test:sources` checks the rules; `npm run test:garmin` runs them end
+  to end against a fake Garmin server and a temporary database.
 - Stress and Body Battery only exist on Garmin; temperature, SpO2 and Oura's
   readiness only on Oura, so those always come from that device.
 - Migration `0015_oura_sources.sql` adds `oura_connections`, `source_daily`

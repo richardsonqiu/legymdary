@@ -1,6 +1,6 @@
-import { foodTone, type HomeScores, type TodayResponse } from "@legymdary/shared";
-import { useRouter } from "expo-router";
-import { Pressable, View } from "react-native";
+import { foodTone, stepTone, type HomeScores, type TodayResponse } from "@legymdary/shared";
+import { useRouter, type Href } from "expo-router";
+import { Platform, Pressable, View } from "react-native";
 import { useTheme } from "../theme";
 import { Card, FactorChip, Logo, Pill, ScoreRing, Text, TickBar, toneWord, useTones } from "../ui";
 
@@ -64,15 +64,19 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
   const fuelColor =
     fuelTone === "wayOver" || fuelTone === "wayUnder" ? tones.rose : fuelTone === "over" || fuelTone === "under" ? tones.warn : fuelTone === "ok" ? tones.good : undefined;
   const steps = s?.steps ?? d.steps;
+  // A low count is normal early on; it is only flagged late in the day (see stepTone), as on the web.
+  const stepsPct = steps != null ? (steps / (s?.stepGoal ?? 8000)) * 100 : null;
+  const stepColor =
+    stepsPct == null ? undefined : { done: tones.good, ok: t.dark ? "#c4c4bf" : "#42423f", behind: tones.warn, farBehind: tones.rose }[stepTone(stepsPct, now.getHours() * 60 + now.getMinutes())];
   const r = s?.readiness ?? null;
   const hero = r ? r.score : fuelPct != null ? Math.min(100, Math.round(fuelPct)) : null;
   const empty = s?.noSleepLastNight
-    ? "No sleep recorded last night. Wear your watch or ring to bed for Readiness."
+    ? "No sleep recorded last night. Wear your watch to bed for Readiness."
     : s?.source === "sync" || d.wearable
-      ? "Shows after your watch or ring syncs a night of sleep."
+      ? "Shows after your watch syncs a night of sleep."
       : s?.source === "apple_upload"
         ? "Upload a fresh Apple Health export to see last night."
-        : "Connect Garmin or Oura, or sync Apple Health or Health Connect, to see your recovery here.";
+        : `Connect Garmin, or sync ${Platform.OS === "ios" ? "Apple Health" : "Health Connect"}, to see your recovery here.`;
 
   return (
     <View style={{ gap: 16 }}>
@@ -86,9 +90,11 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
         />
         <ScoreRing value={fuelPct} display={fuelPct == null ? "–" : `${Math.round(fuelPct)}%`} label="Food" color={fuelColor} onPress={() => router.navigate("/food")} />
         <ScoreRing
-          value={steps != null ? (steps / (s?.stepGoal ?? 8000)) * 100 : null}
+          value={stepsPct}
           display={steps == null ? "–" : steps >= 10000 ? `${Math.round(steps / 1000)}k` : `${(steps / 1000).toFixed(1)}k`}
           label="Steps"
+          color={stepColor}
+          onPress={() => router.navigate(s?.source === "none" ? ("/account" as Href) : "/insights")}
         />
         <ScoreRing value={s?.battery ?? null} label="Battery" onPress={() => router.navigate("/insights")} />
       </View>
@@ -96,7 +102,7 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
       <Card
         onPress={() => router.navigate(r ? "/insights" : "/food")}
         accessibilityLabel={r ? `Readiness ${r.score} of 100, ${r.label}` : "Today's food"}
-        style={{ borderRadius: 28, padding: 20 }}
+        style={{ borderRadius: 28, padding: 20, backgroundColor: t.dark ? "rgba(34,34,33,0.72)" : "rgba(255,255,255,0.78)" }}
       >
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
           <View>

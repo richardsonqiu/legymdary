@@ -27,8 +27,8 @@ export function noNightMessage(o: { date: string; today: string; lastNight: stri
         ({
           Garmin: "open Garmin Connect to sync your watch",
           Oura: "open the Oura app to sync your ring",
-          "Health Connect": "tap Sync now in One Up on your Android phone (Progress tab)",
-          "Apple Health": "tap Sync now in One Up on your iPhone (Progress tab)",
+          "Health Connect": "open One Up on your Android phone (or tap Sync now under Account, Health Connect)",
+          "Apple Health": "open One Up on your iPhone (or tap Sync now under Account, Apple Health)",
         })[src] ?? `sync ${src}`,
     );
     const steps = how.length > 1 ? `${how.slice(0, -1).join(", ")} or ${how[how.length - 1]}` : how[0];

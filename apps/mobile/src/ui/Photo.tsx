@@ -10,35 +10,42 @@ export const PHOTOS = {
   runner: require("../../assets/editorial/runner.jpg"),
   sleep: require("../../assets/editorial/sleep.jpg"),
   sunrise: require("../../assets/editorial/sunrise.jpg"),
+  mountains: require("../../assets/editorial/mountains.jpg"),
+  ocean: require("../../assets/editorial/ocean.jpg"),
+  evening: require("../../assets/editorial/evening.jpg"),
+  wall: require("../../assets/editorial/wall.jpg"),
+  shadows: require("../../assets/editorial/shadows.jpg"),
+  barbell: require("../../assets/editorial/barbell.jpg"),
+  kettlebells: require("../../assets/editorial/kettlebells.jpg"),
+  prep: require("../../assets/editorial/prep.jpg"),
+  stack: require("../../assets/editorial/stack.jpg"),
   blueberry: require("../../assets/editorial/blueberry.webp"),
   bowl: require("../../assets/editorial/bowl.webp"),
   coffee: require("../../assets/editorial/coffee.webp"),
   oats: require("../../assets/editorial/oats.webp"),
-  mountains: require("../../assets/editorial/mountains.jpg"),
-  ocean: require("../../assets/editorial/ocean.jpg"),
-  evening: require("../../assets/editorial/evening.jpg"),
 } satisfies Record<string, ImageSourcePropType>;
 export type PhotoName = keyof typeof PHOTOS;
 
 const PAPER = "#f5f5f0";
 
-/** rgba(r,g,b,a) becomes rgb + opacity: react-native-svg ignores the alpha inside stopColor once stopOpacity is set. */
-function stop(c: string): { color: string; opacity: number } {
-  if (c === "transparent") return { color: "#000000", opacity: 0 };
-  const m = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/.exec(c);
-  return m ? { color: `rgb(${m[1]},${m[2]},${m[3]})`, opacity: Number(m[4]) } : { color: c, opacity: 1 };
+/**
+ * react-native-svg's stopOpacity replaces any alpha in stopColor, so "rgba(â€¦,0.35)" would paint
+ * solid and hide the photo underneath. Split the colour and its alpha.
+ */
+function stop(color: string): { stopColor: string; stopOpacity: number } {
+  if (color === "transparent") return { stopColor: "#000000", stopOpacity: 0 };
+  const m = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/.exec(color);
+  return m ? { stopColor: `rgb(${m[1]},${m[2]},${m[3]})`, stopOpacity: Number(m[4]) } : { stopColor: color, stopOpacity: 1 };
 }
 
 /** A vertical gradient over its parent (react-native-svg, no extra package). */
 export function Fade({ from, to, id, stops = [0, 1] }: { from: string; to: string; id: string; stops?: [number, number] }) {
-  const a = stop(from);
-  const b = stop(to);
   return (
     <Svg style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none">
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset={stops[0]} stopColor={a.color} stopOpacity={a.opacity} />
-          <Stop offset={stops[1]} stopColor={b.color} stopOpacity={b.opacity} />
+          <Stop offset={stops[0]} {...(from === "transparent" ? { ...stop(to), stopOpacity: 0 } : stop(from))} />
+          <Stop offset={stops[1]} {...stop(to)} />
         </LinearGradient>
       </Defs>
       <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
