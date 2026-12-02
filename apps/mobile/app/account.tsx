@@ -86,11 +86,11 @@ export default function Account() {
       </Section>
 
       <Section title="Body scans">
-        <ConnectionRow icon="scale" title="InBody" status="Add scans on the website" onPress={() => openWeb("/stats#inbody")} />
+        <ConnectionRow icon="scale" title="InBody" status="Add scans. Open on web" onPress={() => openWeb("/stats#inbody")} />
       </Section>
 
       <Section title="Files">
-        <ConnectionRow icon="sheet" title="Import workouts from a spreadsheet" status="Opens the website" onPress={() => openWeb("/connect/import")} />
+        <ConnectionRow icon="sheet" title="Import workouts from a spreadsheet" status="Open on web" onPress={() => openWeb("/connect/import")} />
         <Card style={{ gap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Icon name="download" size={16} color={t.muted} />
@@ -148,6 +148,8 @@ function Sources({ c }: { c: ConnectionsResponse }) {
         note={phone ? undefined : ios ? "Apple Watch and iPhone data, synced from this phone" : "Data from your phone and watch apps"}
         onPress={() => router.push("/health" as Href)}
       />
+      <ConnectionRow icon="ring" title="Oura Ring" on={c.oura} status={c.oura ? "Connected. Open on web" : "Not connected. Open on web"} note="Set up and manage on the website" onPress={() => void Linking.openURL(`${API_URL}/oura`)} />
+      <ConnectionRow icon="sheet" title="All Garmin data" status="Open on web" note="Browse every day Garmin sent" onPress={() => void Linking.openURL(`${API_URL}/garmin/data`)} />
       {g && phone ? <Muted>{AUTO_RULE}</Muted> : <Muted>Wear a Garmin and use {ios ? "Apple Health" : "Health Connect"}? Connect both: nothing is counted twice.</Muted>}
     </View>
   );
