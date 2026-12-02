@@ -2,8 +2,9 @@ import { formatPretty, formatShort, kg } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { Platform, Pressable, View } from "react-native";
 import { deviceToday, useActiveWorkout, useActivities, useApi, useLastWorkouts, useRefreshAll, useTimeline, useToday } from "../../src/api/hooks";
-import { useConsistency } from "../../src/api/progress";
+import { useConsistency, useInsights, useMealRhythm, usePlan } from "../../src/api/progress";
 import { useAuth } from "../../src/auth";
+import { NudgeCard, RhythmReadyCard, ReviewBanner, SleepCard } from "../../src/home/Extras";
 import { Guide } from "../../src/home/Guide";
 import { HomeHeader, HomeScoresView } from "../../src/home/HomeTop";
 import { appHref } from "../../src/home/links";
@@ -31,7 +32,10 @@ export default function Home() {
   const last = useLastWorkouts(1);
   const activities = useActivities(30);
   const consistency = useConsistency();
-  const all = useRefreshAll([today, home, timeline, active, last, activities, consistency]);
+  const rhythm = useMealRhythm(deviceToday());
+  const insights = useInsights(null);
+  const plan = usePlan();
+  const all = useRefreshAll([today, home, timeline, active, last, activities, consistency, rhythm, insights, plan]);
 
   const d = today.data;
   const date = d?.date ?? deviceToday();
@@ -53,11 +57,20 @@ export default function Home() {
         {d ? <HomeScoresView d={d} /> : null}
       </QueryBoundary>
 
+      {rhythm.data && !rhythm.data.regularity.calibrating && rhythm.data.regularity.score != null ? (
+        <RhythmReadyCard label={rhythm.data.regularity.label} score={rhythm.data.regularity.score} action={rhythm.data.regularity.actions[0] ?? null} />
+      ) : null}
+
       {home.data?.recap ? <RecapBanner recap={home.data.recap} /> : null}
+
+      {insights.data?.sleepSummary ? <SleepCard s={insights.data.sleepSummary} /> : null}
 
       <Section title="Today so far" action="Full timeline →" onAction={() => router.push("/timeline" as Href)}>
         {timeline.data ? <TimelineList data={timeline.data} limit={3} /> : timeline.loading ? <SkeletonRows count={2} height={88} /> : null}
       </Section>
+
+      {plan.data ? <NudgeCard plan={plan.data} /> : null}
+      {plan.data ? <ReviewBanner plan={plan.data} /> : null}
 
       <StaleBanner error={home.hasData ? home.error : null} onRetry={all.refresh} />
       {home.data ? <Guide guide={home.data.guide} /> : home.loading ? <SkeletonRows count={1} height={260} /> : null}
@@ -96,7 +109,7 @@ export default function Home() {
       </Section>
 
       {prs.length > 0 ? (
-        <Section title="PRs this week" action="All PRs →" onAction={() => router.navigate({ pathname: "/progress", params: { tab: "prs" } } as unknown as Href)}>
+        <Section title="PRs hit this week" action="All PRs →" onAction={() => router.navigate({ pathname: "/progress", params: { tab: "prs" } } as unknown as Href)}>
           {prs.map((p) => (
             <View key={p.exerciseId} style={{ flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.card, paddingHorizontal: 12, paddingVertical: 10 }}>
               <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: t.border }}>
