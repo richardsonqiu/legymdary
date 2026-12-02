@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--", "-p", "3007"],
       "port": 3007
+    },
+    {
+      "name": "mobile-metro",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "start", "--workspace", "@legymdary/mobile", "--", "--port", "8081", "--clear"],
+      "port": 8081
     }
   ]
 }

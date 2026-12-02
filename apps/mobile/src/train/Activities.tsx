@@ -1,5 +1,6 @@
 import { formatShort, type ActivityDto } from "@legymdary/shared";
-import { View } from "react-native";
+import { useRouter } from "expo-router";
+import { Pressable, View } from "react-native";
 import { useActivities } from "../api/hooks";
 import { useTheme } from "../theme";
 import { EmptyState, QueryBoundary, Section, SkeletonRows, Text } from "../ui";
@@ -21,8 +22,9 @@ function line(a: ActivityDto): string {
 
 export function ActivityRow({ a }: { a: ActivityDto }) {
   const t = useTheme();
+  const router = useRouter();
   return (
-    <View accessible accessibilityLabel={`${a.name}, ${line(a)}`} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${a.name}, ${line(a)}`} onPress={() => router.push({ pathname: "/train/activity/[id]", params: { id: a.activityId } })} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: t.border, backgroundColor: t.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 })}>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontSize: 14, fontWeight: "500" }} numberOfLines={1}>
           {a.name}
@@ -37,7 +39,7 @@ export function ActivityRow({ a }: { a: ActivityDto }) {
           <Text style={{ fontSize: 11, color: t.muted2 }}> kcal</Text>
         </Text>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 

@@ -9,6 +9,10 @@ const LABELS: Record<string, string> = {
   BodyFat: "Body fat",
   ExerciseSession: "Workouts",
   Distance: "Distance",
+  HeartRate: "Heart rate",
+  HeartRateVariabilityRmssd: "HRV",
+  RespiratoryRate: "Breathing rate",
+  OxygenSaturation: "Blood oxygen",
 };
 
 export const healthTypeLabel = (recordType: string): string => LABELS[recordType] ?? recordType;

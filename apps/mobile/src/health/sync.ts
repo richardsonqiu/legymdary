@@ -19,7 +19,8 @@ const HISTORY_MAX_DAYS = 3650;
  * Bump when the reader starts reading something new (a data type, or workouts that an older build missed):
  * everyone who already connected gets their history imported again once, so nothing from before stays missing.
  */
-const READER_VERSION: Record<HealthSource, number> = { apple: 2, health_connect: 1 };
+// health_connect 2: heart rate, HRV, breathing, blood oxygen and exercise minutes, and full history with past-data access.
+const READER_VERSION: Record<HealthSource, number> = { apple: 2, health_connect: 2 };
 
 const key = (userId: string, source: HealthSource, name: string) => `legymdary.health.${userId.replace(/[^\w.-]/g, "_")}.${source}.${name}`;
 const get = (userId: string, source: HealthSource, name: string) => SecureStore.getItemAsync(key(userId, source, name)).catch(() => null);
@@ -69,14 +70,15 @@ const add = (a: Counts, b: Counts | null): Counts =>
 
 /**
  * Builds `sync` for one platform from its `read`.
- * - Apple Health, first time (or after READER_VERSION changes, or with `history`): imports all history, window by
- *   window. Progress is saved after each window, so an interrupted import carries on where it stopped.
+ * - When all history can be read (Apple Health always; Health Connect with "Access past data"), the first time,
+ *   after READER_VERSION changes, or with `history`: imports all history, window by window. Progress is saved
+ *   after each window, so an interrupted import carries on where it stopped.
+ * - Health Connect without past-data access: a READER_VERSION change re-reads the first-sync window once.
  * - Otherwise: reads from a little before the last sync.
  * The cursor moves only after every chunk was accepted, and not at all when the newest read returned nothing
  * (denied reads look empty, and moving on would skip that history).
  */
-export function makeSync(source: HealthSource, read: (from: string, to: string) => Promise<RawHealth>) {
-  const fullHistory = source === "apple";
+export function makeSync(source: HealthSource, read: (from: string, to: string) => Promise<RawHealth>, canReadHistory: () => Promise<boolean>) {
   const run = async (
     api: Pick<ApiClient, "syncHealthBatch">,
     userId: string,
@@ -86,6 +88,7 @@ export function makeSync(source: HealthSource, read: (from: string, to: string) 
     const today = localDate(started.toISOString());
     const version = String(READER_VERSION[source]);
     const doneVersion = await get(userId, source, "historyVersion");
+    const fullHistory = await canReadHistory().catch(() => false);
 
     if (fullHistory && (opts.history || doneVersion !== version)) {
       // Resume an interrupted import of this version; a requested re-import starts over.
@@ -114,10 +117,13 @@ export function makeSync(source: HealthSource, read: (from: string, to: string) 
       return { from: oldest, to: today, ...counts, empty: false };
     }
 
-    const { from, to } = syncWindow(opts.full ? null : await getLastSync(userId, source), started);
+    // A newer reader reads more types: read the first-sync window again once so recent days get them too.
+    const reread = opts.full || opts.history || doneVersion !== version;
+    const { from, to } = syncWindow(reread ? null : await getLastSync(userId, source), started);
     const got = await syncWindowOnce(api, source, read, from, to);
     if (!got) return { from, to, ...zero(), empty: true };
     await set(userId, source, "lastSync", started.toISOString());
+    await set(userId, source, "historyVersion", version);
     return { from, to, ...got, empty: false };
   };
 

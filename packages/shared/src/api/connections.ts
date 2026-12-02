@@ -15,6 +15,9 @@ export const garminStatusSchema = z.object({
   adjustForActivity: z.boolean(),
 });
 export type GarminStatusDto = z.infer<typeof garminStatusSchema>;
+/** GET /api/v1/garmin; connect and disconnect answer with it too. */
+export const garminStatusResponseSchema = z.object({ garmin: garminStatusSchema.nullable() });
+export type GarminStatusResponse = z.infer<typeof garminStatusResponseSchema>;
 
 export const syncSummarySchema = z.object({
   ok: z.boolean(),

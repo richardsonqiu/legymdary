@@ -1,6 +1,6 @@
 import { ApiClientError } from "@legymdary/shared";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { Button, Card, Logo, Text, TextField } from "../src/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../src/auth";
@@ -10,7 +10,10 @@ import { useTheme } from "../src/theme";
 export default function Login() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { signIn, signInWithGoogle } = useAuth();
+  const { signIn, signUp, signInWithGoogle } = useAuth();
+  // Like the web LoginForm: one screen to sign in or create an account.
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const signingUp = mode === "signup";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,10 +21,12 @@ export default function Login() {
 
   async function submit() {
     if (busy || !email.trim() || !password) return;
+    if (signingUp && password.length < 8) return setError("Password must be at least 8 characters.");
     setBusy(true);
     setError(null);
     try {
-      await signIn(email.trim(), password);
+      if (signingUp) await signUp(email.trim(), password);
+      else await signIn(email.trim(), password);
     } catch (e) {
       setError(e instanceof ApiClientError ? e.message : "Something went wrong. Try again.");
       setBusy(false);
@@ -62,9 +67,9 @@ export default function Login() {
           <View style={{ marginBottom: 24, alignItems: "center" }}>
             <Logo size={36} />
             <Text accessibilityRole="header" style={{ marginTop: 16, fontSize: 24, fontWeight: "600", letterSpacing: -0.4, color: t.text }}>
-              Welcome back
+              {signingUp ? "Create your account" : "Welcome back"}
             </Text>
-            <Text style={{ marginTop: 4, fontSize: 14, color: t.muted2 }}>Sign in to your gym diary.</Text>
+            <Text style={{ marginTop: 4, fontSize: 14, color: t.muted2 }}>{signingUp ? "Start tracking your workouts." : "Sign in to your gym diary."}</Text>
           </View>
 
           <Card style={{ gap: 16 }}>
@@ -92,10 +97,10 @@ export default function Login() {
               />
               <TextField
                 label="Password"
-                placeholder="••••••••"
+                placeholder={signingUp ? "At least 8 characters" : "••••••••"}
                 secureTextEntry
-                autoComplete="current-password"
-                textContentType="password"
+                autoComplete={signingUp ? "new-password" : "current-password"}
+                textContentType={signingUp ? "newPassword" : "password"}
                 value={password}
                 onChangeText={setPassword}
                 onSubmitEditing={submit}
@@ -105,9 +110,22 @@ export default function Login() {
                   {error}
                 </Text>
               ) : null}
-              <Button title="Sign in" loading={busy} disabled={!email.trim() || !password} onPress={submit} />
+              <Button title={signingUp ? "Create account" : "Sign in"} loading={busy} disabled={!email.trim() || !password} onPress={submit} />
             </View>
           </Card>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setMode(signingUp ? "signin" : "signup");
+              setError(null);
+            }}
+            style={{ marginTop: 16, minHeight: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <Text style={{ fontSize: 14, color: t.muted2 }}>
+              {signingUp ? "Already have an account? " : "Don't have an account? "}
+              <Text style={{ fontSize: 14, fontWeight: "600", color: t.text }}>{signingUp ? "Sign in" : "Create one"}</Text>
+            </Text>
+          </Pressable>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -2,10 +2,12 @@ import { okResponseSchema, type OkResponse } from "./food";
 import type { Requester } from "./progress-client";
 import {
   activitiesResponseSchema,
+  activityDetailResponseSchema,
   prsResponseSchema,
   workoutIdResponseSchema,
   workoutResponseSchema,
   type ActivitiesResponse,
+  type ActivityDetailResponse,
   type PrsResponse,
   type SaveTemplateRequest,
   type TrainingDaysRequest,
@@ -26,5 +28,7 @@ export function trainingMethods(request: Requester) {
     prs: (): Promise<PrsResponse> => request("GET", "/api/v1/prs", prsResponseSchema),
     /** Synced watch / Apple Health / Health Connect workouts, newest first. */
     activities: (days = 30): Promise<ActivitiesResponse> => request("GET", `/api/v1/activities?days=${days}`, activitiesResponseSchema),
+    /** One synced workout in detail (heart-rate zones, splits, training effect...). */
+    activity: (id: string): Promise<ActivityDetailResponse> => request("GET", `/api/v1/activities/${encodeURIComponent(id)}`, activityDetailResponseSchema),
   };
 }

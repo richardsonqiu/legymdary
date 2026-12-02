@@ -1,9 +1,10 @@
-import { EQUIPMENT, MUSCLE_GROUPS } from "@legymdary/shared";
+import { EQUIPMENT, MUSCLE_GROUPS, type ExerciseDto } from "@legymdary/shared";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useExercises, useMutation, useWorkoutActions } from "../api/hooks";
 import { useTheme } from "../theme";
-import { Button, Card, QueryBoundary, Segmented, SkeletonRows, Text, TextField } from "../ui";
+import { Button, Card, Icon, QueryBoundary, Segmented, SkeletonRows, Text, TextField } from "../ui";
+import { HowTo } from "./HowTo";
 
 /** The web's exercise library: search, filter by muscle, add your own. */
 export function Exercises() {
@@ -14,6 +15,7 @@ export function Exercises() {
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [open, setOpen] = useState<ExerciseDto | null>(null);
   const [name, setName] = useState("");
   const [group, setGroup] = useState<string>(MUSCLE_GROUPS[0]);
   const [equipment, setEquipment] = useState<string>(EQUIPMENT[0]);
@@ -85,19 +87,29 @@ export function Exercises() {
           ) : (
             <View style={{ borderWidth: 1, borderColor: t.border, borderRadius: 16, overflow: "hidden", backgroundColor: t.card }}>
               {list.map((e, i) => (
-                <View key={e.id} style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 6, borderTopWidth: i ? 1 : 0, borderTopColor: t.border }}>
-                  <Text style={{ fontSize: 14, fontWeight: "500" }}>{e.name}</Text>
+                <Pressable
+                  key={e.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${e.name}, how to`}
+                  onPress={() => setOpen(e)}
+                  style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 12, gap: 6, borderTopWidth: i ? 1 : 0, borderTopColor: t.border, opacity: pressed ? 0.7 : 1 })}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <Text style={{ flex: 1, fontSize: 14, fontWeight: "500" }}>{e.name}</Text>
+                    <Icon name="info" size={16} color={t.muted2} />
+                  </View>
                   <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
                     {tag(e.muscleGroup)}
                     {tag(e.equipment)}
                     {e.isCustom ? tag("custom") : null}
                   </View>
-                </View>
+                </Pressable>
               ))}
             </View>
           )}
         </QueryBoundary>
       )}
+      <HowTo exercise={open} onClose={() => setOpen(null)} />
     </>
   );
 }

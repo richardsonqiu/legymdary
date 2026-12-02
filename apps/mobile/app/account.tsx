@@ -1,10 +1,11 @@
 import { AUTO_RULE, CATEGORIES, CATEGORY_INFO, DEVICE_LABEL, formatPretty, type ConnectionsResponse, type Device } from "@legymdary/shared";
 import { File, Paths } from "expo-file-system";
 import { useRouter, type Href } from "expo-router";
-import { Linking, Platform, Pressable, Share, View } from "react-native";
+import * as Sharing from "expo-sharing";
+import { Linking, Platform, Pressable, View } from "react-native";
 import { ago, BackRow, ConnectionRow, Muted } from "../src/account/ui";
 import { useConnections } from "../src/api/account";
-import { invalidate, useMutation, useRefreshAll } from "../src/api/hooks";
+import { deviceToday, invalidate, useMutation, useRefreshAll } from "../src/api/hooks";
 import { API_URL, useAuth } from "../src/auth";
 import { useTheme, useThemeChoice, type ThemeChoice } from "../src/theme";
 import { Button, Card, Icon, QueryBoundary, Screen, Section, SkeletonRows, SubTabs, Text, confirm } from "../src/ui";
@@ -26,7 +27,7 @@ const EXPORTS = [
 export default function Account() {
   const router = useRouter();
   const t = useTheme();
-  const { user, signOut, fetchText } = useAuth();
+  const { api, user, signOut } = useAuth();
   const { choice, setChoice } = useThemeChoice();
   const { run, isBusy } = useMutation();
   const q = useConnections();
@@ -34,16 +35,16 @@ export default function Account() {
   const c = q.data;
   const initial = (user?.name || user?.email || "?").charAt(0).toUpperCase();
 
-  const exportCsv = (type: string) =>
+  const exportCsv = (type: (typeof EXPORTS)[number][0]) =>
     run(
       `export-${type}`,
       async () => {
-        const csv = await fetchText(`/api/export?type=${type}`);
-        const file = new File(Paths.cache, `one-up-${type}.csv`);
-        file.create({ overwrite: true });
-        file.write(csv);
-        // iOS shares the file itself (Files, Mail, AirDrop); Android's share sheet takes text.
-        await Share.share(Platform.OS === "ios" ? { url: file.uri } : { message: csv });
+        const { uri, headers } = await api.exportCsv(type);
+        const file = new File(Paths.cache, `one-up-${type}-${deviceToday()}.csv`);
+        const saved = await File.downloadFileAsync(uri, file, { headers, idempotent: true });
+        if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing isn't available on this device.");
+        // The share sheet saves to Files / Drive or sends it to another app.
+        await Sharing.shareAsync(saved.uri, { mimeType: "text/csv", dialogTitle: "Save or share your export", UTI: "public.comma-separated-values-text" });
       },
       "Couldn't export",
     );

@@ -5,6 +5,7 @@ export * from "./Card";
 export * from "./confirm";
 export * from "./Inputs";
 export * from "./LineChart";
+export * from "./BarChart";
 export * from "./ListRow";
 export * from "./MacroSummary";
 export * from "./NumberStepper";

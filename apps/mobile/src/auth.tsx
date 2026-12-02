@@ -18,10 +18,10 @@ type AuthState = {
   retry: () => Promise<void>;
   api: ReturnType<typeof createApiClient>;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Creates an email + password account and signs in. */
+  signUp: (email: string, password: string) => Promise<void>;
   signInWithGoogle: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
-  /** A signed GET that returns text (CSV exports, which are not JSON). */
-  fetchText: (path: string) => Promise<string>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -90,6 +90,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [api],
   );
 
+  const signUp = useCallback(
+    async (email: string, password: string) => {
+      const res = await api.signUp({ email, password, deviceName: "One Up app" });
+      await SecureStore.setItemAsync(TOKEN_KEY, res.token);
+      token.current = res.token;
+      setUser(res.user);
+    },
+    [api],
+  );
+
   const signInWithGoogle = useCallback(
     async (idToken: string) => {
       const res = await api.googleLogin({ idToken, deviceName: "One Up app" });
@@ -110,15 +120,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clear();
   }, [api, clear]);
 
-  const fetchText = useCallback(async (path: string) => {
-    const res = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token.current}`, "X-Timezone": deviceTimeZone() } });
-    if (!res.ok) throw new Error(`Request failed (${res.status})`);
-    return res.text();
-  }, []);
-
   const value = useMemo(
-    () => ({ ready, user, offline, retry: restore, api, signIn, signInWithGoogle, signOut, fetchText }),
-    [ready, user, offline, restore, api, signIn, signInWithGoogle, signOut, fetchText],
+    () => ({ ready, user, offline, retry: restore, api, signIn, signUp, signInWithGoogle, signOut }),
+    [ready, user, offline, restore, api, signIn, signUp, signInWithGoogle, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -8,8 +8,8 @@ import { useSyncExternalStore } from "react";
 export const REST_PRESETS = [60, 90, 120, 180];
 export type RestState = { duration: number; endAt: number | null };
 
-const DURATION_KEY = "oneup.rest.duration";
-const END_KEY = "oneup.rest.endAt";
+const DURATION_KEY = "legymdary.rest.duration";
+const END_KEY = "legymdary.rest.endAt";
 
 let state: RestState = { duration: 90, endAt: null };
 const listeners = new Set<() => void>();

@@ -4,13 +4,21 @@ import { errorMessage, invalidate, useMutation } from "../api/hooks";
 import { useAuth } from "../auth";
 import { Button, Card, StaleBanner, Text, confirm, useToast } from "../ui";
 import { formatPretty } from "@legymdary/shared";
-import { getPermissionState, healthName, missingPermissions, requestPermissions, sync, type PermissionState } from "./health";
+import { canReadHistory, getPermissionState, healthName, missingPermissions, requestPermissions, sync, type PermissionState } from "./health";
 import { getLastSync } from "./sync";
 
 const SOURCE = Platform.OS === "ios" ? "apple" : "health_connect";
-/** Apple Health keeps years of data and is imported in full; Health Connect only keeps about 30 days. */
-const FULL_HISTORY = Platform.OS === "ios";
-const RESYNC_LABEL = FULL_HISTORY ? "Re-import all history" : "Resync last 30 days";
+/** Apple Health is imported in full; Health Connect too when "Access past data" is allowed, else about 30 days. */
+const resyncLabel = (fullHistory: boolean) => (fullHistory ? "Re-import all history" : "Resync last 30 days");
+/** Health Connect's own permission screen on Android; the app's settings on iOS. */
+function openHealthSettings() {
+  if (Platform.OS !== "android") return void Linking.openSettings();
+  try {
+    (require("react-native-health-connect") as typeof import("react-native-health-connect")).openHealthConnectSettings();
+  } catch {
+    void Linking.openSettings();
+  }
+}
 const HEALTH_CONNECT_STORE = "market://details?id=com.google.android.apps.healthdata";
 const HEALTH_CONNECT_WEB = "https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata";
 
@@ -29,6 +37,7 @@ export function HealthSection() {
   const [state, setState] = useState<PermissionState | null>(null);
   const [last, setLast] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
+  const [fullHistory, setFullHistory] = useState(Platform.OS === "ios");
   const [denied, setDenied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const userId = user?.id != null ? String(user.id) : null;
@@ -42,6 +51,7 @@ export function HealthSection() {
       const s = await getPermissionState();
       setState(s);
       setMissing(s === "granted" ? await missingPermissions() : []);
+      if (s === "granted") setFullHistory(await canReadHistory());
       if (userId) setLast(await getLastSync(userId, SOURCE));
     } catch (e) {
       setState("unavailable");
@@ -61,14 +71,14 @@ export function HealthSection() {
       setError(null);
       try {
         const r = await sync(api, userId, {
-          full: key === "resync" && !FULL_HISTORY,
-          history: key === "resync" && FULL_HISTORY,
+          full: key === "resync" && !fullHistory,
+          history: key === "resync" && fullHistory,
           onProgress: (p) => setProgress(`Importing your history: back to ${formatPretty(p.from)}${p.workouts ? ` · ${p.workouts} workouts so far` : ""}`),
         });
         if (r.empty) {
           // Denied HealthKit reads come back empty, so an empty read is shown as a likely denial.
           setDenied(true);
-          setError(`No health data was found. If you did not allow access, turn it on in ${Platform.OS === "ios" ? "Settings > Health > Data Access" : "Health Connect"}, then tap "${RESYNC_LABEL}".`);
+          setError(`No health data was found. If you did not allow access, turn it on in ${Platform.OS === "ios" ? "Settings > Health > Data Access" : "Health Connect"}, then tap "${resyncLabel(fullHistory)}".`);
         } else {
           setDenied(false);
           invalidate(); // Home, Progress and Food read what was just stored
@@ -85,7 +95,7 @@ export function HealthSection() {
   const connect = async () => {
     const ok = await confirm({
       title: `Connect ${healthName}?`,
-      message: "One Up reads steps, calories, resting heart rate, sleep, weight, body fat and workouts, and sends them to your account. It never writes to your health data.",
+      message: "One Up reads steps, calories, workouts, sleep, heart rate, resting heart rate, HRV, breathing rate, blood oxygen, weight and body fat, and sends them to your account. It never writes to your health data.",
       confirmText: "Continue",
     });
     if (!ok) return;
@@ -109,6 +119,18 @@ export function HealthSection() {
     if (allowed) await runSync("sync");
   };
 
+  /** Opens the permission screen again for the types still switched off (and past data). */
+  const allowMore = () =>
+    run("allow", async () => {
+      setError(null);
+      try {
+        await requestPermissions();
+      } catch (e) {
+        setError(errorMessage(e));
+      }
+      await refresh();
+    });
+
   const install = () => Linking.openURL(HEALTH_CONNECT_STORE).catch(() => Linking.openURL(HEALTH_CONNECT_WEB));
 
   return (
@@ -123,6 +145,11 @@ export function HealthSection() {
         {syncing ? (
           <Text variant="label" tone="info" accessibilityLiveRegion="polite">
             {progress ?? "Syncing..."}
+          </Text>
+        ) : null}
+        {state === "granted" && Platform.OS === "android" && !fullHistory ? (
+          <Text variant="caption" tone="muted">
+            Only the last 30 days can be read. To import older data, allow "Access past data" for One Up in Health Connect.
           </Text>
         ) : null}
         {state === "granted" && missing.length > 0 ? (
@@ -140,11 +167,14 @@ export function HealthSection() {
           />
         ) : null}
         {state === "needs_install" ? <Button title="Install or update Health Connect" onPress={() => void install()} /> : null}
-        {denied || missing.length > 0 ? <Button title="Open settings" variant="ghost" onPress={() => void Linking.openSettings()} /> : null}
+        {state === "granted" && Platform.OS === "android" && (missing.length > 0 || !fullHistory) ? (
+          <Button title="Allow the rest" variant="secondary" loading={isBusy("allow")} disabled={syncing} onPress={() => void allowMore()} />
+        ) : null}
+        {denied || missing.length > 0 || (state === "granted" && !fullHistory) ? <Button title={Platform.OS === "android" ? "Open Health Connect" : "Open settings"} variant="ghost" onPress={openHealthSettings} /> : null}
         {state === "granted" ? (
           <>
             <Button title={syncing ? "Syncing..." : "Sync now"} variant="secondary" onPress={() => void runSync("sync")} loading={isBusy("sync")} disabled={syncing} accessibilityLabel={syncing ? "Syncing" : "Sync now"} />
-            <Button title={RESYNC_LABEL} variant="ghost" onPress={() => void runSync("resync")} loading={isBusy("resync")} disabled={syncing} />
+            <Button title={resyncLabel(fullHistory)} variant="ghost" onPress={() => void runSync("resync")} loading={isBusy("resync")} disabled={syncing} />
           </>
         ) : null}
       </Card>
