@@ -1,6 +1,6 @@
 import Svg, { Path } from "react-native-svg";
 
-/** The web app's line icons (components/icons.tsx), same 24×24 paths and 1.75 stroke. */
+/** The web app's line icons (components/icons.tsx), same 24Ã—24 paths and 1.75 stroke. */
 const PATHS = {
   home: ["M3 10.5 12 3l9 7.5", "M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"],
   train: ["M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"],
@@ -42,6 +42,15 @@ const PATHS = {
   arrowUp: ["M12 19V5M6 11l6-6 6 6"],
   target: ["M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17", "M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10", "M12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3"],
   halfMoon: ["M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14", "M12 5v14a7 7 0 0 0 0-14Z"],
+  chevronDown: ["m6 10 6 6 6-6"],
+  chevronUp: ["m6 14 6-6 6 6"],
+  ruler: ["M4 8h16a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 20 16H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 8Z", "M7 8v3M11 8v4M15 8v3M19 8v4"],
+  arrowLeft: ["M19 12H5M11 6l-6 6 6 6"],
+  pin: ["M9 4h6l-1 6 3 3v1H7v-1l3-3-1-6Z", "M12 14v6"],
+  share: ["M12 3v12", "m7 8 5-5 5 5", "M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"],
+  ring: ["M4.5 13a7.5 6.5 0 1 0 15 0a7.5 6.5 0 1 0-15 0", "M7.5 13a4.5 3.8 0 1 0 9 0a4.5 3.8 0 1 0-9 0", "M9.5 6.8 10.5 4.5h3l1 2.3"],
+  lock: ["M7.5 10.5h9a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18v-5a2.5 2.5 0 0 1 2.5-2.5Z", "M8 10.5V8a4 4 0 0 1 8 0v2.5"],
+  wave: ["M3 14c2.5 0 2.5-5 5-5s2.5 7 5 7 2.5-9 5-9c1.3 0 2 1 3 2"],
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -19,13 +19,17 @@ export const PHOTOS = {
   kettlebells: require("../../assets/editorial/kettlebells.jpg"),
   prep: require("../../assets/editorial/prep.jpg"),
   stack: require("../../assets/editorial/stack.jpg"),
+  blueberry: require("../../assets/editorial/blueberry.webp"),
+  bowl: require("../../assets/editorial/bowl.webp"),
+  coffee: require("../../assets/editorial/coffee.webp"),
+  oats: require("../../assets/editorial/oats.webp"),
 } satisfies Record<string, ImageSourcePropType>;
 export type PhotoName = keyof typeof PHOTOS;
 
 const PAPER = "#f5f5f0";
 
 /**
- * react-native-svg's stopOpacity replaces any alpha in stopColor, so "rgba(…,0.35)" would paint
+ * react-native-svg's stopOpacity replaces any alpha in stopColor, so "rgba(â€¦,0.35)" would paint
  * solid and hide the photo underneath. Split the colour and its alpha.
  */
 function stop(color: string): { stopColor: string; stopOpacity: number } {
