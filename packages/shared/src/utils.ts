@@ -87,6 +87,15 @@ export function formatMedium(s: string): string {
   return format(parseISO(s), "d MMM yyyy");
 }
 
+/** formatMedium that shows the stored text when it is not a date, so one odd row cannot stop a whole list from drawing. */
+export function formatMediumSafe(s: string): string {
+  try {
+    return formatMedium(s);
+  } catch {
+    return s || "no date";
+  }
+}
+
 export function formatShort(s: string): string {
   return format(parseISO(s), "d MMM");
 }

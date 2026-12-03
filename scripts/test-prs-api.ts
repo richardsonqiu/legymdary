@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/prs against a THROWAWAY local SQLite file seeded with messy, large data,
- * then the phone's schema parse and the row formatting the PRs screen does.
+ * GET /api/v1/prs against a THROWAWAY local SQLite file seeded with messy data, the phone's schema parse,
+ * the date guard, and the client's request timeout. Set PRS_BENCH_SETS=200000 to time a large history.
  *
  *   npx.cmd tsx --import ./scripts/api-smoke-preload.mjs scripts/test-prs-api.ts
  */
@@ -20,33 +20,34 @@ async function main() {
   const schema = await import("@/db/schema");
   const { migrate } = await import("drizzle-orm/libsql/migrator");
   await migrate(db, { migrationsFolder: "./drizzle" });
-  const { prsResponseSchema, formatMedium, kg } = await import("../packages/shared/src/index");
-
+  const { prsResponseSchema, formatMedium, formatMediumSafe, kg, createApiClient, ApiClientError } = await import("../packages/shared/src/index");
 
   const userId = "prs-user";
   await db.insert(schema.users).values({ id: userId, email: "prs@example.com", name: "Prs" });
-  const names = ["Bench Press", "Squat", "Pull-up (bodyweight)", "Plank (time)", "Ünïcödé 💪 curl", "x".repeat(300), "Row\n\"quoted\" <b>"];
+  const names = ["Bench Press", "Squat", "Pull-up (bodyweight)", "Plank (time)", "\u00dcn\u00efc\u00f6d\u00e9 \u{1F4AA} curl", "x".repeat(300), 'Row\n"quoted" <b>'];
   const exIds: number[] = [];
   for (const n of names) {
     const [e] = await db.insert(schema.exercises).values({ name: n, muscleGroup: "Back", equipment: "Bodyweight" }).returning();
     exIds.push(e.id);
   }
-  const dates = ["2026-01-05", "2026-02-10T09:30:00Z", "2026-03-15", "14/03/2026"];
-  for (let i = 0; i < 400; i++) {
-    const [w] = await db.insert(schema.workouts).values({ userId, name: `W${i}`, date: dates[i % 4] }).returning();
-    for (const [k, exId] of exIds.entries()) {
-      const [we] = await db.insert(schema.workoutExercises).values({ workoutId: w.id, exerciseId: exId, position: k }).returning();
-      const sets = [
-        { reps: 8, weight: 60.25 + (i % 7) },
-        { reps: 0, weight: 0 }, // time-only / skipped
-        { reps: 15, weight: 0 }, // bodyweight reps
-        { reps: 5, weight: -20 }, // assisted
-        { reps: 1, weight: 100.5 },
-        { reps: 12, weight: 1e9 }, // absurd typo
-      ];
-      await db.insert(schema.sets).values(sets.map((s, p) => ({ workoutExerciseId: we.id, ...s, position: p, isWarmup: p === 0 && k === 0 })));
-    }
+  const sets = [
+    { reps: 8, weight: 60.25 },
+    { reps: 0, weight: 0 }, // time-only / skipped
+    { reps: 15, weight: 0 }, // bodyweight reps
+    { reps: 5, weight: -20 }, // assisted
+    { reps: 1, weight: 100.5 },
+    { reps: 12, weight: 1e9 }, // absurd typo
+  ];
+  const bench = Number(process.env.PRS_BENCH_SETS) || 0;
+  const workoutCount = bench ? Math.ceil(bench / (exIds.length * sets.length)) : 400;
+  for (let i = 0; i < workoutCount; i++) {
+    const day = new Date(Date.UTC(2021, 0, 1) + (i % 1800) * 86_400_000).toISOString().slice(0, 10);
+    // Every 5th workout is a watch-linked one (Garmin activity id), like the owner's.
+    const [w] = await db.insert(schema.workouts).values({ userId, name: `W${i}`, date: day, garminActivityId: i % 5 === 0 ? `g${i}` : null }).returning();
+    const wes = await db.insert(schema.workoutExercises).values(exIds.map((exerciseId, position) => ({ workoutId: w.id, exerciseId, position }))).returning();
+    await db.insert(schema.sets).values(wes.flatMap((we) => sets.map((s, p) => ({ workoutExerciseId: we.id, ...s, weight: s.weight === 60.25 ? 60.25 + (i % 7) : s.weight, position: p, isWarmup: p === 0 }))));
   }
+
   const { createApiToken } = await import("@/lib/api-token");
   const { token } = await createApiToken(userId, "prs");
   const h = { "x-timezone": "Asia/Singapore", authorization: `Bearer ${token}` };
@@ -56,24 +57,47 @@ async function main() {
   const res = await GET(new Request("http://localhost/api/v1/prs", { headers: h }), {} as never);
   const ms = Date.now() - t0;
   const json = await res.json();
-  console.log(`status ${res.status}, ${ms} ms, ${JSON.stringify(json).length} bytes`);
+  const nSets = workoutCount * exIds.length * sets.length;
+  console.log(`status ${res.status}, ${nSets} sets, ${ms} ms, ${JSON.stringify(json).length} bytes`);
   assert.equal(res.status, 200);
+  if (bench) return;
 
   const parsed = prsResponseSchema.safeParse(json);
-  if (!parsed.success) console.log("SCHEMA FAIL", JSON.stringify(parsed.error.issues.slice(0, 3)));
   assert.ok(parsed.success, "schema parse");
-  // Real imports can hold a non-ISO workout date. formatMedium throws on it, so apps/mobile/src/progress/Prs.tsx guards it.
-  let bad = 0;
-  for (const p of parsed.data.prs) {
-    assert.doesNotThrow(() => `${kg(p.weight)} ${p.reps} ${kg(p.e1rm)}`, `row ${p.exerciseName.slice(0, 20)}`);
-    try {
-      formatMedium(p.date);
-    } catch {
-      bad++;
-    }
-  }
-  console.log(`rows ${parsed.data.prs.length}, rows whose date formatMedium rejects: ${bad}`);
-  assert.ok(bad > 0, "seed should include an unformattable date");
+  for (const p of parsed.data.prs) assert.doesNotThrow(() => `${kg(p.weight)} ${p.reps} ${kg(p.e1rm)}`, `row ${p.exerciseName.slice(0, 20)}`);
+
+  // One bad date among good rows: only that row falls back to its stored text, the rest format normally.
+  const rows = [...parsed.data.prs.slice(0, 3).map((p) => p.date), "14/03/2026", ""];
+  assert.throws(() => formatMedium("14/03/2026"));
+  assert.deepEqual(rows.map(formatMediumSafe).slice(3), ["14/03/2026", "no date"]);
+  assert.equal(formatMediumSafe(rows[0]), formatMedium(rows[0]));
+
+  // Zod failure: names the path, code and expected/received type, never the value.
+  const secret = "SECRET-VALUE-123";
+  const bad = createApiClient({
+    baseUrl: "http://x",
+    getToken: () => token,
+    timeZone: () => "UTC",
+    fetch: async () => ({ status: 200, ok: true, json: async () => ({ prs: [{ exerciseId: 1, exerciseName: secret, weight: null }] }) }),
+  });
+  const err = await bad.prs().then(() => null, (e: unknown) => e);
+  assert.ok(err instanceof ApiClientError);
+  console.log(err.message);
+  assert.match(err.message, /prs\.0\./);
+  assert.match(err.message, /invalid_type/);
+  assert.ok(!err.message.includes(secret));
+
+  // A request that never answers rejects with a message the Retry screen shows. A slow route gets the long deadline.
+  const hang = createApiClient({ baseUrl: "http://x", getToken: () => token, timeZone: () => "UTC", fetch: () => new Promise(() => {}) });
+  const realSetTimeout = globalThis.setTimeout;
+  const waits: number[] = [];
+  globalThis.setTimeout = ((fn: () => void, wait?: number) => (waits.push(wait ?? 0), realSetTimeout(fn, 0))) as typeof setTimeout;
+  const t1 = await hang.prs().then(() => null, (e: unknown) => e);
+  const t2 = await hang.analyzeMeal({ text: "x" } as never).then(() => null, (e: unknown) => e);
+  globalThis.setTimeout = realSetTimeout;
+  assert.ok(t1 instanceof ApiClientError && /took too long/.test(t1.message), "timeout message");
+  assert.ok(t2 instanceof ApiClientError && /took too long/.test(t2.message), "timeout message (slow route)");
+  assert.deepEqual(waits, [20_000, 120_000]);
   console.log("ok");
 }
 
