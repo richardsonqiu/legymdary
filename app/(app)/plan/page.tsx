@@ -87,7 +87,7 @@ export default async function PlanPage() {
           className="-mt-3 block rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100"
         >
           Your weight is from {formatMedium(body.weightDate!)}, {staleDays} days ago. Weigh in or add a new scan so the plan
-          starts from today&apos;s numbers â†’
+          starts from today&apos;s numbers →
         </Link>
       )}
 
@@ -113,8 +113,8 @@ export default async function PlanPage() {
                 label={directionLabel}
                 value={
                   plan.direction === "maintain"
-                    ? "â€“"
-                    : `${plan.direction === "lose" ? "âˆ’" : "+"}${kg(plan.effectiveWeeklyRate)} kg`
+                    ? "–"
+                    : `${plan.direction === "lose" ? "−" : "+"}${kg(plan.effectiveWeeklyRate)} kg`
                 }
                 sub={plan.direction === "maintain" ? "no weight goal set" : "per week"}
               />
@@ -134,19 +134,19 @@ export default async function PlanPage() {
             />
             <Card className="space-y-1.5 text-sm">
               {latestScan?.bmr != null && (
-                <Row label={`BMR Â· measured (InBody, ${formatShort(latestScan.date)})`} value={`${Math.round(latestScan.bmr).toLocaleString("en-US")} kcal`} />
+                <Row label={`BMR · measured (InBody, ${formatShort(latestScan.date)})`} value={`${Math.round(latestScan.bmr).toLocaleString("en-US")} kcal`} />
               )}
               {body.weight != null && (
                 <Row
                   label="Current"
-                  value={`${kg(body.weight)} kg${body.bodyFat != null ? ` Â· ${kg(body.bodyFat)}%` : ""}`}
+                  value={`${kg(body.weight)} kg${body.bodyFat != null ? ` · ${kg(body.bodyFat)}%` : ""}`}
                 />
               )}
               {plan.goalWeight != null && (
                 <Row
                   label="Goal"
                   value={`${kg(plan.goalWeight)} kg${
-                    goals?.targetBodyFat != null ? ` Â· ${kg(goals.targetBodyFat)}%` : ""
+                    goals?.targetBodyFat != null ? ` · ${kg(goals.targetBodyFat)}%` : ""
                   }`}
                 />
               )}
@@ -199,13 +199,13 @@ export default async function PlanPage() {
           <Card className="space-y-1.5 text-sm">
             {avgIntake != null && (
               <Row
-                label={`Avg intake Â· last ${logged.length} logged day${logged.length > 1 ? "s" : ""}`}
+                label={`Avg intake · last ${logged.length} logged day${logged.length > 1 ? "s" : ""}`}
                 value={`${avgIntake.toLocaleString("en-US")} kcal (${avgIntake - plan.calorieTarget >= 0 ? "+" : ""}${avgIntake - plan.calorieTarget})`}
               />
             )}
             {trend != null && (
               <Row
-                label="Weight trend Â· 4 weeks"
+                label="Weight trend · 4 weeks"
                 value={`${trend >= 0 ? "+" : ""}${kg(trend)} kg / week`}
               />
             )}
@@ -284,6 +284,7 @@ function Notes({
     </ul>
   );
 }
+
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
@@ -306,7 +307,7 @@ function MacroTile({
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3">
       <div className="text-[11px] uppercase tracking-wide text-zinc-500">{label}</div>
       <div className={`mt-1 text-xl font-semibold tabular-nums ${color}`}>
-        {value ?? "â€“"}
+        {value ?? "–"}
         <span className="ml-0.5 text-xs font-normal text-zinc-500">g</span>
       </div>
     </div>

@@ -40,7 +40,8 @@ export function planNotes(plan: PlanNoteFields, goals: { targetWeight: number | 
           : "."),
     );
   }
-  if (goals?.targetBodyFat != null && plan.leanMass == null) {
+  if (goals?.targetBodyFat != null && plan.leanMass === null) {
+    // `=== null`, not undefined: an older server leaves leanMass out, and that must not read as "no body fat logged".
     notes.push("Log your body fat % on the Progress tab to connect your body-fat goal to a target weight.");
   }
   if (plan.targetDatePassed) notes.push("Your goal date has passed. Pick a new pace or date below.");
