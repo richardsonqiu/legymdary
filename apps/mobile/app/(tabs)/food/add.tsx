@@ -14,12 +14,11 @@ import { useEffect, useRef, useState } from "react";
 import { Image, View } from "react-native";
 import { deviceToday, errorMessage, useFoodActions, useMutation } from "../../../src/api/hooks";
 import { useAuth, deviceTimeZone } from "../../../src/auth";
-import { ItemExplanation } from "../../../src/food/ItemExplanation";
 import { BandBadge, MEAL_LABEL } from "../../../src/food/MealCard";
-import { PortionPickers } from "../../../src/food/PortionSheet";
+import { MealForm } from "../../../src/food/MealForm";
 import { pickMealPhoto, type MealPhoto } from "../../../src/food/photo";
 import { Alert } from "react-native";
-import { Button, Card, Screen, Segmented, Text, TextField } from "../../../src/ui";
+import { Button, Screen, Segmented, Text, TextField } from "../../../src/ui";
 
 const num = (s: string) => {
   const n = Number(s.replace(",", "."));
@@ -40,6 +39,7 @@ export default function AddMeal() {
   const [analysis, setAnalysis] = useState<MealAnalysisDto | null>(null);
   const [items, setItems] = useState<MealItem[]>([]);
   const [name, setName] = useState("");
+  const [notes, setNotes] = useState("");
   const [manual, setManual] = useState(false);
   const [q, setQ] = useState({ calories: "", protein: "", carbs: "", fat: "" });
   const { run, busy } = useMutation();
@@ -85,18 +85,25 @@ export default function AddMeal() {
     const done = await run("save", () =>
       manual
         ? actions.createMeal({ ...base, items: [typed] })
-        : actions.createMeal({ ...base, items, aiEstimated: true, advisor: analysis?.advisor ?? null }),
+        : actions.createMeal({
+            ...base,
+            name: name.trim() || items.find((i) => i.name.trim())?.name || MEAL_LABEL[type],
+            items: items.filter((i) => i.name.trim()),
+            notes: notes.trim() || null,
+            aiEstimated: true,
+            advisor: analysis?.advisor ?? null,
+          }),
     );
     if (done) router.back();
   };
   const reviewing = analysis != null;
   const totals = sumMacros(items);
   const quality = mealQuality({ ...totals, ...qualityFromItems(items) });
-  const canSave = manual ? name.trim().length > 0 && num(q.calories) > 0 : reviewing && items.length > 0;
+  const canSave = name.trim().length > 0 && num(q.calories) > 0;
 
   return (
     <Screen title="Add meal" eyebrow={formatPretty(date)} right={<Button title="Cancel" variant="ghost" small onPress={() => router.back()} />}>
-      <Segmented value={type} onChange={setType} options={MEAL_TYPES.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
+      {!reviewing ? <Segmented value={type} onChange={setType} options={MEAL_TYPES.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} /> : null}
 
       {!reviewing && !manual ? (
         <>
@@ -128,47 +135,35 @@ export default function AddMeal() {
       {reviewing ? (
         <>
           {photo ? <Image source={{ uri: photo.uri }} accessibilityLabel="Meal photo" style={{ width: "100%", height: 160, borderRadius: 16 }} /> : null}
-          <TextField label="Name" value={name} onChangeText={setName} />
-          {analysis.advisor ? (
-            <Text variant="body" tone="muted">
-              {analysis.advisor}
-            </Text>
-          ) : null}
-          <Text variant="caption" tone="muted">
-            Confidence: {analysis.confidence}. {analysis.notes}
-          </Text>
-          {items.length > 0 ? <PortionPickers items={items} onChange={setItems} fromPhoto={photo != null} /> : null}
-          {items.map((it, idx) => (
-            <Card key={`${it.name}-${idx}`} style={{ gap: 8 }}>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <Text variant="body" style={{ fontWeight: "600" }}>
-                    {it.name}
+          <MealForm
+            items={items}
+            setItems={setItems}
+            type={type}
+            setType={setType}
+            name={name}
+            setName={setName}
+            notes={notes}
+            setNotes={setNotes}
+            fromPhoto={photo != null}
+            aiEstimated
+            saving={busy === "save"}
+            onSave={() => void save()}
+            intro={
+              <>
+                {analysis.advisor ? (
+                  <Text variant="body" tone="muted">
+                    {analysis.advisor}
                   </Text>
-                  {it.portion ? (
-                    <Text variant="caption" tone="muted">
-                      {it.portion}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text variant="number">{Math.round(it.calories)} kcal</Text>
-              </View>
-              <Text variant="caption" tone="muted">
-                P {Math.round(it.protein)} g · C {Math.round(it.carbs)} g · F {Math.round(it.fat)} g
-              </Text>
-              <ItemExplanation item={it} />
-              <Button title="Remove" accessibilityLabel={`Remove ${it.name}`} small variant="danger" style={{ alignSelf: "flex-end" }} onPress={() => setItems(items.filter((_, i) => i !== idx))} />
-            </Card>
-          ))}
-          <Card>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text variant="heading">{Math.round(totals.calories)} kcal</Text>
-              <BandBadge band={quality.band} />
-            </View>
-            <Text variant="caption" tone="muted">
-              P {Math.round(totals.protein)} · C {Math.round(totals.carbs)} · F {Math.round(totals.fat)}
-            </Text>
-          </Card>
+                ) : null}
+                <Text variant="caption" tone="muted">
+                  Confidence: {analysis.confidence}. {analysis.notes}
+                </Text>
+              </>
+            }
+          />
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <BandBadge band={quality.band} />
+          </View>
           <Button
             title="Start over"
             variant="ghost"
@@ -180,7 +175,7 @@ export default function AddMeal() {
         </>
       ) : null}
 
-      {reviewing || manual ? <Button title="Save meal" loading={busy === "save"} disabled={!canSave} onPress={() => void save()} /> : null}
+      {manual ? <Button title="Save meal" loading={busy === "save"} disabled={!canSave} onPress={() => void save()} /> : null}
     </Screen>
   );
 }

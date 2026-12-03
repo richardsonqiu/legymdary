@@ -1,4 +1,4 @@
-import { MEAL_TYPES, advisorFallback, formatPretty, type MealDto } from "@legymdary/shared";
+import { advisorFallback, formatPretty, type MealDto } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, View } from "react-native";
@@ -9,7 +9,7 @@ import { MealTimeEditor } from "../../../../src/food/MealTimeEditor";
 import { PortionSheet } from "../../../../src/food/PortionSheet";
 import { LevelBar, LevelWord, QualityScale } from "../../../../src/food/QualityParts";
 import { useTheme } from "../../../../src/theme";
-import { Button, Card, Icon, Metric, QueryBoundary, Screen, Section, Segmented, Sheet, Text, TextField, confirm } from "../../../../src/ui";
+import { Button, Card, Icon, Metric, QueryBoundary, Screen, Section, Text, confirm } from "../../../../src/ui";
 
 function Photo({ meal }: { meal: MealDto }) {
   const t = useTheme();
@@ -26,39 +26,11 @@ export default function MealDetail() {
   // Name starts with "meals" so food writes refresh it.
   const q = useApi(`meals:one:${id}`, (api) => api.meal(id));
   const actions = useFoodActions();
-  const [editing, setEditing] = useState(false);
   const [portion, setPortion] = useState(false);
-  const [name, setName] = useState("");
-  const [type, setType] = useState("snack");
-  const [notes, setNotes] = useState("");
   const { run, busy: busyKey } = useMutation();
 
   const meal = q.data?.meal;
-  const startEdit = (m: MealDto) => {
-    setName(m.name);
-    setType(m.mealType);
-    setNotes(m.notes ?? "");
-    setEditing(true);
-  };
-  const saveEdit = async (m: MealDto) => {
-    const ok = await run("edit", () =>
-        actions.updateMeal(m.id, {
-          date: m.date,
-          mealType: type,
-          name: name.trim() || m.name,
-          items: m.items,
-          calories: m.calories,
-          protein: m.protein,
-          carbs: m.carbs,
-          fat: m.fat,
-          notes: notes.trim() || null,
-          aiEstimated: m.aiEstimated,
-          eatenAt: m.eatenAt,
-          advisor: m.advisor,
-        }),
-    );
-    if (ok) setEditing(false);
-  };
+  const startEdit = (m: MealDto) => router.push({ pathname: "/food/edit/[id]", params: { id: String(m.id) } });
   const confirmDelete = async (m: MealDto) => {
     if (!(await confirm({ title: "Delete this meal?", message: m.name, confirmText: "Delete", destructive: true }))) return;
     if (await run("delete", () => actions.deleteMeal(m.id))) router.back();
@@ -180,13 +152,6 @@ export default function MealDetail() {
               <Button title="Edit" variant="secondary" style={{ flex: 1 }} onPress={() => startEdit(meal)} />
               <Button title="Delete" variant="danger" style={{ flex: 1 }} onPress={() => void confirmDelete(meal)} />
             </View>
-
-            <Sheet visible={editing} title="Edit meal" onClose={() => setEditing(false)}>
-              <TextField label="Name" value={name} onChangeText={setName} />
-              <Segmented value={type} onChange={setType} options={MEAL_TYPES.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
-              <TextField label="Notes" value={notes} onChangeText={setNotes} multiline />
-              <Button title="Save" loading={busyKey === "edit"} onPress={() => void saveEdit(meal)} />
-            </Sheet>
           </>
         ) : null}
       </QueryBoundary>

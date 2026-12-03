@@ -9,6 +9,7 @@ export default function FoodLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="add" options={{ presentation: "modal" }} />
       <Stack.Screen name="meal/[id]" />
+      <Stack.Screen name="edit/[id]" />
       <Stack.Screen name="learn/[key]" />
     </Stack>
   );

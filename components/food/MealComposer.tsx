@@ -7,7 +7,7 @@ import { ItemExplanation } from "@/components/food/ItemExplanation";
 import { Portal } from "@/components/Portal";
 import { Button, Field, inputClass } from "@/components/ui";
 import { analyzeMeal, saveMeal, saveMenuItem, updateMeal } from "@/lib/actions";
-import { baseOf, fmtClock, isDrink, MEAL_TYPES, SLOT_MINUTES, sumMacros, withEaten, type MealItem, type MealType } from "@legymdary/shared";
+import { baseOf, fmtClock, isDrink, MEAL_TYPES, SLOT_MINUTES, sumMacros, withEaten, withTypedMacro, emptyMealItem, type MealItem, type MealType } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
 
 export type ComposerInit = {
@@ -34,15 +34,6 @@ type Status =
   | { kind: "analyzing" }
   | { kind: "error"; message: string }
   | { kind: "done"; confidence: string; notes: string; notFood: boolean };
-
-const emptyItem = (): MealItem => ({
-  name: "",
-  portion: "",
-  calories: 0,
-  protein: 0,
-  carbs: 0,
-  fat: 0,
-});
 
 export function MealComposer({
   init,
@@ -409,13 +400,7 @@ export function MealComposer({
                                 e.target.value.replace(/[^\d.]/g, ""),
                               );
                               const val = Number.isFinite(n) ? n : 0;
-                              const amt = it.eaten && it.eaten > 0 ? it.eaten : 1;
-                              patchItem(idx, {
-                                [k]: val,
-                                // Keep the full-portion numbers in step so changing the amount later still works.
-                                base: { ...baseOf(it), [k]: val / amt },
-                                ...(it.reference ? { edited: true } : {}),
-                              });
+                              setItems((prev) => prev.map((o, i) => (i === idx ? withTypedMacro(o, k, val) : o)));
                             }}
                             className={cn(
                               inputClass,
@@ -439,7 +424,7 @@ export function MealComposer({
                 variant="ghost"
                 size="sm"
                 className="mt-2"
-                onClick={() => setItems((p) => [...p, emptyItem()])}
+                onClick={() => setItems((p) => [...p, emptyMealItem()])}
               >
                 <PlusIcon className="h-4 w-4" /> Add item
               </Button>
