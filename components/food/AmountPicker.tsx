@@ -1,7 +1,10 @@
 "use client";
 
 import { useId } from "react";
+import { AMOUNT_MAX_SLIDER, AMOUNT_STEP, amountText, amountWords, snapAmount } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
+
+export { amountWords };
 
 /**
  * "How much did you eat / drink?": a plate (food) or glass (drink) that fills
@@ -9,31 +12,9 @@ import { cn } from "@/lib/utils";
  * and − / + buttons for quick quarter steps. 1 = the portion shown.
  */
 
-const MAX_SLIDER = 3;
-const STEP = 0.25;
+const MAX_SLIDER = AMOUNT_MAX_SLIDER;
+const STEP = AMOUNT_STEP;
 const TICKS = [0, 0.5, 1, 1.5, 2, 3];
-
-const FRACTION: Record<string, string> = { "0.25": "¼", "0.5": "½", "0.75": "¾" };
-function amountText(v: number): string {
-  const whole = Math.floor(v);
-  const rest = Math.round((v - whole) * 100) / 100;
-  if (rest === 0) return String(whole);
-  if (FRACTION[String(rest)]) return `${whole || ""}${FRACTION[String(rest)]}`;
-  return String(Math.round(v * 10) / 10);
-}
-
-/** Plain words for an amount, e.g. "Half the plate", "1½ glasses". */
-export function amountWords(v: number, kind: "food" | "drink"): string {
-  const unit = kind === "drink" ? "glass" : "plate";
-  const units = kind === "drink" ? "glasses" : "plates";
-  if (v <= 0) return kind === "drink" ? "None of it (didn't drink)" : "None of it (didn't eat)";
-  if (v === 0.25) return `A quarter of the ${unit}`;
-  if (v === 0.5) return `Half the ${unit}`;
-  if (v === 0.75) return `Three quarters of the ${unit}`;
-  if (v === 1) return `The whole ${unit}`;
-  if (v < 1) return `${Math.round(v * 100)}% of the ${unit}`;
-  return `${amountText(v)} ${units}`;
-}
 
 function Plate({ fill, size }: { fill: number; size: number }) {
   const r = 15;
@@ -107,7 +88,7 @@ export function AmountPicker({
   const words = value == null ? "Items differ. Slide to set them all" : amountWords(v, kind);
   const kcal = value == null ? null : currentKcal != null ? Math.round(currentKcal) : fullKcal != null ? Math.round(fullKcal * v) : null;
   const set = (x: number) => {
-    const next = Math.max(0, Math.min(10, Math.round(x / STEP) * STEP));
+    const next = snapAmount(x);
     if (next !== value) {
       navigator.vibrate?.(4);
       onChange(next);

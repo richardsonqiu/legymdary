@@ -26,6 +26,7 @@ export * from "./exercise-motion";
 export * from "./exercise-patterns";
 export * from "./glossary";
 export * from "./meal-quality";
+export * from "./meal-items";
 export * from "./nav";
 export * from "./nudges";
 export * from "./nutrient-info";

@@ -1,13 +1,15 @@
-import { MEAL_TYPES, formatPretty, type MealDto } from "@legymdary/shared";
+import { MEAL_TYPES, advisorFallback, formatPretty, type MealDto } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { deviceToday, useApi, useFoodActions, useMealPhoto, useMutation } from "../../../../src/api/hooks";
 import { BandBadge, MEAL_LABEL, qualityOf } from "../../../../src/food/MealCard";
+import { MealItems } from "../../../../src/food/MealItems";
 import { MealTimeEditor } from "../../../../src/food/MealTimeEditor";
+import { PortionSheet } from "../../../../src/food/PortionSheet";
 import { LevelBar, LevelWord, QualityScale } from "../../../../src/food/QualityParts";
 import { useTheme } from "../../../../src/theme";
-import { Button, Card, Icon, ListRow, Metric, QueryBoundary, Screen, Section, Segmented, Sheet, Text, TextField, confirm } from "../../../../src/ui";
+import { Button, Card, Icon, Metric, QueryBoundary, Screen, Section, Segmented, Sheet, Text, TextField, confirm } from "../../../../src/ui";
 
 function Photo({ meal }: { meal: MealDto }) {
   const t = useTheme();
@@ -25,6 +27,7 @@ export default function MealDetail() {
   const q = useApi(`meals:one:${id}`, (api) => api.meal(id));
   const actions = useFoodActions();
   const [editing, setEditing] = useState(false);
+  const [portion, setPortion] = useState(false);
   const [name, setName] = useState("");
   const [type, setType] = useState("snack");
   const [notes, setNotes] = useState("");
@@ -69,6 +72,7 @@ export default function MealDetail() {
     if (await run("pin", () => actions.pinMeal(m.id))) setPinned(true);
   };
   const quality = meal ? qualityOf(meal) : null;
+  const advisor = meal && quality ? meal.advisor || advisorFallback(quality) : null;
   return (
     <Screen
       title={meal?.name ?? "Meal"}
@@ -84,12 +88,18 @@ export default function MealDetail() {
             <Card>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text variant="title">{Math.round(meal.calories)} kcal</Text>
-                <BandBadge band={quality.band} />
               </View>
               <Text variant="body" tone="muted">
                 Protein {Math.round(meal.protein)} g · Carbs {Math.round(meal.carbs)} g · Fat {Math.round(meal.fat)} g
               </Text>
-              {meal.advisor ? <Text variant="body">{meal.advisor}</Text> : null}
+              {advisor ? (
+                <View style={{ gap: 4 }}>
+                  <Text variant="caption" style={{ fontWeight: "700", color: theme.muted }}>
+                    Advisor
+                  </Text>
+                  <Text variant="body">{advisor}</Text>
+                </View>
+              ) : null}
               {quality.score != null ? <QualityScale score={quality.score} /> : <Text variant="body" tone="muted">Too few calories to rate.</Text>}
               {meal.notes ? (
                 <Text variant="body" tone="muted">
@@ -98,16 +108,22 @@ export default function MealDetail() {
               ) : null}
             </Card>
 
+            <Button title="How much did you eat?" icon={<Icon name="pencil" size={18} color={theme.onAccent} />} onPress={() => setPortion(true)} />
+            {portion ? <PortionSheet meal={meal} onClose={() => setPortion(false)} /> : null}
+
             {meal.items.length > 0 ? (
-              <Section title="What's in it">
-                {meal.items.map((it, i) => (
-                  <ListRow key={`${it.name}-${i}`} title={it.name} subtitle={it.portion || undefined} trailing={<Text variant="number">{Math.round(it.calories)}</Text>} />
-                ))}
+              <Section title="Meal items">
+                <Card>
+                  <MealItems items={meal.items} />
+                </Card>
               </Section>
             ) : null}
 
             {quality.score != null ? (
               <Section title="Nutrition breakdown">
+                <View style={{ alignItems: "flex-end" }}>
+                  <BandBadge band={quality.band} />
+                </View>
                 <Card style={{ padding: 0 }}>
                   {quality.nutrients.map((n, i) => (
                     <Pressable
