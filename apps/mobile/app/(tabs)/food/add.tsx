@@ -1,12 +1,10 @@
 import {
   MEAL_TYPES,
-  eatenLabel,
   formatPretty,
   localDateMinutes,
   mealQuality,
   qualityFromItems,
   sumMacros,
-  withEaten,
   type MealAnalysisDto,
   type MealItem,
   type MealItemDto,
@@ -16,12 +14,13 @@ import { useEffect, useRef, useState } from "react";
 import { Image, View } from "react-native";
 import { deviceToday, errorMessage, useFoodActions, useMutation } from "../../../src/api/hooks";
 import { useAuth, deviceTimeZone } from "../../../src/auth";
+import { ItemExplanation } from "../../../src/food/ItemExplanation";
 import { BandBadge, MEAL_LABEL } from "../../../src/food/MealCard";
+import { PortionPickers } from "../../../src/food/PortionSheet";
 import { pickMealPhoto, type MealPhoto } from "../../../src/food/photo";
 import { Alert } from "react-native";
 import { Button, Card, Screen, Segmented, Text, TextField } from "../../../src/ui";
 
-const AMOUNTS = [0.5, 1, 1.5, 2];
 const num = (s: string) => {
   const n = Number(s.replace(",", "."));
   return Number.isFinite(n) && n >= 0 ? n : 0;
@@ -81,9 +80,11 @@ export default function AddMeal() {
     const today = deviceToday();
     const eatenAt = date === today ? localDateMinutes(new Date(), deviceTimeZone()).minutes : null;
     const base = { date, mealType: type, name: name.trim() || MEAL_LABEL[type], eatenAt, photo: photo?.thumb ?? null };
+    // Typed in by hand: one item with those numbers, so the amount eaten can be changed later, as on the web.
+    const typed = { name: base.name, portion: "", calories: num(q.calories), protein: num(q.protein), carbs: num(q.carbs), fat: num(q.fat) };
     const done = await run("save", () =>
       manual
-        ? actions.createMeal({ ...base, items: [], calories: num(q.calories), protein: num(q.protein), carbs: num(q.carbs), fat: num(q.fat) })
+        ? actions.createMeal({ ...base, items: [typed] })
         : actions.createMeal({ ...base, items, aiEstimated: true, advisor: analysis?.advisor ?? null }),
     );
     if (done) router.back();
@@ -134,8 +135,9 @@ export default function AddMeal() {
             </Text>
           ) : null}
           <Text variant="caption" tone="muted">
-            Confidence: {analysis.confidence}. Check the amounts below.
+            Confidence: {analysis.confidence}. {analysis.notes}
           </Text>
+          {items.length > 0 ? <PortionPickers items={items} onChange={setItems} fromPhoto={photo != null} /> : null}
           {items.map((it, idx) => (
             <Card key={`${it.name}-${idx}`} style={{ gap: 8 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
@@ -152,15 +154,10 @@ export default function AddMeal() {
                 <Text variant="number">{Math.round(it.calories)} kcal</Text>
               </View>
               <Text variant="caption" tone="muted">
-                P {Math.round(it.protein)} · C {Math.round(it.carbs)} · F {Math.round(it.fat)}
+                P {Math.round(it.protein)} g · C {Math.round(it.carbs)} g · F {Math.round(it.fat)} g
               </Text>
-              <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-                {AMOUNTS.map((a) => (
-                  <Button key={a} title={eatenLabel(a)} small variant={(it.eaten ?? 1) === a ? "primary" : "secondary"} onPress={() => setItems(items.map((x, i) => (i === idx ? withEaten(x, a) : x)))} />
-                ))}
-                <View style={{ flex: 1 }} />
-                <Button title="Remove" small variant="danger" onPress={() => setItems(items.filter((_, i) => i !== idx))} />
-              </View>
+              <ItemExplanation item={it} />
+              <Button title="Remove" accessibilityLabel={`Remove ${it.name}`} small variant="danger" style={{ alignSelf: "flex-end" }} onPress={() => setItems(items.filter((_, i) => i !== idx))} />
             </Card>
           ))}
           <Card>

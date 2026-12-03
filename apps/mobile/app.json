@@ -11,7 +11,8 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSHealthShareUsageDescription": "One Up reads your steps, calories, resting heart rate, sleep, weight and workouts from Apple Health to show them next to your food and training.",
-        "NSHealthUpdateUsageDescription": "One Up does not write to Apple Health."
+        "NSHealthUpdateUsageDescription": "One Up does not write to Apple Health.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -89,6 +90,9 @@
       "google": {
         "webClientId": "139197049496-qv37sht9oa2271b2qj0lfjslnu8q1voo.apps.googleusercontent.com",
         "iosClientId": "139197049496-86092iqv7uq8b07mrij1h1h4sqnbv0uc.apps.googleusercontent.com"
+      },
+      "eas": {
+        "projectId": "8030e8b4-1734-4bbc-9ada-99e231a42fb5"
       }
     },
     "experiments": {
@@ -97,6 +101,7 @@
     "icon": "./assets/icon.png",
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "owner": "richardsonqius-team"
   }
 }

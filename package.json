@@ -25,7 +25,9 @@
     "db:reset-remote": "tsx db/reset-remote.ts",
     "setup": "tsx db/migrate.ts && tsx db/seed.ts",
     "postinstall": "patch-package",
-    "db:seed:test-user": "tsx db/seed-test-user.ts"
+    "db:seed:test-user": "tsx db/seed-test-user.ts",
+    "ios:build": "cd apps/mobile && eas build --platform ios --profile production",
+    "ios:submit": "cd apps/mobile && eas submit --platform ios --latest"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.8.0",

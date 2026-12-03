@@ -40,16 +40,9 @@ export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {
             onPress={onPress}
             style={{ flex: 1, alignItems: "center", gap: 4, minHeight: 48 }}
           >
-            <View
-              style={{
-                width: 48,
-                height: 36,
-                borderRadius: 18,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: focused ? t.accent : "transparent",
-              }}
-            >
+            <View style={{ width: 48, height: 36, alignItems: "center", justifyContent: "center" }}>
+              {/* The pill is its own layer with a fixed colour and radius; only opacity changes. Switching a rounded view's backgroundColor on Android can drop its radius. */}
+              <View key={t.dark ? "dark" : "light"} collapsable={false} pointerEvents="none" style={{ position: "absolute", left: 0, top: 0, width: 48, height: 36, borderRadius: 18, overflow: "hidden", backgroundColor: t.accent, opacity: focused ? 1 : 0 }} />
               <Icon name={ICONS[route.name] ?? "home"} color={focused ? t.onAccent : t.muted2} />
             </View>
             <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: focused ? "600" : "500", color: focused ? t.text : t.muted2 }}>

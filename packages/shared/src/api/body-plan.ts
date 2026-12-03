@@ -77,6 +77,15 @@ export const planDtoSchema = z.object({
   weeksToGoal: z.number().nullable(),
   targetDate: ymdSchema.nullable(),
   usingOverride: z.boolean(),
+  /** The fields below feed the Goal page's pace line and notes. Optional: an older server leaves them out. */
+  effectiveWeeklyRate: z.number().optional(),
+  leanMass: z.number().nullable().optional(),
+  impliedWeightForBodyFat: z.number().nullable().optional(),
+  impliedBodyFatAtTarget: z.number().nullable().optional(),
+  rateWasCapped: z.boolean().optional(),
+  calorieFloorApplied: z.boolean().optional(),
+  dateTooSoon: z.boolean().optional(),
+  targetDatePassed: z.boolean().optional(),
 });
 export type PlanDto = z.infer<typeof planDtoSchema>;
 
