@@ -1,7 +1,7 @@
 import { KCAL_PER_KG, addDaysStr, formatMedium, formatShort, isFullyLogged, kg, type BodyScanDto, type PlanResponse } from "@legymdary/shared";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
-import Svg, { Line, Path } from "react-native-svg";
+import Svg, { Circle, Line, Path } from "react-native-svg";
 import { API_URL } from "../auth";
 import { useBodyScans } from "../api/progress";
 import { useTheme } from "../theme";
@@ -86,32 +86,41 @@ export function EnergyBalanceCard({ series, today }: { series: SeriesPoint[]; to
   );
 }
 
-/** Logged weights plus a straight line to the goal at the planned pace (the web's ProjectionChart, same maths). */
-export function ProjectionChart({ weights, plan, current, today }: { weights: { date: string; weight: number }[]; plan: PlanResponse["plan"]; current: number | null; today: string }) {
+
+/** Logged weights plus a straight line to the goal at the planned pace. Same inputs and maths as the web ProjectionChart. */
+export function ProjectionChart({ weights, goalWeight, weeklyRate, direction, today, current }: { weights: { date: string; weight: number }[]; goalWeight: number | null; weeklyRate: number; direction: "lose" | "gain" | "maintain"; today: string; current: number | null }) {
   const t = useTheme();
   const [w, setW] = useState(0);
-  const goal = plan.goalWeight;
   const rows = weights.length === 0 && current != null ? [{ date: today, weight: current }] : [...weights].sort((a, b) => a.date.localeCompare(b.date));
-  if (rows.length === 0) return <EmptyState icon="progress" title="No projection yet" description="Log your weight to see where you are heading." />;
+  if (rows.length === 0) {
+    return (
+      <View style={{ borderWidth: 1, borderStyle: "dashed", borderColor: t.border, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 40 }}>
+        <Text tone="muted" style={{ textAlign: "center", fontSize: 14 }}>
+          Log your weight on the Progress tab to see your projection.
+        </Text>
+      </View>
+    );
+  }
   const latest = rows[rows.length - 1];
+  // The projection starts today: an old weigh-in is carried flat to today first.
   const last = latest.date < today ? { date: today, weight: latest.weight } : latest;
   const proj: { date: string; v: number }[] = [{ date: last.date, v: last.weight }];
-  if (goal != null && plan.weeklyRate > 0 && plan.direction !== "maintain") {
-    const sign = plan.direction === "lose" ? -1 : 1;
-    const weeks = Math.ceil(Math.abs(goal - last.weight) / plan.weeklyRate);
+  if (goalWeight != null && weeklyRate > 0 && direction !== "maintain") {
+    const sign = direction === "lose" ? -1 : 1;
+    const weeks = Math.ceil(Math.abs(goalWeight - last.weight) / weeklyRate);
     for (let i = 1; i <= Math.min(weeks, 104); i++) {
-      const v = last.weight + sign * plan.weeklyRate * i;
-      const done = sign < 0 ? v <= goal : v >= goal;
-      proj.push({ date: addDaysStr(last.date, i * 7), v: done ? goal : v });
+      const v = last.weight + sign * weeklyRate * i;
+      const done = sign < 0 ? v <= goalWeight : v >= goalWeight;
+      proj.push({ date: addDaysStr(last.date, i * 7), v: done ? goalWeight : v });
       if (done) break;
     }
   }
   const day = (s: string) => Date.parse(`${s}T00:00:00Z`) / 86400000;
-  const ys = [...rows.map((r) => r.weight), ...proj.map((p) => p.v), ...(goal != null ? [goal] : [])];
+  const ys = [...rows.map((r) => r.weight), ...proj.map((p) => p.v), ...(goalWeight != null ? [goalWeight] : [])];
   const lo = Math.floor(Math.min(...ys) - 1);
   const hi = Math.ceil(Math.max(...ys) + 1);
   const x0 = day(rows[0].date);
-  const x1 = Math.max(day(proj[proj.length - 1].date), x0 + 1);
+  const x1 = Math.max(day(proj[proj.length - 1].date), day(latest.date), x0 + 1);
   const H = 200;
   const padL = 36;
   const sx = (d: string) => padL + ((day(d) - x0) / (x1 - x0)) * Math.max(1, w - padL - 8);
@@ -119,17 +128,21 @@ export function ProjectionChart({ weights, plan, current, today }: { weights: { 
   const path = (pts: { date: string; v: number }[]) => pts.map((p, i) => `${i ? "L" : "M"}${sx(p.date).toFixed(1)} ${sy(p.v).toFixed(1)}`).join(" ");
   const actual = rows.map((r) => ({ date: r.date, v: r.weight }));
   const end = proj[proj.length - 1];
+  const dates = [rows[0].date, addDaysStr(rows[0].date, Math.round((x1 - x0) / 2)), addDaysStr(rows[0].date, Math.round(x1 - x0))];
   return (
     <Card>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} accessible accessibilityRole="image" accessibilityLabel={`Weight projection. Now ${kg(last.weight)} kg${goal != null ? `, goal ${kg(goal)} kg` : ""}${proj.length > 1 ? `, reached around ${formatMedium(end.date)}` : ""}.`}>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} accessible accessibilityRole="image" accessibilityLabel={`Weight projection. Now ${kg(last.weight)} kg${goalWeight != null ? `, goal ${kg(goalWeight)} kg` : ""}${proj.length > 1 ? `, reached around ${formatMedium(end.date)}` : ""}.`}>
         {w > 0 ? (
           <>
             <Svg width={w} height={H}>
               {[0, 1, 2, 3].map((i) => (
                 <Line key={i} x1={padL} x2={w - 8} y1={sy(lo + ((hi - lo) * i) / 3)} y2={sy(lo + ((hi - lo) * i) / 3)} stroke={t.border} strokeWidth={1} />
               ))}
-              {goal != null ? <Line x1={padL} x2={w - 8} y1={sy(goal)} y2={sy(goal)} stroke="#34d399" strokeWidth={1.5} strokeDasharray="4 4" /> : null}
+              {goalWeight != null ? <Line x1={padL} x2={w - 8} y1={sy(goalWeight)} y2={sy(goalWeight)} stroke="#34d399" strokeWidth={1.5} strokeDasharray="4 4" /> : null}
               {actual.length > 1 ? <Path d={path(actual)} fill="none" stroke={t.text} strokeWidth={2} strokeLinejoin="round" /> : null}
+              {actual.map((p) => (
+                <Circle key={p.date} cx={sx(p.date)} cy={sy(p.v)} r={2} fill={t.text} />
+              ))}
               {proj.length > 1 ? <Path d={path(proj)} fill="none" stroke={t.muted} strokeWidth={2} strokeDasharray="5 5" /> : null}
             </Svg>
             {[0, 1, 2, 3].map((i) => {
@@ -140,18 +153,27 @@ export function ProjectionChart({ weights, plan, current, today }: { weights: { 
                 </Text>
               );
             })}
+            {goalWeight != null ? (
+              <Text pointerEvents="none" style={{ position: "absolute", left: padL + 4, top: sy(goalWeight) - 15, fontSize: 10, color: "#34d399" }}>
+                goal
+              </Text>
+            ) : null}
+            <View pointerEvents="none" style={{ flexDirection: "row", justifyContent: "space-between", paddingLeft: padL, paddingRight: 8 }}>
+              {dates.map((d, i) => (
+                <Text key={i} maxFontSizeMultiplier={1.1} style={{ fontSize: 11, color: t.muted2 }}>
+                  {formatShort(d)}
+                </Text>
+              ))}
+            </View>
           </>
         ) : (
           <View style={{ height: H }} />
         )}
       </View>
-      <Text variant="caption" tone="muted">
-        Solid: logged. Dashed: projected{goal != null ? `. Green line: goal ${kg(goal)} kg` : ""}
-        {proj.length > 1 ? `. Reach it around ${formatMedium(end.date)}.` : "."}
-      </Text>
     </Card>
   );
 }
+
 
 const MACRO_TONE = { protein: "#38bdf8", fat: "#fb7185", carbs: "#a78bfa" } as const;
 
@@ -178,8 +200,8 @@ export function WhyCard({ data }: { data: PlanResponse }) {
           {why.steps.map((s) => (
             <View key={s.key} style={{ gap: 2 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                <Text style={{ flex: 1, fontWeight: s.key === "target" || s.key === "locked" ? "700" : "400" }}>{s.title}</Text>
-                <Text style={{ fontVariant: ["tabular-nums"], fontWeight: "600" }}>{s.value}</Text>
+                <Text style={{ flexShrink: 1, fontWeight: s.key === "target" || s.key === "locked" ? "700" : "400" }}>{s.title}</Text>
+                <Text style={{ flex: 1, textAlign: "right", fontVariant: ["tabular-nums"], fontWeight: "600" }}>{s.value}</Text>
               </View>
               {s.math ? <Text variant="caption" tone="muted">{s.math}</Text> : null}
               {s.note ? <Text variant="caption" tone="muted">{s.note}</Text> : null}
@@ -203,20 +225,11 @@ export function WhyCard({ data }: { data: PlanResponse }) {
               ))}
             </>
           ) : null}
+          <Text variant="caption" tone="muted" style={{ fontSize: 10 }}>
+            Katch-McArdle and Mifflin-St Jeor equations · about 7,700 kcal per kg of body fat · protein 1.6 to 2.2 g per kg (ISSN position stand) · pace capped at 1% of body weight a week (0.5% to gain).
+          </Text>
         </>
       ) : null}
-    </Card>
-  );
-}
-
-/** Shown on the Goal tab when a review is waiting (the web's weekly-review banner). */
-export function ReviewBanner({ data }: { data: PlanResponse }) {
-  const r = data.review;
-  if (!r || r.decision !== "pending" || r.suggested == null) return null;
-  return (
-    <Card>
-      <Text variant="heading">{data.reviewCadence === "monthly" ? "Monthly" : "Weekly"} review is ready</Text>
-      <Text tone="muted">Suggested: {fmt(r.suggested)} kcal a day. Decide in the review card below.</Text>
     </Card>
   );
 }
@@ -258,3 +271,4 @@ export function BodyScans() {
     </Card>
   );
 }
+

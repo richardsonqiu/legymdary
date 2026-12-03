@@ -32,6 +32,7 @@ export * from "./nudges";
 export * from "./nutrient-info";
 export * from "./nutrition";
 export * from "./plan-explain";
+export * from "./plan-notes";
 export * from "./scenes";
 export * from "./sources-shared";
 export * from "./streaks";
