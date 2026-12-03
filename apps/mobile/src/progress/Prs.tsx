@@ -4,6 +4,15 @@ import { usePrs } from "../api/hooks";
 import { useTheme } from "../theme";
 import { EmptyState, Icon, QueryBoundary, SkeletonRows, Text } from "../ui";
 
+/** A bad date in one imported workout must not take the whole tab down: show the stored text instead. */
+const dateText = (s: string) => {
+  try {
+    return formatMedium(s);
+  } catch {
+    return s || "no date";
+  }
+};
+
 /** All-time bests by estimated 1RM, best first (the web's PRs tab). */
 export function Prs() {
   const t = useTheme();
@@ -24,7 +33,7 @@ export function Prs() {
                 {p.exerciseName}
               </Text>
               <Text variant="caption" style={{ color: t.muted2 }}>
-                {p.muscleGroup} · {kg(p.weight)} kg × {p.reps} · {formatMedium(p.date)}
+                {p.muscleGroup} · {kg(p.weight)} kg × {p.reps} · {dateText(p.date)}
               </Text>
             </View>
             <View style={{ alignItems: "flex-end" }}>

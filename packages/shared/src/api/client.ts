@@ -109,7 +109,7 @@ export function createApiClient(opts: ApiClientOptions) {
       throw new ApiClientError(res.status, err.success ? err.data.error : res.status === 429 ? "Too many requests. Wait a moment and try again." : `Request failed (${res.status})`);
     }
     const parsed = schema.safeParse(json);
-    if (!parsed.success) throw new ApiClientError(res.status, "Unexpected response from the server.");
+    if (!parsed.success) throw new ApiClientError(res.status, `Unexpected response from the server (${parsed.error.issues[0]?.path.join(".") || "body"}).`);
     return parsed.data;
   }
 
