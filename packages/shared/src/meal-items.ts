@@ -2,7 +2,7 @@
  * Words and small sums for the items of a meal, shared by the web diary and composer and the apps:
  * "how much did you eat" amounts, grouping by dish, and the protein / carbs / fat split.
  */
-import type { Macros, MealItem } from "./nutrition";
+import { baseOf, type Macros, type MealItem } from "./nutrition";
 
 /** The amount slider runs from none to three portions, in quarter steps. */
 export const AMOUNT_MAX_SLIDER = 3;
@@ -60,4 +60,16 @@ export function itemsOrWhole(meal: Macros & { name: string; items: MealItem[]; f
   if (meal.items.length) return meal.items;
   const { name, calories, protein, carbs, fat, fiber, sugar, processing } = meal;
   return [{ name, portion: "", calories, protein, carbs, fat, fiber, sugar, processing }];
+}
+
+/** A blank row for "Add item" in the meal editor. */
+export const emptyMealItem = (): MealItem => ({ name: "", portion: "", calories: 0, protein: 0, carbs: 0, fat: 0 });
+
+/**
+ * The item after the user typed a number for one macro (what is shown now, at the current amount).
+ * The full-portion numbers move in step, so changing the amount later still works.
+ */
+export function withTypedMacro(it: MealItem, key: keyof Macros, value: number): MealItem {
+  const amt = it.eaten && it.eaten > 0 ? it.eaten : 1;
+  return { ...it, [key]: value, base: { ...baseOf(it), [key]: value / amt }, ...(it.reference ? { edited: true } : {}) };
 }

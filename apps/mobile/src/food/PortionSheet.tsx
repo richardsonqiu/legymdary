@@ -5,31 +5,16 @@ import { useFoodActions, useMutation } from "../api/hooks";
 import { useTheme } from "../theme";
 import { Button, Card, Sheet, Text } from "../ui";
 import { AmountPicker } from "./AmountPicker";
+import { EatenCard } from "./MealForm";
 
 /**
  * The amounts for a meal's items: one picker for the whole meal, and one per item when there are
  * several (web MealComposer). `fromPhoto` only changes the wording.
  */
 export function PortionPickers({ items, onChange, fromPhoto }: { items: MealItem[]; onChange: (items: MealItem[]) => void; fromPhoto: boolean }) {
-  const t = useTheme();
-  const kind = items.length > 0 && items.every((it) => isDrink(it)) ? "drink" : "food";
-  const eaten = items.map((i) => i.eaten ?? 1);
-  const all = eaten.length && eaten.every((v) => v === eaten[0]) ? eaten[0] : null;
   return (
     <View style={{ gap: 12 }}>
-      <Card style={{ gap: 10 }}>
-        <Text style={{ fontSize: 14, fontWeight: "600" }}>{kind === "drink" ? "How much did you drink?" : "How much did you eat?"}</Text>
-        <AmountPicker
-          value={all}
-          onChange={(x) => onChange(items.map((it) => withEaten(it, x)))}
-          kind={kind}
-          fullKcal={items.reduce((a, it) => a + baseOf(it).calories, 0)}
-          currentKcal={sumMacros(items).calories}
-        />
-        <Text style={{ fontSize: 12, color: t.muted2 }}>
-          1× is the portion {fromPhoto ? "in the photo" : "listed"}. Slide down if you left some, up for seconds. You can change it after your meal too.
-        </Text>
-      </Card>
+      <EatenCard items={items} onChange={onChange} fromPhoto={fromPhoto} />
       {items.length > 1
         ? items.map((it, idx) => (
             <Card key={`${it.name}-${idx}`} style={{ gap: 8, padding: 12 }}>
