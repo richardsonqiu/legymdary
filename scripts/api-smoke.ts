@@ -91,6 +91,17 @@ async function main() {
   check("GET meal", r.status === 200 && r.json.meal.items[0].name === "Rice", r);
   r = await call("meals/[id]", "PATCH", { id: mealId, body: { date: day, mealType: "lunch", name: "Rice and egg", items: [{ name: "Rice", portion: "1", calories: 300, protein: 6, carbs: 60, fat: 1 }, { name: "Egg", portion: "1", calories: 70, protein: 6, carbs: 0, fat: 5 }] } });
   check("PATCH meal", r.status === 200 && r.json.meal.calories === 370, r);
+  {
+    // The apps' "How much did you eat?": the same meal saved again with half of each item.
+    const { itemsOrWhole, withEaten, amountWords, macroShares } = await import("@legymdary/shared");
+    const before = r.json.meal;
+    const items = itemsOrWhole(before).map((i) => withEaten(i, 0.5));
+    r = await call("meals/[id]", "PATCH", { id: mealId, body: { date: day, mealType: "lunch", name: before.name, items, advisor: before.advisor } });
+    check("PATCH half the portion", r.status === 200 && r.json.meal.calories === 185 && r.json.meal.items[0].eaten === 0.5 && r.json.meal.items[0].base.calories === 300 && r.json.meal.hasPhoto === true && r.json.meal.eatenAt === before.eatenAt, r.json.meal);
+    r = await call("meals/[id]", "PATCH", { id: mealId, body: { date: day, mealType: "lunch", name: before.name, items: r.json.meal.items.map((i: Parameters<typeof withEaten>[0]) => withEaten(i, 1)) } });
+    check("PATCH back to the whole portion", r.status === 200 && r.json.meal.calories === 370 && r.json.meal.items[0].eaten == null, r.json.meal);
+    check("amount words and macro split", amountWords(0.5, "food") === "Half the plate" && amountWords(1.5, "drink") === "1½ glasses" && Math.abs(macroShares({ protein: 25, carbs: 25, fat: 0 }).protein - 0.5) < 1e-9, null);
+  }
   r = await call("meals/[id]/photo", "GET", { id: mealId });
   check("GET photo", r.status === 200 && r.res.headers.get("content-type") === "image/png", r.status);
   r = await call("meals/[id]/relog", "POST", { id: mealId, body: { date: "2026-11-26", mealType: "dinner" } });

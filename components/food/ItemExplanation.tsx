@@ -1,5 +1,7 @@
-import type { MealItem } from "@legymdary/shared";
+import { groupByDish, type MealItem } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
+
+export { groupByDish };
 
 /** "How it was estimated" for one food component: reference → amount → maths → assumptions. */
 export function ItemExplanation({ item, className }: { item: MealItem; className?: string }) {
@@ -23,16 +25,4 @@ export function ItemExplanation({ item, className }: { item: MealItem; className
       {item.edited && <p className="pt-0.5 text-amber-300/80">You edited these numbers. The working above is from the original estimate.</p>}
     </dl>
   );
-}
-
-/** Groups consecutive items by dish so composite foods read as one block. */
-export function groupByDish(items: MealItem[]): { dish: string | null; items: { item: MealItem; index: number }[] }[] {
-  const groups: { dish: string | null; items: { item: MealItem; index: number }[] }[] = [];
-  items.forEach((item, index) => {
-    const dish = item.dish && item.dish.trim().toLowerCase() !== item.name.trim().toLowerCase() ? item.dish : null;
-    const last = groups[groups.length - 1];
-    if (last && dish && last.dish === dish) last.items.push({ item, index });
-    else groups.push({ dish, items: [{ item, index }] });
-  });
-  return groups;
 }

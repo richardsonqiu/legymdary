@@ -3,7 +3,8 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { deviceToday, useFoodActions, useMeals, useMenu, useMutation, useRecentMeals, useRefreshAll, useToday } from "../../../src/api/hooks";
-import { MEAL_LABEL, MealCard, MealThumb } from "../../../src/food/MealCard";
+import { DiaryMealCard } from "../../../src/food/DiaryMealCard";
+import { MEAL_LABEL, MealThumb } from "../../../src/food/MealCard";
 import { MealRhythm } from "../../../src/food/MealRhythm";
 import { usePlan } from "../../../src/api/progress";
 import { BurnBonusCard } from "../../../src/progress/Review";
@@ -71,7 +72,6 @@ export default function Food() {
   };
 
   const add = (type: string, mode?: "camera" | "library") => router.push({ pathname: "/food/add", params: { date, type, ...(mode ? { mode } : null) } });
-  const open = (m: MealDto) => router.push({ pathname: "/food/meal/[id]", params: { id: String(m.id) } });
 
   return (
     <Screen title="Food" eyebrow="Fuel" photo="salmon" subtitle="Snap a meal or describe it" onRefresh={all.refresh} refreshing={all.refreshing}>
@@ -205,7 +205,7 @@ export default function Food() {
                   </View>
                 </View>
                 {list.map((m) => (
-                  <MealCard key={m.id} meal={m} onPress={() => open(m)} />
+                  <DiaryMealCard key={m.id} meal={m} />
                 ))}
                 {skipped && list.length === 0 ? (
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: tones.good, paddingHorizontal: 12, paddingVertical: 8 }}>
