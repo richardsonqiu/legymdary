@@ -382,30 +382,37 @@ export async function getExercisesWithHistory(): Promise<
 
 export async function getAllPRs(): Promise<PRRow[]> {
   const userId = await requireUserId();
-  const rows = await db
-    .select({
-      exerciseId: exercises.id,
-      exerciseName: exercises.name,
-      muscleGroup: exercises.muscleGroup,
-      equipment: exercises.equipment,
-      reps: sets.reps,
-      weight: sets.weight,
-      date: workouts.date,
-    })
-    .from(sets)
-    .innerJoin(workoutExercises, eq(sets.workoutExerciseId, workoutExercises.id))
-    .innerJoin(exercises, eq(workoutExercises.exerciseId, exercises.id))
-    .innerJoin(workouts, eq(workoutExercises.workoutId, workouts.id))
-    .where(and(eq(sets.isWarmup, false), eq(workouts.userId, userId)));
-
-  const best = new Map<number, PRRow>();
-  for (const r of rows) {
-    const e1rm = estimate1RM(r.weight, r.reps);
-    if (e1rm <= 0) continue;
-    const cur = best.get(r.exerciseId);
-    if (!cur || e1rm > cur.e1rm) best.set(r.exerciseId, { ...r, e1rm });
-  }
-  return [...best.values()].sort((a, b) => b.e1rm - a.e1rm);
+  // The best set per exercise is picked inside the database, so only one row per exercise crosses the wire.
+  // Reading every set (150k rows, 25 MB for a 200k-set history) and reducing it here made this request very slow against a hosted DB.
+  // The e1rm expression is estimate1RM() in @legymdary/shared: reps = 1 is the weight itself, otherwise weight * (1 + reps / 30); <= 0 is skipped.
+  // A tie keeps the earliest date, then the lowest set id.
+  const rows = await db.all<{ exerciseId: number; exerciseName: string; muscleGroup: string; equipment: string; reps: number; weight: number; date: string; e1rm: number }>(sql`
+    WITH scored AS (
+      SELECT st.id AS setId, we.exercise_id AS exerciseId, st.reps AS reps, st.weight AS weight, w.date AS date,
+             CASE WHEN st.reps = 1 THEN st.weight ELSE st.weight * (1 + st.reps / 30.0) END AS e1rm
+      FROM ${sets} st
+      JOIN ${workoutExercises} we ON st.workout_exercise_id = we.id
+      JOIN ${workouts} w ON we.workout_id = w.id
+      WHERE w.user_id = ${userId} AND st.is_warmup = 0 AND st.weight != 0 AND st.reps > 0
+    ), ranked AS (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY exerciseId ORDER BY e1rm DESC, date ASC, setId ASC) AS rn
+      FROM scored WHERE e1rm > 0
+    )
+    SELECT e.id AS exerciseId, e.name AS exerciseName, e.muscle_group AS muscleGroup, e.equipment AS equipment,
+           r.reps AS reps, r.weight AS weight, r.date AS date, r.e1rm AS e1rm
+    FROM ranked r JOIN ${exercises} e ON e.id = r.exerciseId
+    WHERE r.rn = 1
+    ORDER BY r.e1rm DESC, e.id ASC`);
+  return rows.map((r) => ({
+    exerciseId: Number(r.exerciseId),
+    exerciseName: String(r.exerciseName),
+    muscleGroup: String(r.muscleGroup),
+    equipment: String(r.equipment),
+    reps: Number(r.reps),
+    weight: Number(r.weight),
+    date: String(r.date),
+    e1rm: Number(r.e1rm),
+  }));
 }
 
 export async function getPRsThisWeek(): Promise<PRRow[]> {

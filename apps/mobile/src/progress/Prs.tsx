@@ -1,4 +1,4 @@
-import { formatMedium, kg } from "@legymdary/shared";
+import { formatMediumSafe, kg } from "@legymdary/shared";
 import { View } from "react-native";
 import { usePrs } from "../api/hooks";
 import { useTheme } from "../theme";
@@ -24,7 +24,7 @@ export function Prs() {
                 {p.exerciseName}
               </Text>
               <Text variant="caption" style={{ color: t.muted2 }}>
-                {p.muscleGroup} · {kg(p.weight)} kg × {p.reps} · {formatMedium(p.date)}
+                {p.muscleGroup} · {kg(p.weight)} kg × {p.reps} · {formatMediumSafe(p.date)}
               </Text>
             </View>
             <View style={{ alignItems: "flex-end" }}>

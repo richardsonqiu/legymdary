@@ -59,7 +59,7 @@ import {
 /** The slice of `fetch` this client uses, so it needs no DOM or Node typings. */
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string },
+  init: { method: string; headers: Record<string, string>; body?: string; signal?: unknown },
 ) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;
 
 export type ApiClientOptions = {
@@ -73,6 +73,34 @@ export type ApiClientOptions = {
   onUnauthorized?: (sentToken: string) => void;
   fetch?: FetchLike;
 };
+
+// This package has no DOM or Node typings, so name the few timer and abort globals it uses.
+declare function setTimeout(fn: () => void, ms: number): unknown;
+declare function clearTimeout(id: unknown): void;
+declare class AbortController {
+  readonly signal: unknown;
+  abort(): void;
+}
+
+const DEFAULT_TIMEOUT_MS = 20_000;
+const SLOW_TIMEOUT_MS = 120_000;
+/**
+ * Routes that legitimately run long get the long deadline: AI (meal analyze, coach report and ask), Garmin sync,
+ * health batch upload and delete, Garmin connect, sync and disconnect, and meal writes that carry a photo. Everything else gets the short one.
+ * shortcut: matched by path here so every caller is covered; give `request` a per-call option if a screen needs its own.
+ */
+const SLOW_ROUTES = /^\/api\/v1\/(meals\/analyze|health\/(batch|data)|garmin(\/sync)?$|insights\/(report|ask)|meals(\/\d+)?$|menu)/;
+const timeoutFor = (method: string, path: string) => (method !== "GET" && SLOW_ROUTES.test(path) ? SLOW_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
+
+/** Where and why a response failed its schema: path, issue code, expected and received type. Never the value. */
+function describeIssue(i: { path: PropertyKey[]; code: string; expected?: unknown; message: string } | undefined): string {
+  if (!i) return "body";
+  const received = i.code === "invalid_type" ? /received (\w+)/.exec(i.message)?.[1] : undefined;
+  const parts = [i.path.map(String).join(".") || "body", i.code];
+  if (typeof i.expected === "string") parts.push(`expected ${i.expected}`);
+  if (received) parts.push(`got ${received}`);
+  return parts.join(", ");
+}
 
 export class ApiClientError extends Error {
   constructor(
@@ -95,21 +123,41 @@ export function createApiClient(opts: ApiClientOptions) {
     if (token) headers.Authorization = `Bearer ${token}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
-    let res;
+    // One deadline for the whole exchange (connect, headers, body). The race also covers a fetch that ignores the abort signal.
+    const ms = timeoutFor(method, path);
+    const ctl = new AbortController();
+    let timer: unknown;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        ctl.abort();
+        reject(new ApiClientError(0, method === "GET" ? "The server took too long to answer. Try again." : "The server took too long to answer. The change may have been saved, so check before trying again."));
+      }, ms);
+    });
+    let res: Awaited<ReturnType<FetchLike>>;
+    let json: unknown;
     try {
-      res = await doFetch(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-    } catch {
-      throw new ApiClientError(0, "Can't reach the server. Check your connection.");
+      [res, json] = await Promise.race([
+        (async () => {
+          let r: Awaited<ReturnType<FetchLike>>;
+          try {
+            r = await doFetch(`${base}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal });
+          } catch {
+            throw new ApiClientError(0, "Can't reach the server. Check your connection.");
+          }
+          return [r, await r.json().catch(() => null)] as const;
+        })(),
+        deadline,
+      ]);
+    } finally {
+      clearTimeout(timer);
     }
-
-    const json = await res.json().catch(() => null);
     if (!res.ok) {
       if (res.status === 401 && token) opts.onUnauthorized?.(token);
       const err = apiErrorSchema.safeParse(json);
       throw new ApiClientError(res.status, err.success ? err.data.error : res.status === 429 ? "Too many requests. Wait a moment and try again." : `Request failed (${res.status})`);
     }
     const parsed = schema.safeParse(json);
-    if (!parsed.success) throw new ApiClientError(res.status, "Unexpected response from the server.");
+    if (!parsed.success) throw new ApiClientError(res.status, `Unexpected response from the server (${describeIssue(parsed.error.issues[0])}).`);
     return parsed.data;
   }
 
