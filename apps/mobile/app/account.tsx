@@ -7,6 +7,7 @@ import { ago, BackRow, ConnectionRow, Muted } from "../src/account/ui";
 import { useConnections } from "../src/api/account";
 import { deviceToday, invalidate, useMutation, useRefreshAll } from "../src/api/hooks";
 import { API_URL, useAuth } from "../src/auth";
+import { useHealthStatus } from "../src/health/useHealthStatus";
 import { useTheme, useThemeChoice, type ThemeChoice } from "../src/theme";
 import { Button, Card, Icon, QueryBoundary, Screen, Section, SkeletonRows, SubTabs, Text, confirm } from "../src/ui";
 
@@ -122,13 +123,14 @@ function Sources({ c }: { c: ConnectionsResponse }) {
   const router = useRouter();
   const g = c.garmin;
   const ios = Platform.OS === "ios";
-  const phone = ios ? !!c.apple : c.healthConnect;
+  const hs = useHealthStatus();
+  const phone = ios ? !!c.apple || hs.connected : hs.connected;
   const phoneStatus = ios
     ? c.apple
       ? `Synced ${ago(c.apple.importedAt)}${c.apple.lastDate ? ` · data to ${formatPretty(c.apple.lastDate)}` : ""}`
       : "Not set up"
-    : c.healthConnect
-      ? "Connected"
+    : phone
+      ? `Connected${hs.last ? ` · synced ${ago(hs.last)}` : ""}`
       : "Not set up";
   return (
     <View style={{ gap: 8 }}>

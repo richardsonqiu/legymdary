@@ -210,7 +210,14 @@ export const read: HealthApi["read"] = async (from, to) => {
       : [{ start: s.startTime, end: s.endTime, stage: "asleep" }],
   );
   // Exercise minutes: the time in workouts each day (Health Connect has no "exercise minutes" type like Apple's ring).
-  out.exerciseMin = sessions.map((s) => ({ start: s.startTime, value: (ms(s.endTime) - ms(s.startTime)) / 60_000 })).filter((s) => s.value > 0);
+  // Two apps can record the same workout (watch and phone): overlapping sessions count once.
+  const spans: { start: string; a: number; b: number }[] = [];
+  for (const s of [...sessions].sort((x, y) => ms(x.startTime) - ms(y.startTime))) {
+    const last = spans[spans.length - 1];
+    if (last && ms(s.startTime) < last.b) last.b = Math.max(last.b, ms(s.endTime));
+    else spans.push({ start: s.startTime, a: ms(s.startTime), b: ms(s.endTime) });
+  }
+  out.exerciseMin = spans.map((s) => ({ start: s.start, value: (s.b - s.a) / 60_000 })).filter((s) => s.value > 0);
 
   const names = Object.fromEntries(Object.entries(m.ExerciseType).map(([name, n]) => [n, name]));
   /** Records the workout's own app wrote inside the workout (a watch writes one calorie / distance record per workout). */

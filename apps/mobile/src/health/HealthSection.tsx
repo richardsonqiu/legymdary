@@ -5,9 +5,8 @@ import { useAuth } from "../auth";
 import { Button, Card, StaleBanner, Text, confirm, useToast } from "../ui";
 import { formatPretty } from "@legymdary/shared";
 import { canReadHistory, getPermissionState, healthName, missingPermissions, requestPermissions, sync, type PermissionState } from "./health";
-import { getLastSync } from "./sync";
+import { useHealthStatus } from "./useHealthStatus";
 
-const SOURCE = Platform.OS === "ios" ? "apple" : "health_connect";
 /** Apple Health is imported in full; Health Connect too when "Access past data" is allowed, else about 30 days. */
 const resyncLabel = (fullHistory: boolean) => (fullHistory ? "Re-import all history" : "Resync last 30 days");
 /** Health Connect's own permission screen on Android; the app's settings on iOS. */
@@ -34,8 +33,9 @@ export function HealthSection() {
   const { api, user } = useAuth();
   const { run, isBusy } = useMutation();
   const toast = useToast();
-  const [state, setState] = useState<PermissionState | null>(null);
-  const [last, setLast] = useState<string | null>(null);
+  // Same status the Account row shows: server import flag + this phone's permission and last sync.
+  const status = useHealthStatus();
+  const { state, last, connected } = status;
   const [missing, setMissing] = useState<string[]>([]);
   const [fullHistory, setFullHistory] = useState(Platform.OS === "ios");
   const [denied, setDenied] = useState(false);
@@ -48,16 +48,14 @@ export function HealthSection() {
 
   const refresh = useCallback(async () => {
     try {
+      await status.refresh();
       const s = await getPermissionState();
-      setState(s);
       setMissing(s === "granted" ? await missingPermissions() : []);
       if (s === "granted") setFullHistory(await canReadHistory());
-      if (userId) setLast(await getLastSync(userId, SOURCE));
     } catch (e) {
-      setState("unavailable");
       setError(errorMessage(e));
     }
-  }, [userId]);
+  }, [status.refresh]);
   useEffect(() => void refresh(), [refresh]);
   // The user may have changed access in the system settings or in Health Connect and come back.
   useEffect(() => {
@@ -70,6 +68,12 @@ export function HealthSection() {
       if (!userId) return;
       setError(null);
       try {
+        // Synced before but access is off on this phone (reinstall, or turned off in Health Connect): ask again first.
+        if (state !== "granted" && !(await requestPermissions())) {
+          setDenied(true);
+          setError("Permission was not given. You can allow it in the health app's settings.");
+          return;
+        }
         const r = await sync(api, userId, {
           full: key === "resync" && !fullHistory,
           history: key === "resync" && fullHistory,
@@ -139,12 +143,17 @@ export function HealthSection() {
         {toast.node}
         <Text variant="heading">{healthName}</Text>
         <Text variant="body" tone="muted">
-          {state == null ? "Checking..." : STATE_TEXT[state]}
-          {state === "granted" ? ` Last sync: ${last ? new Date(last).toLocaleString() : "never"}.` : ""}
+          {state == null && !connected ? "Checking..." : connected ? "Connected." : STATE_TEXT[state!]}
+          {connected ? ` Last sync: ${last ? new Date(last).toLocaleString() : "never"}.` : ""}
         </Text>
         {syncing ? (
           <Text variant="label" tone="info" accessibilityLiveRegion="polite">
             {progress ?? "Syncing..."}
+          </Text>
+        ) : null}
+        {connected && state != null && state !== "granted" ? (
+          <Text variant="caption" tone="warn">
+            Your account has {healthName} data, but access is off on this phone. Tap "Sync now" to allow it again.
           </Text>
         ) : null}
         {state === "granted" && Platform.OS === "android" && !fullHistory ? (
@@ -157,8 +166,8 @@ export function HealthSection() {
             Not allowed, so not synced: {missing.join(", ")}. Turn them on in Health Connect.
           </Text>
         ) : null}
-        <StaleBanner error={error} onRetry={state === "granted" ? () => void runSync("sync") : state === "needed" ? () => void connect() : undefined} />
-        {state === "needed" ? (
+        <StaleBanner error={error} onRetry={connected ? () => void runSync("sync") : state === "needed" ? () => void connect() : undefined} />
+        {state === "needed" && !connected ? (
           <Button
             title={connecting ? `Opening ${healthName}...` : denied ? "Try again" : `Connect ${healthName}`}
             onPress={() => void connect()}
@@ -171,10 +180,10 @@ export function HealthSection() {
           <Button title="Allow the rest" variant="secondary" loading={isBusy("allow")} disabled={syncing} onPress={() => void allowMore()} />
         ) : null}
         {denied || missing.length > 0 || (state === "granted" && !fullHistory) ? <Button title={Platform.OS === "android" ? "Open Health Connect" : "Open settings"} variant="ghost" onPress={openHealthSettings} /> : null}
-        {state === "granted" ? (
+        {connected ? (
           <>
             <Button title={syncing ? "Syncing..." : "Sync now"} variant="secondary" onPress={() => void runSync("sync")} loading={isBusy("sync")} disabled={syncing} accessibilityLabel={syncing ? "Syncing" : "Sync now"} />
-            <Button title={resyncLabel(fullHistory)} variant="ghost" onPress={() => void runSync("resync")} loading={isBusy("resync")} disabled={syncing} />
+            {state === "granted" ? <Button title={resyncLabel(fullHistory)} variant="ghost" onPress={() => void runSync("resync")} loading={isBusy("resync")} disabled={syncing} /> : null}
           </>
         ) : null}
       </Card>
