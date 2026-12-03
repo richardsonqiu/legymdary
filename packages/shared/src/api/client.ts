@@ -86,10 +86,10 @@ const DEFAULT_TIMEOUT_MS = 20_000;
 const SLOW_TIMEOUT_MS = 120_000;
 /**
  * Routes that legitimately run long get the long deadline: AI (meal analyze, coach report and ask), Garmin sync,
- * health batch upload, and meal writes that carry a photo. Everything else gets the short one.
+ * health batch upload and delete, Garmin connect, sync and disconnect, and meal writes that carry a photo. Everything else gets the short one.
  * shortcut: matched by path here so every caller is covered; give `request` a per-call option if a screen needs its own.
  */
-const SLOW_ROUTES = /^\/api\/v1\/(meals\/analyze|health\/batch|garmin\/sync|insights\/(report|ask)|meals(\/\d+)?$|menu)/;
+const SLOW_ROUTES = /^\/api\/v1\/(meals\/analyze|health\/(batch|data)|garmin(\/sync)?$|insights\/(report|ask)|meals(\/\d+)?$|menu)/;
 const timeoutFor = (method: string, path: string) => (method !== "GET" && SLOW_ROUTES.test(path) ? SLOW_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
 
 /** Where and why a response failed its schema: path, issue code, expected and received type. Never the value. */
@@ -130,7 +130,7 @@ export function createApiClient(opts: ApiClientOptions) {
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         ctl.abort();
-        reject(new ApiClientError(0, "The server took too long to answer. Try again."));
+        reject(new ApiClientError(0, method === "GET" ? "The server took too long to answer. Try again." : "The server took too long to answer. The change may have been saved, so check before trying again."));
       }, ms);
     });
     let res: Awaited<ReturnType<FetchLike>>;

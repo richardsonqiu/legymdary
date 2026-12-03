@@ -1,4 +1,4 @@
-import { formatPretty, formatShort, kg } from "@legymdary/shared";
+import { formatPretty, formatShortSafe, kg } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { Platform, Pressable, View } from "react-native";
 import { deviceToday, useActiveWorkout, useActivities, useApi, useLastWorkouts, useRefreshAll, useTimeline, useToday } from "../../src/api/hooks";
@@ -120,7 +120,7 @@ export default function Home() {
                   {p.exerciseName}
                 </Text>
                 <Text variant="caption" style={{ color: t.muted2 }}>
-                  {kg(p.weight)} kg × {p.reps} · {formatShort(p.date)}
+                  {kg(p.weight)} kg × {p.reps} · {formatShortSafe(p.date)}
                 </Text>
               </View>
               <View style={{ alignItems: "flex-end" }}>

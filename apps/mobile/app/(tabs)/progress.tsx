@@ -2,7 +2,7 @@ import { addDaysStr } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { deviceToday, useRefreshAll } from "../../src/api/hooks";
+import { deviceToday, usePrs, useRefreshAll } from "../../src/api/hooks";
 import { useBodyStats, useInsights, usePlan, useTrends } from "../../src/api/progress";
 import { CalorieBalance } from "../../src/progress/CalorieBalance";
 import { DailyTargets, GoalDetails, GoalsSheet, HowItsGoing, PaceCard, StaleWeight, TargetModeCard } from "../../src/progress/Plan";
@@ -38,7 +38,8 @@ export default function Progress() {
   const plan = usePlan();
   const trends = useTrends();
   const insights = useInsights(null);
-  const all = useRefreshAll([body, plan, trends, insights]);
+  const prs = usePrs();
+  const all = useRefreshAll([body, plan, trends, insights, prs]);
   const [editing, setEditing] = useState(false);
   const stats = body.data?.bodyStats ?? [];
   const latest = [...stats].reverse().find((s) => s.weight != null) ?? null;

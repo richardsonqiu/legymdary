@@ -114,10 +114,13 @@ async function main() {
   globalThis.setTimeout = ((fn: () => void, wait?: number) => (waits.push(wait ?? 0), realSetTimeout(fn, 0))) as typeof setTimeout;
   const t1 = await hang.prs().then(() => null, (e: unknown) => e);
   const t2 = await hang.analyzeMeal({ text: "x" } as never).then(() => null, (e: unknown) => e);
+  await hang.connectGarmin("k").then(() => null, () => null); // POST /garmin gets the long deadline too
   globalThis.setTimeout = realSetTimeout;
   assert.ok(t1 instanceof ApiClientError && /took too long/.test(t1.message), "timeout message");
   assert.ok(t2 instanceof ApiClientError && /took too long/.test(t2.message), "timeout message (slow route)");
-  assert.deepEqual(waits, [20_000, 120_000]);
+  assert.deepEqual(waits, [20_000, 120_000, 120_000]);
+  assert.match(t1.message, /Try again/);
+  assert.match(t2.message, /may have been saved/, "a timed-out write warns it may be saved");
   console.log("ok");
 }
 

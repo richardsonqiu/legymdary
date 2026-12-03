@@ -96,6 +96,15 @@ export function formatMediumSafe(s: string): string {
   }
 }
 
+/** formatShort that shows the stored text when it is not a date, like formatMediumSafe. */
+export function formatShortSafe(s: string): string {
+  try {
+    return formatShort(s);
+  } catch {
+    return s || "no date";
+  }
+}
+
 export function formatShort(s: string): string {
   return format(parseISO(s), "d MMM");
 }

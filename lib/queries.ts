@@ -385,17 +385,17 @@ export async function getAllPRs(): Promise<PRRow[]> {
   // The best set per exercise is picked inside the database, so only one row per exercise crosses the wire.
   // Reading every set (150k rows, 25 MB for a 200k-set history) and reducing it here made this request very slow against a hosted DB.
   // The e1rm expression is estimate1RM() in @legymdary/shared: reps = 1 is the weight itself, otherwise weight * (1 + reps / 30); <= 0 is skipped.
-  // A tie keeps the earliest date.
+  // A tie keeps the earliest date, then the lowest set id.
   const rows = await db.all<{ exerciseId: number; exerciseName: string; muscleGroup: string; equipment: string; reps: number; weight: number; date: string; e1rm: number }>(sql`
     WITH scored AS (
-      SELECT we.exercise_id AS exerciseId, st.reps AS reps, st.weight AS weight, w.date AS date,
+      SELECT st.id AS setId, we.exercise_id AS exerciseId, st.reps AS reps, st.weight AS weight, w.date AS date,
              CASE WHEN st.reps = 1 THEN st.weight ELSE st.weight * (1 + st.reps / 30.0) END AS e1rm
       FROM ${sets} st
       JOIN ${workoutExercises} we ON st.workout_exercise_id = we.id
       JOIN ${workouts} w ON we.workout_id = w.id
       WHERE w.user_id = ${userId} AND st.is_warmup = 0 AND st.weight != 0 AND st.reps > 0
     ), ranked AS (
-      SELECT *, ROW_NUMBER() OVER (PARTITION BY exerciseId ORDER BY e1rm DESC, date ASC) AS rn
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY exerciseId ORDER BY e1rm DESC, date ASC, setId ASC) AS rn
       FROM scored WHERE e1rm > 0
     )
     SELECT e.id AS exerciseId, e.name AS exerciseName, e.muscle_group AS muscleGroup, e.equipment AS equipment,

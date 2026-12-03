@@ -11,6 +11,11 @@ import { useAuth } from "../auth";
  */
 const cache = new Map<string, { data: unknown; at: number }>();
 const inflight = new Map<string, Promise<void>>();
+/** Last failure per key. Lives beside the cache so every component reading the key sees it, not only the one that started the request. */
+const errors = new Map<string, string | null>();
+/** Mounted components reading each key. A settled request re-renders all of them, including ones that joined it after a remount. */
+const watchers = new Map<string, Set<() => void>>();
+const notify = (key: string) => watchers.get(key)?.forEach((w) => w());
 /** In-flight keys invalidated mid-request: their response may predate the write, so they refetch once more. */
 const dirty = new Set<string>();
 const listeners = new Set<(prefix: string) => void>();
@@ -49,7 +54,6 @@ export function useApi<T>(name: string, fetcher: (api: ApiClient) => Promise<T>)
   const { api, user } = useAuth();
   const key = `${user?.id ?? "anon"}:${name}`;
   const [, bump] = useState(0);
-  const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [manual, setManual] = useState(false);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
@@ -62,6 +66,16 @@ export function useApi<T>(name: string, fetcher: (api: ApiClient) => Promise<T>)
       alive.current = false;
     };
   }, []);
+  useEffect(() => {
+    const w = () => bump((n) => n + 1);
+    const set = watchers.get(key) ?? new Set();
+    set.add(w);
+    watchers.set(key, set);
+    return () => {
+      set.delete(w);
+      if (set.size === 0) watchers.delete(key);
+    };
+  }, [key]);
 
   const load = useCallback(
     (force: boolean, byUser = false): Promise<void> => {
@@ -74,16 +88,14 @@ export function useApi<T>(name: string, fetcher: (api: ApiClient) => Promise<T>)
         try {
           const data = await fetcherRef.current(api);
           cache.set(key, { data, at: Date.now() });
-          if (alive.current) setErrors((e) => ({ ...e, [key]: null }));
+          errors.set(key, null);
         } catch (e) {
-          if (alive.current) setErrors((x) => ({ ...x, [key]: errorMessage(e) }));
+          errors.set(key, errorMessage(e));
         } finally {
           inflight.delete(key);
           if (dirty.delete(key)) void load(true);
-          if (alive.current) {
-            setManual(false);
-            bump((n) => n + 1);
-          }
+          if (alive.current) setManual(false);
+          notify(key);
         }
       });
       inflight.set(key, p);
@@ -108,7 +120,7 @@ export function useApi<T>(name: string, fetcher: (api: ApiClient) => Promise<T>)
   }, [key, load]);
 
   const data = cache.get(key)?.data as T | undefined;
-  const error = errors[key] ?? null;
+  const error = errors.get(key) ?? null;
   const hasData = data !== undefined;
   const busy = inflight.has(key);
   return {
