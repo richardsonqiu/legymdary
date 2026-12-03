@@ -1,6 +1,7 @@
 /**
  * GET /api/v1/prs against a THROWAWAY local SQLite file seeded with messy data, the phone's schema parse,
- * the date guard, and the client's request timeout. Set PRS_BENCH_SETS=200000 to time a large history.
+ * the date guard, and the client's request timeout. The route must match the old read-every-set reduction.
+ * Set PRS_BENCH_SETS=200000 to time a large history.
  *
  *   npx.cmd tsx --import ./scripts/api-smoke-preload.mjs scripts/test-prs-api.ts
  */
@@ -61,6 +62,25 @@ async function main() {
   console.log(`status ${res.status}, ${nSets} sets, ${ms} ms, ${JSON.stringify(json).length} bytes`);
   assert.equal(res.status, 200);
   if (bench) return;
+
+  // The route must agree with the old way: read every non-warmup set, keep the best e1rm per exercise.
+  const { and, eq } = await import("drizzle-orm");
+  const { estimate1RM } = await import("../packages/shared/src/index");
+  const all = await db
+    .select({ exerciseId: schema.workoutExercises.exerciseId, reps: schema.sets.reps, weight: schema.sets.weight })
+    .from(schema.sets)
+    .innerJoin(schema.workoutExercises, eq(schema.sets.workoutExerciseId, schema.workoutExercises.id))
+    .innerJoin(schema.workouts, eq(schema.workoutExercises.workoutId, schema.workouts.id))
+    .where(and(eq(schema.sets.isWarmup, false), eq(schema.workouts.userId, userId)));
+  const legacy = new Map<number, { e1rm: number; weight: number; reps: number }>();
+  for (const r of all) {
+    const e1rm = estimate1RM(r.weight, r.reps);
+    if (e1rm > 0 && e1rm > (legacy.get(r.exerciseId)?.e1rm ?? 0)) legacy.set(r.exerciseId, { e1rm, weight: r.weight, reps: r.reps });
+  }
+  const got = (json as { prs: { exerciseId: number; e1rm: number; weight: number; reps: number }[] }).prs;
+  assert.equal(got.length, legacy.size, "one row per exercise that has a scorable set");
+  for (const p of got) assert.deepEqual({ e1rm: p.e1rm, weight: p.weight, reps: p.reps }, legacy.get(p.exerciseId), `best set of exercise ${p.exerciseId}`);
+  assert.ok(got.every((p, i) => i === 0 || got[i - 1].e1rm >= p.e1rm), "best first");
 
   const parsed = prsResponseSchema.safeParse(json);
   assert.ok(parsed.success, "schema parse");
