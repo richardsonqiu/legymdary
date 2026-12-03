@@ -1,11 +1,12 @@
+import { addDaysStr } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { deviceToday, useRefreshAll } from "../../src/api/hooks";
 import { useBodyStats, useInsights, usePlan, useTrends } from "../../src/api/progress";
 import { CalorieBalance } from "../../src/progress/CalorieBalance";
-import { GoalSummary, GoalsSheet, PaceCard } from "../../src/progress/Plan";
-import { BodyScans, EnergyBalanceCard, ProjectionChart, ReviewBanner, WhyCard } from "../../src/progress/Parity";
+import { DailyTargets, GoalDetails, GoalsSheet, HowItsGoing, PaceCard, StaleWeight, TargetModeCard } from "../../src/progress/Plan";
+import { BodyScans, EnergyBalanceCard, ProjectionChart } from "../../src/progress/Parity";
 import { Prs } from "../../src/progress/Prs";
 import { RecapTiles } from "../../src/progress/RecapTiles";
 import { BurnBonusCard, RelockCard, ReviewCard } from "../../src/progress/Review";
@@ -42,6 +43,9 @@ export default function Progress() {
   const stats = body.data?.bodyStats ?? [];
   const latest = [...stats].reverse().find((s) => s.weight != null) ?? null;
   const charts = trends.data;
+  // The web plots the last 90 days of weigh-ins.
+  const since = addDaysStr(today, -90);
+  const weights = stats.filter((x) => x.weight != null && x.date >= since).map((x) => ({ date: x.date, weight: x.weight as number }));
   const hasGym = !!charts && (charts.volume.some((w) => w.sets > 0) || charts.exercises.length > 0);
 
   return (
@@ -129,17 +133,42 @@ export default function Progress() {
           <QueryBoundary loading={false} error={plan.error} hasData={plan.hasData} onRetry={() => void plan.refresh()}>
             {plan.data ? (
               <>
-                <ReviewBanner data={plan.data} />
-                <BurnBonusCard data={plan.data} />
-                <GoalSummary data={plan.data} today={today} onEdit={() => setEditing(true)} />
-                <WhyCard data={plan.data} />
-                <Section title="Projection">
-                  <ProjectionChart weights={stats.filter((x) => x.weight != null).map((x) => ({ date: x.date, weight: x.weight as number }))} plan={plan.data.plan} current={plan.data.weight} today={today} />
+                <StaleWeight weightDate={latest?.date ?? null} today={today} onPress={() => setTab("body")} />
+                <Section title="Daily targets">
+                  <BurnBonusCard data={plan.data} />
+                  <RelockCard data={plan.data} />
+                  <DailyTargets data={plan.data} today={today} />
                 </Section>
-                {insights.data ? (<Section title="Energy balance"><EnergyBalanceCard series={insights.data.series} today={today} /></Section>) : null}
-                <RelockCard data={plan.data} />
-                <ReviewCard data={plan.data} />
                 <PaceCard data={plan.data} today={today} />
+                {insights.data && insights.data.series.some((p) => p.burned != null) ? (
+                  <Section title="Eaten vs burned">
+                    <EnergyBalanceCard series={insights.data.series} today={today} />
+                  </Section>
+                ) : null}
+                <HowItsGoing data={plan.data} eatenByDate={insights.data?.series ?? []} weights={weights} today={today} />
+                {plan.data.plan.calorieTarget != null && !plan.data.plan.usingOverride ? (
+                  <>
+                    <Section title="Target review">
+                      <ReviewCard data={plan.data} />
+                    </Section>
+                    <Section title="How your daily target works">
+                      <TargetModeCard data={plan.data} />
+                    </Section>
+                  </>
+                ) : null}
+                <Section title="Projection">
+                  <ProjectionChart
+                    weights={weights}
+                    goalWeight={plan.data.plan.goalWeight}
+                    weeklyRate={plan.data.plan.weeksToGoal && plan.data.plan.goalWeight != null && plan.data.weight != null ? Math.abs(plan.data.plan.goalWeight - plan.data.weight) / plan.data.plan.weeksToGoal : 0}
+                    direction={plan.data.plan.direction}
+                    today={today}
+                    current={plan.data.weight}
+                  />
+                </Section>
+                <Section title="Your goal and details">
+                  <GoalDetails onEdit={() => setEditing(true)} />
+                </Section>
                 {editing ? <GoalsSheet visible goals={plan.data.goals} onClose={() => setEditing(false)} /> : null}
               </>
             ) : null}

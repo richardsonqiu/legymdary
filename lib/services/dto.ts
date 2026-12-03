@@ -79,5 +79,13 @@ export function planDto(p: Plan): PlanDto {
     weeksToGoal: p.weeksToGoal,
     targetDate: p.targetDate,
     usingOverride: p.usingOverride,
+    effectiveWeeklyRate: p.effectiveWeeklyRate,
+    leanMass: p.leanMass,
+    impliedWeightForBodyFat: p.impliedWeightForBodyFat,
+    impliedBodyFatAtTarget: p.impliedBodyFatAtTarget,
+    rateWasCapped: p.rateWasCapped,
+    calorieFloorApplied: p.calorieFloorApplied,
+    dateTooSoon: p.dateTooSoon,
+    targetDatePassed: p.targetDatePassed,
   };
 }
