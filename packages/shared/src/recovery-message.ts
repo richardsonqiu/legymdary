@@ -4,7 +4,15 @@ import { formatPretty } from "./utils";
  * What to say when a day has no night of sleep (Insights and Home, web and
  * mobile): no device connected, nothing synced yet, or synced without sleep.
  */
-export function noNightMessage(o: { date: string; today: string; lastNight: string | null; todaySynced: boolean; sources: string[] }): {
+export function noNightMessage(o: {
+  date: string;
+  today: string;
+  lastNight: string | null;
+  todaySynced: boolean;
+  sources: string[];
+  /** The health store of the phone reading this, when the screen has a button that syncs it. */
+  onPhone?: "Apple Health" | "Health Connect";
+}): {
   title: string;
   body: string;
   /** The newest recorded night, when it is older than `date` (offer a link to it). */
@@ -20,6 +28,13 @@ export function noNightMessage(o: { date: string; today: string; lastNight: stri
     return { title: "No sleep recorded this night", body: `Nothing from ${list} for ${formatPretty(o.date)}.`, lastNight: older };
   }
   if (!o.todaySynced) {
+    if (o.onPhone && one && o.sources[0] === o.onPhone) {
+      return {
+        title: "Nothing synced today yet",
+        body: `Today's data hasn't arrived from ${o.onPhone}. If you wear a watch, let it finish syncing to this phone, then tap Sync below.`,
+        lastNight: older,
+      };
+    }
     // How each source gets new data: Garmin and Oura sync through their own apps; Apple Health
     // (iPhone) and Health Connect (Android) are read by the One Up phone app when you sync it.
     const how = o.sources.map(
@@ -27,8 +42,8 @@ export function noNightMessage(o: { date: string; today: string; lastNight: stri
         ({
           Garmin: "open Garmin Connect to sync your watch",
           Oura: "open the Oura app to sync your ring",
-          "Health Connect": "open One Up on your Android phone (or tap Sync now under Account, Health Connect)",
-          "Apple Health": "open One Up on your iPhone (or tap Sync now under Account, Apple Health)",
+          "Health Connect": "open One Up on your Android phone and sync Health Connect",
+          "Apple Health": "open One Up on your iPhone and sync Apple Health (or upload a fresh export)",
         })[src] ?? `sync ${src}`,
     );
     const steps = how.length > 1 ? `${how.slice(0, -1).join(", ")} or ${how[how.length - 1]}` : how[0];
@@ -39,8 +54,8 @@ export function noNightMessage(o: { date: string; today: string; lastNight: stri
     };
   }
   return {
-    title: "No sleep recorded last night",
-    body: `${list} synced today but recorded no sleep. Wear ${one ? "it" : "your watch or ring"} to bed to get Readiness.`,
+    title: "No sleep for last night",
+    body: `${list} synced today, but there is no sleep for last night. If you wore ${one && o.sources[0] === "Oura" ? "your ring" : "your watch or ring"}, let it finish syncing to your phone, then refresh. If you didn't, there is nothing to show for last night.`,
     lastNight: older,
   };
 }

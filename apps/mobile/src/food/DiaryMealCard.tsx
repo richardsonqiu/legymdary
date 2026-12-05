@@ -1,18 +1,18 @@
-import { bandLabel, type MealDto } from "@legymdary/shared";
+import { MEAL_TYPES, bandLabel, type MealDto } from "@legymdary/shared";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useFoodActions, useMutation } from "../api/hooks";
 import { useTheme } from "../theme";
-import { Button, Card, Icon, Text, confirm } from "../ui";
-import { BandBadge, MealThumb, qualityOf } from "./MealCard";
+import { Button, Card, Icon, Segmented, Text, confirm } from "../ui";
+import { BandBadge, MEAL_LABEL, MealThumb, qualityOf } from "./MealCard";
 import { MealItems } from "./MealItems";
 import { PortionSheet } from "./PortionSheet";
 import { useBandDot } from "./QualityParts";
 
 /**
- * A logged meal in the diary, like the web's: tap to open its foods, meal insights, how much you
- * ate, pin and delete.
+ * A logged meal in the diary, like the web's: tap to open its foods, meal insights, which meal it
+ * was, how much you ate, edit, pin and delete.
  */
 export function DiaryMealCard({ meal }: { meal: MealDto }) {
   const t = useTheme();
@@ -28,6 +28,28 @@ export function DiaryMealCard({ meal }: { meal: MealDto }) {
 
   const pin = async () => {
     if (await run("pin", () => actions.pinMeal(meal.id), "Couldn't pin")) setPinned(true);
+  };
+  const move = (mealType: string) => {
+    if (mealType === meal.mealType) return;
+    void run(
+      "move",
+      () =>
+        actions.updateMeal(meal.id, {
+          date: meal.date,
+          mealType,
+          name: meal.name,
+          items: meal.items,
+          calories: meal.calories,
+          protein: meal.protein,
+          carbs: meal.carbs,
+          fat: meal.fat,
+          notes: meal.notes,
+          aiEstimated: meal.aiEstimated,
+          eatenAt: meal.eatenAt,
+          advisor: meal.advisor,
+        }),
+      "Couldn't move it",
+    );
   };
   const remove = async () => {
     if (!(await confirm({ title: "Delete this meal?", message: meal.name, confirmText: "Delete", destructive: true }))) return;
@@ -77,8 +99,15 @@ export function DiaryMealCard({ meal }: { meal: MealDto }) {
             <BandBadge band={quality.band} />
             <Icon name="chevronRight" size={16} color={t.muted2} />
           </Pressable>
+          <View style={{ gap: 6 }}>
+            <Text variant="caption" tone="muted">
+              Which meal was it?
+            </Text>
+            <Segmented value={meal.mealType} onChange={move} options={MEAL_TYPES.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
+          </View>
           <Button title="How much did you eat?" variant="secondary" small icon={<Icon name="pencil" size={16} color={t.text} />} onPress={() => setPortion(true)} />
           <View style={{ flexDirection: "row", gap: 8 }}>
+            <Button title="Edit" variant="ghost" small style={{ flex: 1 }} onPress={() => router.push({ pathname: "/food/edit/[id]", params: { id: String(meal.id) } })} />
             <Button title={pinned ? "In My menu" : "Pin"} variant="ghost" small style={{ flex: 1 }} disabled={pinned} loading={busy === "pin"} onPress={() => void pin()} />
             <Button title="Delete" variant="danger" small style={{ flex: 1 }} loading={busy === "delete"} onPress={() => void remove()} />
           </View>

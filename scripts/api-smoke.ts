@@ -241,6 +241,21 @@ async function main() {
       parsed.success && sc != null && sc.source === "sync" && typeof sc.noSleepLastNight === "boolean" && sc.stepGoal === 8000,
       parsed.success ? sc : parsed.error.issues.slice(0, 3),
     );
+    check("today (no date) names the connected sources for the no-data message", Array.isArray(sc?.sources) && sc.sources.length > 0 && typeof sc.todaySynced === "boolean", sc);
+    check("today carries burned calories and the target mode", r.json.burned === null || typeof r.json.burned === "number", r.json);
+    {
+      // A night from yesterday with nothing synced today is never shown as last night.
+      const { addDaysStr } = await import("@legymdary/shared");
+      const { and, eq } = await import("drizzle-orm");
+      const yesterday = addDaysStr(t.json.date, -1);
+      const mine = and(eq(schema.garminDaily.userId, userId), eq(schema.garminDaily.date, yesterday));
+      await db.insert(schema.garminDaily).values({ userId, date: yesterday, sleepSeconds: 27000, sleepScore: 81, steps: 5000 });
+      const y = (await call("today", "GET")).json.scores;
+      check("yesterday's night and steps are not shown as today's", y.sleepScore === null && y.sleepHours === null && y.readiness === null && y.steps === null && y.todaySynced === false, y);
+      const ins = (await call("insights", "GET")).json;
+      check("insights opens on today with no night, not yesterday", ins.date === t.json.date && ins.sleep === null && ins.sleepSummary === null && ins.lastNight === yesterday, { date: ins.date, sleep: ins.sleep, lastNight: ins.lastNight });
+      await db.delete(schema.garminDaily).where(mine);
+    }
     check("today for another date has no Home scores", r.json.scores == null || r.json.date === t.json.date, r.json.scores);
   }
   {

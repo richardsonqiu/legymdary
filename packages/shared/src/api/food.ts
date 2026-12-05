@@ -143,6 +143,10 @@ export const homeScoresSchema = z.object({
   noSleepLastNight: z.boolean(),
   /** What feeds recovery: a watch/ring/phone sync, an Apple Health upload, or nothing yet. */
   source: z.enum(["sync", "apple_upload", "none"]),
+  /** Connected sources by name ("Garmin", "Apple Health"), for the "nothing yet" message. Optional so older servers still parse. */
+  sources: z.array(z.string()).optional(),
+  /** Today's daily data has arrived from one of them. */
+  todaySynced: z.boolean().optional(),
 });
 export type HomeScores = z.infer<typeof homeScoresSchema>;
 
@@ -161,6 +165,10 @@ export const todayResponseSchema = z.object({
   /** Whether Garmin, Oura, Apple Health or Health Connect data exists. */
   wearable: z.boolean(),
   steps: z.number().nullable(),
+  /** Calories burned that day by watch, ring or phone health (so far, for today). Optional so older servers still parse. */
+  burned: z.number().nullable().optional(),
+  /** "steady": exercise doesn't raise the target. */
+  targetMode: z.enum(["steady", "adaptive"]).optional(),
   activeWorkoutId: z.number().nullable(),
   /** Home rings and readiness card. Only for today; optional so older servers still parse. */
   scores: homeScoresSchema.nullable().optional(),
