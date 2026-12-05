@@ -6,6 +6,7 @@ import { Button, Card, StaleBanner, Text, confirm, useToast } from "../ui";
 import { formatPretty } from "@legymdary/shared";
 import { canReadHistory, getPermissionState, healthName, missingPermissions, requestPermissions, sync, type PermissionState } from "./health";
 import { useHealthStatus } from "./useHealthStatus";
+import { openHealthApp } from "./openHealthApp";
 
 /** Apple Health is imported in full; Health Connect too when "Access past data" is allowed, else about 30 days. */
 const resyncLabel = (fullHistory: boolean) => (fullHistory ? "Re-import all history" : "Resync last 30 days");
@@ -179,10 +180,21 @@ export function HealthSection() {
         {state === "granted" && Platform.OS === "android" && (missing.length > 0 || !fullHistory) ? (
           <Button title="Allow the rest" variant="secondary" loading={isBusy("allow")} disabled={syncing} onPress={() => void allowMore()} />
         ) : null}
-        {denied || missing.length > 0 || (state === "granted" && !fullHistory) ? <Button title={Platform.OS === "android" ? "Open Health Connect" : "Open settings"} variant="ghost" onPress={openHealthSettings} /> : null}
+        {/* On Android the button below the sync one already opens Health Connect. */}
+        {(denied || missing.length > 0 || (state === "granted" && !fullHistory)) && !(Platform.OS === "android" && connected && state === "granted") ? (
+          <Button title={Platform.OS === "android" ? "Open Health Connect" : "Open settings"} variant="ghost" onPress={openHealthSettings} />
+        ) : null}
         {connected ? (
           <>
             <Button title={syncing ? "Syncing..." : "Sync now"} variant="secondary" onPress={() => void runSync("sync")} loading={isBusy("sync")} disabled={syncing} accessibilityLabel={syncing ? "Syncing" : "Sync now"} />
+            {state === "granted" ? (
+              <>
+                <Button title={`Open ${healthName}`} variant="secondary" disabled={syncing} onPress={() => void run("open", openHealthApp, `Couldn't open ${healthName}`)} />
+                <Text variant="caption" tone="muted">
+                  Nothing new? Open {healthName} (and your watch's own app), then come back. One Up syncs when you return.
+                </Text>
+              </>
+            ) : null}
             {state === "granted" ? <Button title={resyncLabel(fullHistory)} variant="ghost" onPress={() => void runSync("resync")} loading={isBusy("resync")} disabled={syncing} /> : null}
           </>
         ) : null}

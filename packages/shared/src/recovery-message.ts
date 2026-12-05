@@ -31,7 +31,10 @@ export function noNightMessage(o: {
     if (o.onPhone && one && o.sources[0] === o.onPhone) {
       return {
         title: "Nothing synced today yet",
-        body: `Today's data hasn't arrived from ${o.onPhone}. If you wear a watch, let it finish syncing to this phone, then tap Sync below.`,
+        body:
+          o.onPhone === "Apple Health"
+            ? "Today's data hasn't arrived from Apple Health. Tap Open Apple Health below (open your watch's own app too, if it has one), then come back. One Up syncs when you return."
+            : "Today's data hasn't arrived from Health Connect. Open your watch or fitness app so it writes to Health Connect, then come back and tap Sync.",
         lastNight: older,
       };
     }
@@ -50,6 +53,13 @@ export function noNightMessage(o: {
     return {
       title: "Nothing synced today yet",
       body: `${list} ${one ? "is" : "are"} connected, but today's data hasn't arrived. To get it, ${steps}, then refresh.`,
+      lastNight: older,
+    };
+  }
+  if (o.onPhone && one && o.sources[0] === o.onPhone) {
+    return {
+      title: "No sleep for last night",
+      body: `${o.onPhone} synced today, but holds no sleep for last night. If you wore your watch or ring, open its app${o.onPhone === "Apple Health" ? " or Apple Health" : ""} so the night is handed over, then come back (tap Sync if it doesn't appear). If you didn't, there is nothing to show for last night.`,
       lastNight: older,
     };
   }
