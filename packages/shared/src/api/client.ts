@@ -213,6 +213,11 @@ export function createApiClient(opts: ApiClientOptions) {
       const token = await opts.getToken();
       return { uri: `${base}/api/v1/meals/${id}/photo`, headers: token ? { Authorization: `Bearer ${token}` } : {} };
     },
+    /** The same for a My menu item's photo. */
+    menuPhoto: async (id: number): Promise<{ uri: string; headers: Record<string, string> }> => {
+      const token = await opts.getToken();
+      return { uri: `${base}/api/v1/menu/${id}/photo`, headers: token ? { Authorization: `Bearer ${token}` } : {} };
+    },
     /** A CSV export (workouts, meals, body, garmin) as a URL plus the auth header, for a file download. */
     exportCsv: async (type: "workouts" | "meals" | "body" | "garmin"): Promise<{ uri: string; headers: Record<string, string> }> => {
       const token = await opts.getToken();

@@ -60,7 +60,7 @@ async function main() {
   const routes: [string, string][] = [
     ["today", "GET"], ["meals", "GET"], ["meals", "POST"], ["meals/recent", "GET"], ["meals/analyze", "POST"],
     ["meals/skip", "POST"], ["meals/skip", "DELETE"], ["meals/[id]", "GET"], ["meals/[id]", "PATCH"], ["meals/[id]", "DELETE"],
-    ["meals/[id]/photo", "GET"], ["meals/[id]/relog", "POST"], ["workouts", "GET"], ["workouts", "POST"],
+    ["meals/[id]/photo", "GET"], ["meals/[id]/relog", "POST"], ["menu/[id]/photo", "GET"], ["workouts", "GET"], ["workouts", "POST"],
     ["workouts/active", "GET"], ["workouts/from-template", "POST"], ["workouts/recommended", "POST"],
     ["workouts/[id]", "GET"], ["workouts/[id]", "PATCH"], ["workouts/[id]", "DELETE"], ["workouts/[id]/finish", "POST"],
     ["workouts/[id]/exercises", "POST"], ["workout-exercises/[id]", "DELETE"], ["workout-exercises/[id]/sets", "POST"],
@@ -104,6 +104,18 @@ async function main() {
   }
   r = await call("meals/[id]/photo", "GET", { id: mealId });
   check("GET photo", r.status === 200 && r.res.headers.get("content-type") === "image/png", r.status);
+  {
+    // A pinned meal keeps its photo, and the apps can fetch it.
+    await call("menu/pin", "POST", { body: { mealId } });
+    const list = (await call("menu", "GET")).json.items;
+    const pinned = list[0];
+    check("a pinned meal is listed with its photo", pinned?.hasPhoto === true, list);
+    const img = await call("menu/[id]/photo", "GET", { id: pinned.id });
+    check("GET menu photo is the image", img.status === 200 && img.res.headers.get("content-type") === "image/png", img.status);
+    const none = await call("menu/[id]/photo", "GET", { id: 999999 });
+    check("GET menu photo of another or missing item is 404", none.status === 404, none.status);
+    await call("menu/[id]", "DELETE", { id: pinned.id, body: {} });
+  }
   r = await call("meals/[id]/relog", "POST", { id: mealId, body: { date: "2026-11-26", mealType: "dinner" } });
   check("POST relog", r.status === 201, r);
   r = await call("meals/recent", "GET");

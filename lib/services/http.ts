@@ -61,6 +61,15 @@ export async function idOf(ctx: { params: Promise<{ id: string }> }): Promise<nu
 
 export type IdCtx = { params: Promise<{ id: string }> };
 
+/** A stored data-URL thumbnail as an image response; 404 when there is none. */
+export function photoResponse(photo: string | null | undefined): Response {
+  const m = photo && /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/.exec(photo);
+  if (!m) return fail("Not found", 404);
+  return new Response(Buffer.from(m[2], "base64"), {
+    headers: { "Content-Type": m[1], "X-Content-Type-Options": "nosniff" },
+  });
+}
+
 /** A YYYY-MM-DD query value, or the fallback when absent; a bad value is a 400. */
 export function dateParam(url: URL, name: string, fallback: string): string {
   const v = url.searchParams.get(name);

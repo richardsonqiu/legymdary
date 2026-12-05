@@ -33,7 +33,7 @@ export function EatenCard({ items, onChange, fromPhoto }: { items: MealItem[]; o
         currentKcal={sumMacros(named).calories}
       />
       <Text style={{ fontSize: 12, color: t.muted2 }}>
-        1× is the portion {fromPhoto ? "in the photo" : "listed"}. Slide down if you left some, up for seconds. You can change it after your meal too, or set one item on its own below.
+        1× is the portion {fromPhoto ? "in the photo" : "listed"}. Tap − if you left some, + for seconds. You can change it after your meal too, or set one item on its own below.
       </Text>
     </Card>
   );
@@ -41,7 +41,7 @@ export function EatenCard({ items, onChange, fromPhoto }: { items: MealItem[]; o
 
 /**
  * The add / edit meal form, same order as the web MealComposer: how much, meal type, name, items
- * (each with its own amount slider), notes, Save. The screen owns the state and the save call.
+ * (each with its own amount buttons), notes, Save. The screen owns the state and the save call.
  */
 export function MealForm({
   items,
