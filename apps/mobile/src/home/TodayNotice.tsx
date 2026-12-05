@@ -4,6 +4,7 @@ import { Platform, View } from "react-native";
 import { invalidate, useMutation } from "../api/hooks";
 import { useAuth } from "../auth";
 import { getPermissionState, healthName, sync } from "../health/health";
+import { openHealthApp, useReturnSyncing } from "../health/openHealthApp";
 import { useTheme } from "../theme";
 import { Button, Icon, Text, useTones, useToast } from "../ui";
 
@@ -21,6 +22,7 @@ export function TodayNotice({ today, scores }: { today: string; scores: HomeScor
   const toast = useToast();
   const { api, user } = useAuth();
   const { run, isBusy } = useMutation();
+  const returnSyncing = useReturnSyncing();
   const sources = scores.sources ?? [];
   if (!sources.length || scores.sleepScore != null || scores.sleepHours != null) return null;
   const m = noNightMessage({ date: today, today, lastNight: null, todaySynced: !!scores.todaySynced, sources, onPhone: PHONE });
@@ -61,7 +63,8 @@ export function TodayNotice({ today, scores }: { today: string; scores: HomeScor
         </Text>
         {phone || garmin ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {phone ? <Button title={`Sync ${healthName} now`} small variant="secondary" loading={isBusy("phone")} onPress={syncPhone} /> : null}
+            {phone ? <Button title={`Open ${healthName}`} small onPress={() => void run("open", openHealthApp, `Couldn't open ${healthName}`)} /> : null}
+            {phone ? <Button title={`Sync ${healthName} now`} small variant="secondary" loading={isBusy("phone") || returnSyncing} onPress={syncPhone} /> : null}
             {garmin ? <Button title="Sync Garmin now" small variant="secondary" loading={isBusy("garmin")} onPress={syncGarmin} /> : null}
           </View>
         ) : null}
