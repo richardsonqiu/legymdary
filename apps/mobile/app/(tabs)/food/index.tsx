@@ -115,6 +115,7 @@ export default function Food() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
             {menu.data.items.map((m) => (
               <Card key={m.id} onPress={() => openMenu(m)} accessibilityLabel={`My menu: ${m.name}`} style={{ width: 150, padding: 10, gap: 6 }}>
+                <MealThumb id={m.id} has={m.hasPhoto} size={64} from="menu" />
                 <Text variant="label" numberOfLines={2}>
                   {m.name}
                 </Text>
@@ -125,7 +126,7 @@ export default function Food() {
             ))}
           </ScrollView>
         ) : menu.loading ? (
-          <SkeletonRows count={1} height={80} />
+          <SkeletonRows count={1} height={150} />
         ) : (
           <EmptyState icon="food" title="No saved meals" description="Open a meal you eat often and tap Pin to My menu to log it in one tap." />
         )}
@@ -230,6 +231,7 @@ export default function Food() {
       <Sheet visible={menuPick != null} title="Log from My menu" onClose={() => setMenuPick(null)}>
         {menuPick ? (
           <>
+            {menuPick.hasPhoto ? <MealThumb id={menuPick.id} has size={96} from="menu" /> : null}
             <Text variant="heading">{menuPick.name}</Text>
             <Text variant="body" tone="muted">
               {Math.round(menuPick.calories)} kcal · P {Math.round(menuPick.protein)} · C {Math.round(menuPick.carbs)} · F {Math.round(menuPick.fat)}
@@ -247,6 +249,7 @@ export default function Food() {
       <Sheet visible={again != null} title="Log this again?" onClose={() => setAgain(null)}>
         {again ? (
           <>
+            {again.hasPhoto ? <MealThumb id={again.id} has size={96} /> : null}
             <Text variant="heading">{again.name}</Text>
             <Text variant="body" tone="muted">
               {Math.round(again.calories)} kcal · P {Math.round(again.protein)} · C {Math.round(again.carbs)} · F {Math.round(again.fat)}

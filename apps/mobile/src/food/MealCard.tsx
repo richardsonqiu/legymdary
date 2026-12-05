@@ -2,7 +2,7 @@ import { bandLabel, mealQuality, type Band, type MealDto } from "@legymdary/shar
 import { Image, View } from "react-native";
 import { useMealPhoto } from "../api/hooks";
 import { useTheme } from "../theme";
-import { Card, Text, useTones } from "../ui";
+import { Card, Icon, Text, useTones } from "../ui";
 
 export const MEAL_LABEL: Record<string, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
 
@@ -24,10 +24,17 @@ export function BandBadge({ band }: { band: Band | null }) {
   );
 }
 
-export function MealThumb({ id, has, size = 56 }: { id: number; has: boolean; size?: number }) {
+export function MealThumb({ id, has, size = 56, from }: { id: number; has: boolean; size?: number; from?: "meal" | "menu" }) {
   const t = useTheme();
-  const src = useMealPhoto(id, has);
-  if (!has || !src) return <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: t.border }} />;
+  const src = useMealPhoto(id, has, from);
+  // A My menu item without a photo shows a pin, as on the web.
+  if (!has || !src) {
+    return (
+      <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: t.border, alignItems: "center", justifyContent: "center" }}>
+        {from === "menu" && !has ? <Icon name="pin" size={Math.round(size / 3)} color={t.muted2} /> : null}
+      </View>
+    );
+  }
   return <Image source={src} accessibilityIgnoresInvertColors style={{ width: size, height: size, borderRadius: 12, backgroundColor: t.border }} />;
 }
 

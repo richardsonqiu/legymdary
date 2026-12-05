@@ -28,18 +28,18 @@ export const useActivities = (days = 30) => useApi(`${KEYS.workout}:activities:$
 /** One synced workout in detail (zones, splits, training effect). */
 export const useActivity = (id: string) => useApi(`${KEYS.workout}:activity:${id}`, (api) => api.activity(id));
 
-/** Meal photo source with the bearer header, or null while loading. */
-export function useMealPhoto(id: number, enabled: boolean) {
+/** Meal (or My menu) photo source with the bearer header, or null while loading. */
+export function useMealPhoto(id: number, enabled: boolean, from: "meal" | "menu" = "meal") {
   const { api } = useAuth();
   const [src, setSrc] = useState<{ uri: string; headers: Record<string, string> } | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    api.mealPhoto(id).then((s) => live && setSrc(s), () => {});
+    (from === "menu" ? api.menuPhoto(id) : api.mealPhoto(id)).then((s) => live && setSrc(s), () => {});
     return () => {
       live = false;
     };
-  }, [api, id, enabled]);
+  }, [api, id, enabled, from]);
   return src;
 }
 

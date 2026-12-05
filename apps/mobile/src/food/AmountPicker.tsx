@@ -1,16 +1,15 @@
 import { AMOUNT_MAX_SLIDER, AMOUNT_STEP, amountText, amountWords, snapAmount } from "@legymdary/shared";
-import { useRef, useState } from "react";
-import { Pressable, View, type GestureResponderEvent } from "react-native";
+import { useRef } from "react";
+import { Pressable, View } from "react-native";
 import Svg, { Circle, ClipPath, Defs, G, Path, Rect } from "react-native-svg";
 import { useTheme } from "../theme";
 import { Text, useTones } from "../ui";
 
 /**
- * "How much did you eat / drink?" (web components/food/AmountPicker): a plate or glass that fills as
- * you drag, the amount in plain words, and − / + for quarter steps. 1 = the portion shown.
+ * "How much did you eat / drink?" (web components/food/AmountPicker): a plate or glass, the amount in
+ * plain words, and − / + for quarter steps. 1 = the portion shown. No drag bar here, unlike the web:
+ * on a phone, scrolling past it changed the portion by accident.
  */
-const TICKS = [0, 0.5, 1, 1.5, 2, 3];
-const THUMB = 24;
 
 function Plate({ fill, size }: { fill: number; size: number }) {
   const t = useTheme();
@@ -92,14 +91,12 @@ export function AmountPicker({
 }) {
   const t = useTheme();
   const tones = useTones();
-  const [width, setWidth] = useState(0);
   // Unique per picker, so two glasses on one screen don't share a clip path.
   const id = useRef(`glass${Math.random().toString(36).slice(2, 8)}`).current;
   const v = value ?? 1;
-  const shown = Math.min(v, AMOUNT_MAX_SLIDER);
   const vessels = Math.max(1, Math.min(AMOUNT_MAX_SLIDER, Math.ceil(v - 1e-9)));
   const size = compact ? 30 : 46;
-  const words = value == null ? "Items differ. Slide to set them all" : amountWords(v, kind);
+  const words = value == null ? "Items differ. − or + sets them all" : amountWords(v, kind);
   const kcal = value == null ? null : currentKcal != null ? Math.round(currentKcal) : fullKcal != null ? Math.round(fullKcal * v) : null;
   const n = (x: number) => Math.round(x).toLocaleString("en-US");
   let detail = value != null ? `${amountText(v)}× the portion` : "Each item keeps its own amount";
@@ -111,10 +108,6 @@ export function AmountPicker({
     const next = snapAmount(x);
     if (next !== value) onChange(next);
   };
-  // The thumb's centre travels from half a thumb in to half a thumb short of the end.
-  const travel = Math.max(1, width - THUMB);
-  const at = (x: number) => THUMB / 2 + (x / AMOUNT_MAX_SLIDER) * travel;
-  const drag = (e: GestureResponderEvent) => set(Math.max(0, Math.min(AMOUNT_MAX_SLIDER, ((e.nativeEvent.locationX - THUMB / 2) / travel) * AMOUNT_MAX_SLIDER)));
 
   return (
     <View style={{ gap: compact ? 6 : 8 }}>
@@ -134,44 +127,11 @@ export function AmountPicker({
       </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Step label="−" a11y="Less" disabled={v <= 0} size={compact ? 32 : 40} onPress={() => set(v - AMOUNT_STEP)} />
-        <View style={{ flex: 1 }}>
-          <View
-            onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-            accessible
-            accessibilityRole="adjustable"
-            accessibilityLabel={kind === "drink" ? "How much you drank" : "How much you ate"}
-            accessibilityValue={{ text: words }}
-            accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-            onAccessibilityAction={(e) => set(v + (e.nativeEvent.actionName === "increment" ? AMOUNT_STEP : -AMOUNT_STEP))}
-            style={{ height: compact ? 32 : 40, justifyContent: "center" }}
-          >
-            <View pointerEvents="none" style={{ height: 8, borderRadius: 4, backgroundColor: tones.track }}>
-              <View style={{ height: 8, borderRadius: 4, width: width ? at(shown) : 0, backgroundColor: kind === "drink" ? tones.info : t.accent }} />
-            </View>
-            {width ? (
-              <View pointerEvents="none" style={{ position: "absolute", left: at(shown) - THUMB / 2, width: THUMB, height: THUMB, borderRadius: THUMB / 2, borderWidth: 4, borderColor: kind === "drink" ? tones.info : t.accent, backgroundColor: t.card }} />
-            ) : null}
-            {/* On top, so touches report their position along the whole track; it keeps the drag from scrolling. */}
-            <View
-              style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-              onStartShouldSetResponder={() => true}
-              onResponderTerminationRequest={() => false}
-              onResponderGrant={drag}
-              onResponderMove={drag}
-            />
-          </View>
-          {!compact && width ? (
-            <View style={{ height: 16 }} pointerEvents="none">
-              {TICKS.map((x) => (
-                <Text key={x} maxFontSizeMultiplier={1} style={{ position: "absolute", left: at(x) - 16, width: 32, textAlign: "center", fontSize: 11, lineHeight: 14, color: x === v ? t.text : t.muted2, fontWeight: x === v ? "700" : "400" }}>
-                  {x === 0 ? "0" : `${amountText(x)}×`}
-                </Text>
-              ))}
-            </View>
-          ) : null}
-        </View>
-        <Step label="+" a11y="More" disabled={v >= 10} size={compact ? 32 : 40} onPress={() => set(v + AMOUNT_STEP)} />
+        <Step label="−" a11y="Less" disabled={v <= 0} size={compact ? 36 : 44} onPress={() => set(v - AMOUNT_STEP)} />
+        <Text maxFontSizeMultiplier={1.3} style={{ flex: 1, textAlign: "center", fontSize: compact ? 16 : 20, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+          {value == null ? "Mixed" : `${amountText(v)}×`}
+        </Text>
+        <Step label="+" a11y="More" disabled={v >= 10} size={compact ? 36 : 44} onPress={() => set(v + AMOUNT_STEP)} />
       </View>
     </View>
   );
