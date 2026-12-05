@@ -1,4 +1,3 @@
-import { addDaysStr } from "@legymdary/shared";
 import { buildAnalysis, latestDataDate } from "@/lib/analysis/service";
 import type { EnergyContext } from "@/lib/energy-data";
 
@@ -15,15 +14,15 @@ export function recoverySources(energy: EnergyContext): string[] {
 /**
  * Which night Home and Insights show (web and mobile).
  *
- * Today's, normally. The night before only stands in while today's sync
- * hasn't landed; once today's data is in without a night, the watch wasn't
- * worn to bed and `noSleepLastNight` is set. An older night is never shown
- * as if it were current.
+ * Only the night that ended today. Until it has synced there is none: an older
+ * night is never shown as if it were current, and the screens say what to do
+ * to get today's (see noNightMessage). `noSleepLastNight` means today's data is
+ * in but holds no night.
  */
 export async function recoveryDay(userId: string, energy: EnergyContext, today: string) {
   const todaySynced = energy.garminDays.some((d) => d.date === today);
   const lastNight = await latestDataDate(userId);
-  const current = lastNight >= today || (lastNight === addDaysStr(today, -1) && !todaySynced);
+  const current = lastNight >= today;
   return {
     /** The day to open on. */
     date: current ? lastNight : today,
@@ -41,8 +40,12 @@ export async function homeRecovery(
   userId: string,
   energy: EnergyContext,
   today: string,
-): Promise<{ card: Awaited<ReturnType<typeof buildAnalysis>>["card"] | null; noSleepLastNight: boolean }> {
-  if (!energy.wearable) return { card: null, noSleepLastNight: false };
+): Promise<{ card: Awaited<ReturnType<typeof buildAnalysis>>["card"] | null; noSleepLastNight: boolean; todaySynced: boolean }> {
+  if (!energy.wearable) return { card: null, noSleepLastNight: false, todaySynced: false };
   const day = await recoveryDay(userId, energy, today);
-  return day.hasNight ? { card: (await buildAnalysis(userId, day.lastNight)).card, noSleepLastNight: false } : { card: null, noSleepLastNight: day.noSleepLastNight };
+  return {
+    card: day.hasNight ? (await buildAnalysis(userId, day.date)).card : null,
+    noSleepLastNight: day.noSleepLastNight,
+    todaySynced: day.todaySynced,
+  };
 }

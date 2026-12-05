@@ -1,15 +1,23 @@
-import { ApiClientError, type ApiClient } from "@legymdary/shared";
+import { ApiClientError, localDateMinutes, type ApiClient } from "@legymdary/shared";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAuth } from "../auth";
+import { AppState } from "react-native";
+import { deviceTimeZone, useAuth } from "../auth";
 
 /**
  * Small keyed cache with stale-while-refresh. Cached data shows at once, then refetches
- * when the screen gains focus, on pull-to-refresh, or after `invalidate`. One request per key
- * runs at a time, and an older response never overwrites a newer one.
+ * when the screen gains focus, when the app comes back to the front, on pull-to-refresh, or
+ * after `invalidate`. One request per key runs at a time, and an older response never
+ * overwrites a newer one. Data fetched on an earlier day is never shown: yesterday's numbers
+ * must not pass for today's.
  * shortcut: in-memory only, no retry or cache expiry; switch to @tanstack/react-query if screens need those.
  */
-const cache = new Map<string, { data: unknown; at: number }>();
+const cache = new Map<string, { data: unknown; at: number; day: string }>();
+const today = () => localDateMinutes(new Date(), deviceTimeZone()).date;
+const fresh = (key: string) => {
+  const hit = cache.get(key);
+  return hit && hit.day === today() ? hit : undefined;
+};
 const inflight = new Map<string, Promise<void>>();
 /** Last failure per key. Lives beside the cache so every component reading the key sees it, not only the one that started the request. */
 const errors = new Map<string, string | null>();
@@ -79,15 +87,16 @@ export function useApi<T>(name: string, fetcher: (api: ApiClient) => Promise<T>)
 
   const load = useCallback(
     (force: boolean, byUser = false): Promise<void> => {
-      const hit = cache.get(key);
+      const hit = fresh(key);
       if (!force && hit && Date.now() - hit.at < STALE_MS) return Promise.resolve();
       const running = inflight.get(key);
       if (running) return running;
       if (byUser) setManual(true);
       const p = Promise.resolve().then(async () => {
+        const day = today();
         try {
           const data = await fetcherRef.current(api);
-          cache.set(key, { data, at: Date.now() });
+          cache.set(key, { data, at: Date.now(), day });
           errors.set(key, null);
         } catch (e) {
           errors.set(key, errorMessage(e));
@@ -111,6 +120,16 @@ export function useApi<T>(name: string, fetcher: (api: ApiClient) => Promise<T>)
     }, [load]),
   );
 
+  // Back from the background: focus doesn't fire, so ask again here (and drop yesterday's data).
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s !== "active") return;
+      bump((n) => n + 1);
+      void load(false);
+    });
+    return () => sub.remove();
+  }, [load]);
+
   useEffect(() => {
     const l = (prefix: string) => {
       if (matches(key, prefix)) void load(true);
@@ -119,7 +138,7 @@ export function useApi<T>(name: string, fetcher: (api: ApiClient) => Promise<T>)
     return () => void listeners.delete(l);
   }, [key, load]);
 
-  const data = cache.get(key)?.data as T | undefined;
+  const data = fresh(key)?.data as T | undefined;
   const error = errors.get(key) ?? null;
   const hasData = data !== undefined;
   const busy = inflight.has(key);

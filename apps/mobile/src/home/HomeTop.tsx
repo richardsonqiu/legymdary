@@ -3,6 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { Platform, Pressable, View } from "react-native";
 import { useTheme } from "../theme";
 import { Card, FactorChip, Logo, Pill, ScoreRing, Text, TickBar, toneWord, useTones } from "../ui";
+import { TodayNotice } from "./TodayNotice";
 
 const ADVICE: Record<"push" | "normal" | "easy", string> = {
   push: "Good day for a hard session.",
@@ -70,8 +71,10 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
     stepsPct == null ? undefined : { done: tones.good, ok: t.dark ? "#c4c4bf" : "#42423f", behind: tones.warn, farBehind: tones.rose }[stepTone(stepsPct, now.getHours() * 60 + now.getMinutes())];
   const r = s?.readiness ?? null;
   const hero = r ? r.score : fuelPct != null ? Math.min(100, Math.round(fuelPct)) : null;
-  const empty = s?.noSleepLastNight
-    ? "No sleep recorded last night. Wear your watch to bed for Readiness."
+  // A connected source with no night yet is explained by TodayNotice instead.
+  const missing = !!s?.sources?.length && s.sleepScore == null && s.sleepHours == null;
+  const empty = missing
+    ? null
     : s?.source === "sync" || d.wearable
       ? "Shows after your watch syncs a night of sleep."
       : s?.source === "apple_upload"
@@ -99,6 +102,8 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
         <ScoreRing value={s?.battery ?? null} label="Battery" onPress={() => router.navigate("/insights")} />
       </View>
 
+      {s ? <TodayNotice today={d.date} scores={s} /> : null}
+
       <Card
         onPress={() => router.navigate(r ? "/insights" : "/food")}
         accessibilityLabel={r ? `Readiness ${r.score} of 100, ${r.label}` : "Today's food"}
@@ -121,9 +126,9 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
           <Text variant="heading">{r ? r.label : target ? `of ${target.toLocaleString("en-US")} kcal today` : "Set a goal to get a target"}</Text>
           {r ? (
             r.label !== ADVICE[r.band].replace(/\.$/, "") ? <Text tone="muted">{ADVICE[r.band]}</Text> : null
-          ) : (
+          ) : empty ? (
             <Text tone="muted">{empty}</Text>
-          )}
+          ) : null}
         </View>
         {r && r.factors.length ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

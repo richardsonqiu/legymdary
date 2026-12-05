@@ -325,7 +325,7 @@ export function FoodDiary({
               <span className="flex items-center gap-1 rounded-full bg-white/[0.05] px-2.5 py-1 tabular-nums text-zinc-200" title="Burned (watch or ring)">
                 <FlameIcon className="h-3.5 w-3.5 text-orange-300" />
                 {burned != null ? Math.round(burned).toLocaleString("en-US") : "–"}
-                <span className="text-zinc-500">burned</span>
+                <span className="text-zinc-500">{isToday ? "burned so far" : "burned"}</span>
               </span>
               {net != null && (
                 <span

@@ -11,7 +11,7 @@ import {
   type TodayScoresInput,
 } from "@/components/score/TodayScores";
 import { homeGuideInput } from "@/lib/services/home-guide";
-import { homeRecovery } from "@/lib/services/home-recovery";
+import { homeRecovery, recoverySources } from "@/lib/services/home-recovery";
 import { sceneFor, sceneStyle, addDaysStr, formatShort, kg, localDateMinutes, mealRegularity } from "@legymdary/shared";
 import { WorkoutSummary } from "@/components/WorkoutSummary";
 import { DumbbellIcon, TrophyIcon, WatchIcon, CalendarIcon, ChevronRightIcon } from "@/components/icons";
@@ -80,9 +80,9 @@ export default async function DashboardPage() {
   const foodTargets = energy.targets;
 
   // ---- Score rings + readiness hero (recovery needs a watch, ring or phone sync) ----
-  const { card, noSleepLastNight } = user?.id
+  const { card, todaySynced } = user?.id
     ? await homeRecovery(user.id, energy, serverToday)
-    : { card: null, noSleepLastNight: false };
+    : { card: null, todaySynced: false };
   const timeline = user?.id ? await getTimeline(user.id, serverToday, serverToday, { card }) : null;
   const todayGarmin =
     energy.garminDays.find((d) => d.date === serverToday) ?? null;
@@ -101,7 +101,10 @@ export default async function DashboardPage() {
     stepGoal: 8000,
     battery: card?.bodyBattery?.wake ?? null,
     garminConnected: !!energy.garmin || !!energy.oura || energy.healthConnect,
-    noSleepLastNight,
+    missing:
+      energy.wearable && card?.lastNight.sleepScore == null && card?.lastNight.sleepHours == null
+        ? { today: serverToday, sources: recoverySources(energy), todaySynced }
+        : null,
     appleHealth: !energy.garmin && !energy.oura && !!energy.appleHealth,
     nowMinutes: tz ? localDateMinutes(new Date(), tz).minutes : null,
   };

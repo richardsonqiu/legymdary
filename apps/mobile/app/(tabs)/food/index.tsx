@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { deviceToday, useFoodActions, useMeals, useMenu, useMutation, useRecentMeals, useRefreshAll, useToday } from "../../../src/api/hooks";
+import { BurnRow } from "../../../src/food/BurnRow";
 import { DiaryMealCard } from "../../../src/food/DiaryMealCard";
 import { MEAL_LABEL, MealThumb } from "../../../src/food/MealCard";
 import { MealRhythm } from "../../../src/food/MealRhythm";
@@ -93,11 +94,7 @@ export default function Food() {
                 Set a goal in Progress, Goal to get your daily calories.
               </Text>
             ) : null}
-            {day.data.bonus > 0 ? (
-              <Text variant="caption" style={{ color: tones.good }}>
-                +{day.data.bonus} kcal added for extra activity
-              </Text>
-            ) : null}
+            {day.data.wearable ? <BurnRow day={day.data} isToday={date === today} /> : null}
           </Card>
         ) : null}
       </QueryBoundary>

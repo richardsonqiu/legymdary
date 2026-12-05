@@ -2,26 +2,27 @@ import type { TodayResponse } from "@legymdary/shared";
 import { hasHealthConnectData } from "@/lib/apple-health/store";
 import { getEnergyContext } from "@/lib/energy-data";
 import { scheduleGarminSync } from "@/lib/garmin/background";
-import { getActiveWorkout, getDailyTotals, getMealSlots } from "@/lib/queries";
+import { getActiveWorkout, getDailyTotals, getGarminDaily, getMealSlots } from "@/lib/queries";
 import { userToday } from "@/lib/session";
 import { dateParam, ok, route } from "@/lib/services/http";
-import { homeRecovery } from "@/lib/services/home-recovery";
+import { homeRecovery, recoverySources } from "@/lib/services/home-recovery";
 
 /** Food totals against the day's target, meal slots, readiness and the open workout. */
 export const GET = route(async (request, { userId }) => {
   const today = await userToday();
   const date = dateParam(new URL(request.url), "date", today);
-  const [energy, totals, slots, active, hc] = await Promise.all([
+  const [energy, totals, slots, active, hc, [daily]] = await Promise.all([
     getEnergyContext(),
     getDailyTotals(date, date),
     getMealSlots(date),
     getActiveWorkout(),
     hasHealthConnectData(userId),
+    getGarminDaily(date, date),
   ]);
   const eaten = totals[0] ?? { date, calories: 0, protein: 0, carbs: 0, fat: 0, count: 0, skipped: 0 };
   let scores: TodayResponse["scores"] = null;
   if (date === today) {
-    const { card, noSleepLastNight } = await homeRecovery(userId, energy, today);
+    const { card, noSleepLastNight, todaySynced } = await homeRecovery(userId, energy, today);
     const r = card?.readiness ?? null;
     scores = {
       readiness: r
@@ -39,6 +40,8 @@ export const GET = route(async (request, { userId }) => {
       stepGoal: 8000,
       noSleepLastNight,
       source: energy.garmin || energy.oura || energy.healthConnect || hc ? "sync" : energy.appleHealth ? "apple_upload" : "none",
+      sources: recoverySources(energy),
+      todaySynced,
     };
   }
   // Opening the app keeps Garmin fresh, as opening the web Home does.
@@ -52,7 +55,9 @@ export const GET = route(async (request, { userId }) => {
     skipped: slots.skipped,
     readiness: energy.readinessByDate[date] ?? null,
     wearable: energy.wearable || hc,
-    steps: energy.garminDays.find((d) => d.date === date)?.steps ?? null,
+    steps: daily?.steps ?? null,
+    burned: daily?.totalKcal ?? null,
+    targetMode: energy.targetMode,
     activeWorkoutId: active?.id ?? null,
     scores,
   };

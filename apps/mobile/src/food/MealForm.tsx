@@ -86,7 +86,12 @@ export function MealForm({
     <View style={{ gap: 12 }}>
       {intro}
       <EatenCard items={items} onChange={setItems} fromPhoto={fromPhoto} />
-      <Segmented value={type} onChange={setType} options={MEAL_TYPES.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
+      <View style={{ gap: 6 }}>
+        <Text variant="caption" style={{ fontWeight: "500", textTransform: "uppercase", letterSpacing: 0.3, color: t.muted2 }}>
+          Which meal?
+        </Text>
+        <Segmented value={type} onChange={setType} options={MEAL_TYPES.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
+      </View>
       <TextField label="Meal name" value={name} onChangeText={setName} placeholder="e.g. Chicken rice" maxLength={120} />
 
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>

@@ -15,7 +15,7 @@ export async function insightsDto(userId: string, requested: string | null): Pro
   if (requested && requested > addDaysStr(today, 1)) throw new UserError("Invalid date");
   const energy = await getEnergyContext();
   const day = await recoveryDay(userId, energy, today);
-  // Open on today (or last night while today's sync is pending), like Home; never an older day as if current.
+  // Open on today, like Home: never an older day as if current.
   const latest = day.date;
   const date = requested ?? latest;
   const { card, series } = await buildAnalysis(userId, date);
