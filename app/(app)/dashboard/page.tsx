@@ -15,8 +15,8 @@ import { homeGuideInput } from "@/lib/services/home-guide";
 import { homeRecovery, recoverySources } from "@/lib/services/home-recovery";
 import { sceneFor, sceneStyle, addDaysStr, formatShort, kg, localDateMinutes, mealRegularity } from "@legymdary/shared";
 import { WorkoutSummary } from "@/components/WorkoutSummary";
-import { DumbbellIcon, TrophyIcon, WatchIcon, CalendarIcon, ChevronRightIcon } from "@/components/icons";
-import { Card, EmptyState, SectionTitle } from "@/components/ui";
+import { DumbbellIcon, ShareIcon, TrophyIcon, WatchIcon, CalendarIcon, ChevronRightIcon } from "@/components/icons";
+import { buttonClass, Card, EmptyState, SectionTitle } from "@/components/ui";
 import {
   getActiveWorkout,
   getDailyTotals,
@@ -225,6 +225,9 @@ export default async function DashboardPage() {
         </SectionTitle>
         {latestActivity || lastFinished ? (
           <div className="space-y-2">
+            <Link href="/share?kind=latest" className={buttonClass("secondary", "md", "w-full")}>
+              <ShareIcon className="h-5 w-5" /> Share as a story or post
+            </Link>
             {/* Newest first: a Garmin activity (tap for full stats) and/or the last gym session. */}
             {latestActivity &&
               (!lastFinished || latestActivity.date >= lastFinished.date) && (

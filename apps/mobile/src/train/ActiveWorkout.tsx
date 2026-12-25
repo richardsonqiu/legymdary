@@ -7,6 +7,7 @@ import { useTheme } from "../theme";
 import { Bar, Button, Card, EmptyState, Icon, IconButton, NumberStepper, Segmented, Sheet, Text, confirm, useTones, useToast } from "../ui";
 import { ExercisePicker } from "./ExercisePicker";
 import { restTimer } from "./restStore";
+import { shareHref } from "../share/links";
 import { Stat, volumeText } from "./WorkoutSummary";
 
 type Input = { weight: number; reps: number; warmup: boolean };
@@ -107,11 +108,12 @@ export function ActiveWorkout({ workout }: { workout: WorkoutDto }) {
     );
     if (ok) setPickerOpen(false);
   };
-  const finish = async () => {
+  const finish = async (story = false) => {
     if (await run("finish", () => actions.finish(workout.id))) {
       restTimer.stop();
       setSummary(null);
       router.push({ pathname: "/train/workout/[id]", params: { id: String(workout.id) } });
+      if (story) router.push(shareHref({ kind: "workout", id: String(workout.id) }));
     }
   };
   const discard = async () => {
@@ -251,6 +253,7 @@ export function ActiveWorkout({ workout }: { workout: WorkoutDto }) {
             ) : null}
             <Button title="Save & finish" loading={isBusy("finish")} onPress={() => void finish()} />
             <Button title="Keep going" variant="secondary" onPress={() => setSummary(null)} />
+            {summary.sets > 0 ? <Button title="Save & make a story" variant="ghost" disabled={isBusy("finish")} onPress={() => void finish(true)} /> : null}
           </>
         ) : null}
       </Sheet>

@@ -29,9 +29,20 @@ export const shareCardSchema = z.object({
 });
 export type ShareCard = z.infer<typeof shareCardSchema>;
 
-export const shareCardsResponseSchema = z.object({ cards: z.array(shareCardSchema), handle: z.string().nullable() });
+/** A workout or activity you can make a picture of. */
+export const shareableSchema = z.object({ kind: z.enum(["workout", "activity"]), id: z.string(), title: z.string(), date: z.string(), sub: z.string() });
+export type Shareable = z.infer<typeof shareableSchema>;
+export const shareCardsResponseSchema = z.object({
+  cards: z.array(shareCardSchema),
+  handle: z.string().nullable(),
+  /** Your latest workouts, newest first, to switch to. Only with a workout or activity. */
+  recent: z.array(shareableSchema).optional(),
+  /** Which of them this is. */
+  id: z.string().nullable().optional(),
+});
 export type ShareCardsResponse = z.infer<typeof shareCardsResponseSchema>;
-export type ShareKind = "streaks" | "workout" | "activity" | "recap" | "invite" | "badge";
+/** "latest" is your newest workout or activity. */
+export type ShareKind = "latest" | "streaks" | "workout" | "activity" | "recap" | "invite" | "badge";
 /** `id` is the workout, activity or badge; `p` is month or year for a recap. */
 export type ShareQuery = { kind: ShareKind; id?: string; p?: "month" | "year" };
 

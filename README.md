@@ -105,8 +105,11 @@ your phone at the gym. Every account gets its own private diary.
 - **Weekly goals** (`packages/shared/src/week.ts`): move, log food and stay on budget, each on a number of
   days you choose, so rest days cost nothing. One missed week in four keeps a run alive. A first choice counts
   at once; changes start on Monday.
-- **Share images**: up to six of your own images on a design (drag, resize, tilt, four shapes), plus a background photo.
-- **Badges** (`packages/shared/src/badges.ts`): 59 in 15 families, starting with the One Up Club everyone joins on day one,, worked out from your own data and never
+- **Share images**: up to six of your own images on a design, plus a background photo. Drag to move, pull a
+  corner or pinch to resize, turn two fingers to tilt (`packages/shared/src/share/gesture.ts`). Each design keeps its
+  own placement and first puts images where they cover the least (`arrange`). *Make a story* on Social, Home and after a
+  workout opens the newest one (`/share?kind=latest`); the editor switches between the last 20.
+- **Badges** (`packages/shared/src/badges.ts`): 59 in 15 families, starting with the One Up Club everyone joins on day one, worked out from your own data and never
   taken back. Drawn from shapes, so web, phone and share images show the same badge.
 - **Weekly challenge and leaderboard**: one challenge a week, the same for everyone. Friends, country and global
   boards show only people who joined, and only name, country, points and which goals they hit. Training more than

@@ -67,7 +67,7 @@ const Node = memo(function Node({ id, uri, ...n }: (ShareNode | Cells) & { id: s
       return <Path d={n.d} fill={n.fill} fillRule="evenodd" stroke={n.stroke} strokeWidth={n.stroke ? (n.sw ?? 1) : 0} strokeLinecap="round" strokeLinejoin="round" opacity={n.opacity} transform={`translate(${n.x} ${n.y}) scale(${n.scale})`} />;
     case "text":
       return (
-        <Text x={n.x} y={n.y} fontSize={n.size} fontFamily={n.font} fill={n.fill} opacity={n.opacity}>
+        <Text x={n.x} y={n.y} fontSize={n.size} fontFamily={n.font} fill={n.fill} opacity={n.opacity} transform={turned(n)}>
           {n.text}
         </Text>
       );

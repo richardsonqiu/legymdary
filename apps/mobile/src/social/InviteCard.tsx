@@ -22,7 +22,7 @@ export function InviteCard({ handle }: { handle: string }) {
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Button small title="Invite friends" onPress={send} />
-        <Button small title="Make a story" variant="secondary" onPress={() => router.push(shareHref({ kind: "invite" }))} />
+        <Button small title="Invite story" variant="secondary" onPress={() => router.push(shareHref({ kind: "invite" }))} />
       </View>
       <Text variant="caption" style={{ color: t.muted2 }}>
         For a story, add this link with Instagram&apos;s Link sticker:{" "}

@@ -2,10 +2,12 @@ import Link from "next/link";
 import { PageTransition } from "@/components/PageTransition";
 import { ProfileButton } from "@/components/profile/ProfileButton";
 import { PeopleIcon, SearchIcon } from "@/components/icons";
+import { ShareLatest } from "@/components/share/ShareLatest";
 import { Discover } from "@/components/social/Discover";
 import { Feed } from "@/components/social/Feed";
 import { JoinSocial } from "@/components/social/JoinSocial";
 import { buttonClass, EmptyState, inputClass, PageHeader } from "@/components/ui";
+import { recentWorkouts } from "@/lib/services/share-cards";
 import { getFeedDays, getMyProfile } from "@/lib/services/social";
 import { requireUserId, userToday } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -18,7 +20,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   const me = await getMyProfile(userId);
   if (!me.profile) return <JoinSocial />;
   const scope = sp.scope === "everyone" || sp.scope === "following" ? sp.scope : me.following ? "following" : "everyone";
-  const feed = await getFeedDays(userId, scope, today);
+  const [feed, [latest]] = await Promise.all([getFeedDays(userId, scope, today), recentWorkouts(userId, 1)]);
   const fresh = me.following === 0;
   const sharing = me.profile.shared.includes("activities");
   return (
@@ -38,6 +40,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
       <Link href="/social/people?find=1" transitionTypes={["nav-forward"]} className={cn(inputClass, "press flex items-center gap-3 text-zinc-500")}>
         <SearchIcon className="h-5 w-5" /> Search people
       </Link>
+      {latest && <ShareLatest latest={latest} />}
       {fresh && <Discover userId={userId} handle={me.profile.handle} />}
       <nav aria-label="Whose activities" className="flex gap-5 border-b border-zinc-800 text-sm font-medium">
         {(["following", "everyone"] as const).map((s) => (

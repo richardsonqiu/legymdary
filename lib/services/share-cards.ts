@@ -1,7 +1,7 @@
-import { badgeById, challengeFor, isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, type ShareCard, type ShareCardsResponse } from "@legymdary/shared";
-import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { badgeById, challengeFor, isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, type ShareCard, type ShareCardsResponse, type Shareable } from "@legymdary/shared";
+import { and, asc, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { garminActivities, profiles, workouts } from "@/db/schema";
+import { garminActivities, profiles, sets, workoutExercises, workouts } from "@/db/schema";
 import { consistencyDaysFor, getMealNames, prsFor } from "@/lib/queries";
 import { buildRecap, recapRange, type Recap, type RecapPeriod } from "@/lib/recap";
 import { card, hm, shortDay } from "@/lib/recap-extras";
@@ -16,12 +16,45 @@ const cap = (s: string) => s.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperC
 const longDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 export async function shareCards(userId: string, q: { kind: string; id: string | null; period: RecapPeriod }, today: string): Promise<ShareCardsResponse> {
+  const one = q.kind === "latest" || q.kind === "workout" || q.kind === "activity";
+  const recent = one ? await recentWorkouts(userId) : undefined;
+  if (q.kind === "latest") {
+    if (!recent?.length) throw new UserError("Nothing to share yet. Log a workout first.");
+    q = { ...q, kind: recent[0].kind, id: recent[0].id };
+  }
   const [cards, [p]] = await Promise.all([
     q.kind === "streaks" ? weekCards(userId, today) : q.kind === "badge" ? badgeCards(userId, q.id ?? "", today) : q.kind === "recap" ? recapShareCards(userId, q.period, today) : q.kind === "workout" ? workoutCards(userId, Number(q.id), today) : q.kind === "activity" ? activityCards(userId, q.id ?? "") : q.kind === "invite" ? inviteCards(userId) : null,
     db.select({ handle: profiles.handle }).from(profiles).where(eq(profiles.userId, userId)).limit(1),
   ]);
   if (!cards) throw new UserError("Nothing to share here.");
-  return { cards, handle: p?.handle ?? null };
+  return { cards, handle: p?.handle ?? null, ...(one ? { recent, id: q.id } : {}) };
+}
+
+/** Finished workouts and watch activities of ten minutes and up, newest first. A linked pair is one: the workout. */
+export async function recentWorkouts(userId: string, limit = 20): Promise<Shareable[]> {
+  const [lifted, acts] = await Promise.all([
+    db
+      .select({ id: workouts.id, date: workouts.date, name: workouts.name, sets: sql<number>`count(${sets.id})`, })
+      .from(workouts)
+      .innerJoin(workoutExercises, eq(workoutExercises.workoutId, workouts.id))
+      .innerJoin(sets, and(eq(sets.workoutExerciseId, workoutExercises.id), eq(sets.isWarmup, false)))
+      .where(and(eq(workouts.userId, userId), isNotNull(workouts.finishedAt)))
+      .groupBy(workouts.id)
+      .orderBy(desc(workouts.date), desc(workouts.id))
+      .limit(limit),
+    db
+      .select()
+      .from(garminActivities)
+      .where(and(eq(garminActivities.userId, userId), eq(garminActivities.excluded, false), gte(garminActivities.durationSec, 600), sql`not exists (select 1 from ${workouts} w where w.user_id = ${userId} and w.garmin_activity_id = ${garminActivities.activityId})`))
+      .orderBy(desc(garminActivities.date), desc(garminActivities.startTimeLocal))
+      .limit(limit),
+  ]);
+  return [
+    ...lifted.map((w) => ({ kind: "workout" as const, id: String(w.id), title: w.name, date: w.date, sub: `${w.sets} ${Number(w.sets) === 1 ? "set" : "sets"}` })),
+    ...acts.map((a) => ({ kind: "activity" as const, id: a.activityId, title: a.name, date: a.date, sub: [(a.distanceM ?? 0) >= 500 ? `${Math.round(a.distanceM! / 100) / 10} km` : null, hm((a.durationSec ?? 0) / 60)].filter(Boolean).join(" · ") })),
+  ]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, limit);
 }
 
 /** "Follow me on One Up", for a story with the invite link on it. */

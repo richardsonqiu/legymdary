@@ -84,7 +84,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
           {a.location ? ` · ${a.location}` : ""}
         </p>
         <Link href={linkedWorkout?.finished && linkedWorkout.totalSets > 0 ? `/share?kind=workout&id=${linkedWorkout.id}` : `/share?kind=activity&id=${a.id}`} className={buttonClass("secondary", "sm", "!mt-3")}>
-          <ShareIcon className="h-4 w-4" /> Share image
+          <ShareIcon className="h-4 w-4" /> Make a story
         </Link>
       </header>
 
