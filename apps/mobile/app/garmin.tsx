@@ -32,7 +32,7 @@ export default function Garmin() {
       <QueryBoundary loading={false} error={q.error} hasData={q.hasData} onRetry={() => void q.refresh()}>
         {q.hasData ? <GarminConnect status={status} /> : <SkeletonRows count={2} height={120} />}
       </QueryBoundary>
-      {status ? <Activities source="garmin" limit={15} title="Recent activities" /> : null}
+      {status ? <Activities source="garmin" title="Recent activities" /> : null}
     </Screen>
   );
 }

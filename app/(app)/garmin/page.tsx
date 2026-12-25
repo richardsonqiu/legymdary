@@ -57,7 +57,7 @@ export default async function GarminPage() {
       {status && (
         <section>
           <SectionTitle>Recent activities</SectionTitle>
-          <GarminActivityList activities={activities.slice(0, 15)} />
+          <GarminActivityList activities={activities} />
         </section>
       )}
     </PageTransition>

@@ -24,7 +24,7 @@ import {
   getPRsThisWeek,
   getBodyScans,
   getConsistencyDays,
-  getLatestGarminActivity,
+  getLatestActivities,
   getTimedMeals,
   getMealSlots,
 } from "@/lib/queries";
@@ -58,7 +58,7 @@ export default async function DashboardPage() {
     foodTotals,
     energy,
     scans,
-    latestActivity,
+    latest,
     slots,
     timedMeals,
     week,
@@ -75,12 +75,13 @@ export default async function DashboardPage() {
     getDailyTotals(addDaysStr(serverToday, -1), addDaysStr(serverToday, 1)),
     getEnergyContext(),
     getBodyScans(),
-    getLatestGarminActivity(),
+    getLatestActivities(),
     getMealSlots(serverToday),
     getTimedMeals(addDaysStr(serverToday, -14), serverToday),
     requireUserId().then((id) => getWeek(id, serverToday)),
     requireUserId().then(getMyProfile),
   ]);
+  const latestActivity = latest[0];
   // Meal rhythm: Home announces it once, the first time it has enough days.
   const rhythm = mealRegularity(timedMeals, {
     today: serverToday,
@@ -231,7 +232,7 @@ export default async function DashboardPage() {
             {/* Newest first: a Garmin activity (tap for full stats) and/or the last gym session. */}
             {latestActivity &&
               (!lastFinished || latestActivity.date >= lastFinished.date) && (
-                <GarminActivityList activities={[latestActivity]} />
+                <GarminActivityList activities={latest} short />
               )}
             {lastFinished && (
               <Card>
@@ -241,7 +242,7 @@ export default async function DashboardPage() {
             {latestActivity &&
               lastFinished &&
               latestActivity.date < lastFinished.date && (
-                <GarminActivityList activities={[latestActivity]} />
+                <GarminActivityList activities={latest} short />
               )}
           </div>
         ) : (

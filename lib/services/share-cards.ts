@@ -30,7 +30,7 @@ export async function shareCards(userId: string, q: { kind: string; id: string |
   return { cards, handle: p?.handle ?? null, ...(one ? { recent, id: q.id } : {}) };
 }
 
-/** Finished workouts and watch activities of ten minutes and up, newest first. A linked pair is one: the workout. */
+/** Finished workouts and watch activities of ten minutes and up (walks of twenty), newest first. A linked pair is one: the workout. */
 export async function recentWorkouts(userId: string, limit = 20): Promise<Shareable[]> {
   const [lifted, acts] = await Promise.all([
     db
@@ -45,7 +45,7 @@ export async function recentWorkouts(userId: string, limit = 20): Promise<Sharea
     db
       .select()
       .from(garminActivities)
-      .where(and(eq(garminActivities.userId, userId), eq(garminActivities.excluded, false), gte(garminActivities.durationSec, 600), sql`not exists (select 1 from ${workouts} w where w.user_id = ${userId} and w.garmin_activity_id = ${garminActivities.activityId})`))
+      .where(and(eq(garminActivities.userId, userId), eq(garminActivities.excluded, false), gte(garminActivities.durationSec, 600), sql`(coalesce(${garminActivities.type}, '') not like '%walk%' or ${garminActivities.durationSec} >= 1200)`, sql`not exists (select 1 from ${workouts} w where w.user_id = ${userId} and w.garmin_activity_id = ${garminActivities.activityId})`))
       .orderBy(desc(garminActivities.date), desc(garminActivities.startTimeLocal))
       .limit(limit),
   ]);

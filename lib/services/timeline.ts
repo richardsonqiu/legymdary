@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { bodyStats, garminActivities, sets, workoutExercises, workouts } from "@/db/schema";
-import { localDateMinutes, mealQuality, SLOT_MINUTES, type TimelineEvent, type TimelineResponse } from "@legymdary/shared";
+import { groupActivities, localDateMinutes, mealQuality, SLOT_MINUTES, type TimelineEvent, type TimelineResponse } from "@legymdary/shared";
 import { buildAnalysis } from "@/lib/analysis/service";
 import { getMeals, getSkippedMeals, mealMinutes } from "@/lib/queries";
 import { userTimeZone } from "@/lib/session";
@@ -142,8 +142,25 @@ export async function getTimeline(
   }
 
   // Watch / ring / phone activities not already shown as a gym session.
-  for (const a of acts) {
-    if (linked.has(a.activityId)) continue;
+  for (const g of groupActivities(acts.filter((x) => !linked.has(x.activityId)))) {
+    const a = g.items[0];
+    if (g.items.length > 1) {
+      // Many short walks are one line, where the first one was.
+      const starts = g.items.map(actStart).filter((x) => x != null);
+      const many = (g.durationSec ?? 0) / 60;
+      events.push(
+        ev({
+          id: `activities-${g.key}`,
+          kind: "activity",
+          start: starts.length ? Math.min(...starts) : 12 * 60,
+          title: `${g.title}${g.distanceM && g.distanceM >= 100 ? ` · ${(g.distanceM / 1000).toFixed(1)} km` : ""}`,
+          subtitle: "Added up over the day",
+          stats: [...(many ? [{ kind: "duration" as const, value: dur(many) }] : []), ...(g.calories ? [{ kind: "kcal" as const, value: `${Math.round(g.calories)} kcal` }] : [])],
+          href: "/history",
+        }),
+      );
+      continue;
+    }
     const start = actStart(a) ?? 12 * 60;
     const mins = (a.durationSec ?? 0) / 60;
     const km = a.distanceM ? a.distanceM / 1000 : null;

@@ -50,7 +50,7 @@ export default async function AppleHealthPage() {
       {status && (
         <section>
           <SectionTitle>Recent Apple workouts</SectionTitle>
-          <GarminActivityList activities={activities.slice(0, 15)} />
+          <GarminActivityList activities={activities} />
         </section>
       )}
     </PageTransition>

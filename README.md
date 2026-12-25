@@ -96,6 +96,9 @@ your phone at the gym. Every account gets its own private diary.
   records, food, sleep, steps and weight; the year adds about twice as many slides (every month compared, goal weeks,
   strength gains, volume, muscles, top meals and more, `lib/recap-extras.ts`) and opens on 1 December. Each slide
   shares as an image.
+- **Walks added up**: watches and rings log every short walk. In History, on Home, in the timeline and in the feed a
+  day's walks are one row (and so are its other sessions under 20 minutes of the same kind) that opens to show each
+  one. History puts walks after the workouts, one row a week (`packages/shared/src/activity-groups.ts`). Nothing is merged in the data, so totals stay the same.
 - **Consistency calendar** (Train → History) — Week, Month or GitHub-style Year
   grid. Each day is split: top half = exercise (green), bottom half = food
   logged (blue); filter Both / Exercise / Food.

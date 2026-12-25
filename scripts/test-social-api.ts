@@ -213,6 +213,16 @@ async function main() {
   assert.equal(spam.length, 1);
   const walks = shared.feedLines(spam[0].sessions).find((l) => l.count >= 9);
   assert.ok(walks, "nine walks are one line");
+
+  /* ---- Your own history: a day's walks are one row, real sessions stand alone, nothing is lost ---- */
+  {
+    const a = (activityId: string, date: string, type: string, min: number, at = "10:00") => ({ activityId, date, startTimeLocal: `${date}T${at}:00`, name: type, type, durationSec: min * 60, distanceM: 500, calories: 20 });
+    const got = shared.groupActivities([a("w1", "2026-05-02", "walking", 45, "18:00"), a("w2", "2026-05-02", "casual_walking", 5, "08:00"), a("r1", "2026-05-02", "running", 30), a("r2", "2026-05-02", "running", 25), a("c1", "2026-05-02", "cycling", 6), a("c2", "2026-05-02", "cycling", 7), a("w3", "2026-05-03", "walking", 5)]);
+    assert.deepEqual(got.map((g) => [g.title, g.items.map((i) => i.activityId).join()]), [["walking", "w3"], ["running", "r1"], ["running", "r2"], ["Cycling, 2 times", "c1,c2"], ["Walking, 2 times", "w2,w1"]]);
+    const split = shared.splitWalks([...got.flatMap((g) => g.items), a("w4", "2026-05-04", "walking", 5)]);
+    assert.deepEqual([split.workouts.length, split.walks.map((w) => [w.from, w.title, w.days.length])], [3, [["2026-05-04", "1 walk", 1], ["2026-04-27", "3 walks", 2]]]);
+    assert.deepEqual([got[4].durationSec, got[4].distanceM, got[4].calories], [3000, 1000, 40]);
+  }
   await okay("cat", "social/like", "POST", { owner: "ana", key: spam[0].key, on: true });
   assert.deepEqual([(await days("cat")).days.find((d) => d.key === spam[0].key)?.liked, (await days("ana")).days.find((d) => d.key === spam[0].key)?.likes], [true, 2]); // Ben liked the run in it earlier
   await refused(/not found/i, "cat", "social/like", "POST", { owner: "ana", key: "d:2020-01-01", on: true });

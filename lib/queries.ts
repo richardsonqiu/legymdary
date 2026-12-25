@@ -12,6 +12,7 @@ import {
   ne,
   or,
   sql,
+  max,
 } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -47,7 +48,7 @@ import {
 import { latestBodyValues } from "@/lib/body-values";
 import { getPrefs } from "@/lib/sources";
 import { requireUserId, userTimeZone, userToday } from "@/lib/session";
-import { localDateMinutes, type ConsistencyDay, mealQuality, SLOT_MINUTES, type TimedMeal, addDaysStr, estimate1RM, startOfWeekStr } from "@legymdary/shared";
+import { localDateMinutes, type ConsistencyDay, mealQuality, SLOT_MINUTES, type TimedMeal, addDaysStr, groupActivities, estimate1RM, startOfWeekStr } from "@legymdary/shared";
 
 /* ------------------------------------------------------------------ */
 /* Shared shapes                                                       */
@@ -1037,15 +1038,15 @@ export async function getGarminDaily(from: string, to: string): Promise<GarminDa
 }
 
 /** Most recent Garmin activity, or null. */
-export async function getLatestGarminActivity(): Promise<GarminActivity | null> {
+/** What to show as your last watch activity: its newest day's main session, or all its walks. */
+export async function getLatestActivities(): Promise<GarminActivity[]> {
   const userId = await requireUserId();
-  const [row] = await db
+  const mine = and(eq(garminActivities.userId, userId), eq(garminActivities.excluded, false));
+  const rows = await db
     .select()
     .from(garminActivities)
-    .where(and(eq(garminActivities.userId, userId), eq(garminActivities.excluded, false)))
-    .orderBy(desc(garminActivities.date), desc(garminActivities.startTimeLocal))
-    .limit(1);
-  return row ?? null;
+    .where(and(mine, eq(garminActivities.date, db.select({ d: max(garminActivities.date) }).from(garminActivities).where(mine))));
+  return groupActivities(rows)[0]?.items ?? [];
 }
 
 /**

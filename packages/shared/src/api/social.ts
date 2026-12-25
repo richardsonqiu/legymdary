@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isWalk, SHORT_SESSION_MIN } from "../activity-groups";
 import { okResponseSchema, ymdSchema, type OkResponse } from "./food";
 import type { Requester } from "./progress-client";
 import { workoutIdResponseSchema, type WorkoutIdResponse } from "./workouts";
@@ -107,9 +108,9 @@ export const feedDaysResponseSchema = z.object({ days: z.array(feedDaySchema), n
 export type FeedDaysResponse = z.infer<typeof feedDaysResponseSchema>;
 
 const isLift = (s: FeedItem) => s.key.startsWith("w:");
-/** Lines for a day's post: a logged workout or a session of 20 minutes and up stands alone, small ones of a kind are added up ("Walking, 6 times"). */
+/** Lines for a day's post: a logged workout or a session of 20 minutes and up stands alone; walks, and small ones of a kind, are added up ("Walking, 6 times"). */
 export function feedLines(sessions: FeedItem[]): { key: string; title: string; minutes: number | null; distanceKm: number | null; count: number; items: FeedItem[] }[] {
-  const big = sessions.filter((s) => isLift(s) || (s.minutes ?? 0) >= 20);
+  const big = sessions.filter((s) => isLift(s) || (!isWalk(s.type) && (s.minutes ?? 0) >= SHORT_SESSION_MIN));
   const small = new Map<string, FeedItem[]>();
   for (const s of sessions) if (!big.includes(s)) small.set(s.type, [...(small.get(s.type) ?? []), s]);
   const sum = (xs: (number | null)[]) => xs.reduce<number>((a, b) => a + (b ?? 0), 0) || null;
