@@ -18,7 +18,7 @@ export function WorkoutActions({ workoutId, name, linked }: { workoutId: number;
     <div className="mt-4 space-y-3 border-t border-zinc-800/70 pt-3">
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/share?kind=workout&id=${workoutId}`} className={buttonClass("secondary", "sm")}>
-          <ShareIcon className="h-4 w-4" /> Share image
+          <ShareIcon className="h-4 w-4" /> Make a story
         </Link>
         {published ? (
           <Link href={`/social/workouts/${published}`} className={buttonClass("secondary", "sm")}>

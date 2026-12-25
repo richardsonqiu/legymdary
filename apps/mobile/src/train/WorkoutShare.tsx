@@ -29,7 +29,7 @@ export function WorkoutShare({ workout }: { workout: WorkoutDto }) {
   };
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      <Button small title="Share image" icon={<Icon name="share" size={16} color={t.onAccent} />} onPress={() => router.push(shareHref({ kind: "workout", id: String(workout.id) }))} />
+      <Button small title="Make a story" icon={<Icon name="share" size={16} color={t.onAccent} />} onPress={() => router.push(shareHref({ kind: "workout", id: String(workout.id) }))} />
       {workout.exercises.length ? <Button small title="Publish" variant="secondary" icon={<Icon name="people" size={16} color={t.text} />} onPress={() => setOpen(true)} /> : null}
       {workout.garminActivityId ? <Button small title="Unlink watch" variant="ghost" loading={isBusy("unlink")} onPress={() => void unlink()} /> : null}
       <Sheet visible={open} title="Publish workout" onClose={() => setOpen(false)}>

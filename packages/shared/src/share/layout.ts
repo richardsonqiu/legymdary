@@ -19,7 +19,7 @@ export type ShareNode =
   | { t: "fade"; x: number; y: number; w: number; h: number; color: string; from: number; to: number }
   | { t: "circle"; cx: number; cy: number; r: number; fill?: string; stroke?: string; sw?: number; opacity?: number }
   | { t: "path"; d: string; fill: string; stroke?: string; /** In the path's own units. */ sw?: number; opacity?: number; x: number; y: number; scale: number }
-  | { t: "text"; x: number; y: number; size: number; font: ShareFont; fill: string; text: string; opacity?: number }
+  | { t: "text"; x: number; y: number; size: number; font: ShareFont; fill: string; text: string; opacity?: number; turn?: Turn }
   /** A picture cropped to a (rounded) box; ix…ih place the whole of it. `src` is the id of one of your images; without it, the background photo. */
   | { t: "photo"; x: number; y: number; w: number; h: number; r: number; ix: number; iy: number; iw: number; ih: number; src?: string; turn?: Turn };
 
@@ -111,6 +111,8 @@ export type ShareText = {
   color: string;
   /** On a rounded block of `color` instead of plain letters. */
   block: boolean;
+  /** Degrees. */
+  tilt: number;
 };
 export type ShareImage = {
   id: string;
@@ -128,13 +130,13 @@ export type ShareImage = {
 };
 export const IMAGE_SHAPES = { rounded: "Rounded", print: "Print", circle: "Circle", plain: "Plain" } as const;
 export type ImageShape = keyof typeof IMAGE_SHAPES;
-export const IMAGE_SIZE = { min: 0.12, max: 1.1 } as const;
+export const IMAGE_SIZE = { min: 0.12, max: 2 } as const;
 export const MAX_IMAGES = 6;
-/** The nth image lands a little lower and leans the other way, so several don't hide each other. */
-export const newImage = (id: string, size: { w: number; h: number }, n = 0): ShareImage => ({ id, ...size, x: [0.66, 0.34, 0.5][n % 3], y: 0.3 + (n % 4) * 0.12, size: 0.46, shape: "rounded", tilt: 0 });
+/** Where it goes is up to each design: see arrange. */
+export const newImage = (id: string, size: { w: number; h: number }): ShareImage => ({ id, ...size, x: 0.5, y: 0.5, size: 0.46, shape: "rounded", tilt: 0 });
 export const TEXT_COLORS = ["#ffffff", "#12140c", "#d4f04c", "#ffe14d", "#ff4326", "#ff8ad1", "#5b00c9", "#1f3bff", "#7ef0d9"];
 export const TEXT_SIZE = { min: 40, max: 260 } as const;
-export const newText = (id: string, n = 0): ShareText => ({ id, text: "Your text", x: 0.5, y: 0.36 + (n % 4) * 0.09, size: 96, type: "modern", color: "#ffffff", block: false });
+export const newText = (id: string, n = 0): ShareText => ({ id, text: "Your text", x: 0.5, y: 0.36 + (n % 4) * 0.09, size: 96, type: "modern", color: "#ffffff", block: false, tilt: 0 });
 
 export const DEFAULT_DESIGN: ShareDesign = {
   template: "bold",
@@ -565,6 +567,73 @@ export function layoutShareCard(card: ShareCard, d: ShareDesign): ShareLayout {
   return { ...base, nodes: [...base.nodes, ...top.flatMap((o) => o.nodes)], boxes: top.map((o) => o.box) };
 }
 
+/** What one design changes about your images and texts: where they are, how big, how tilted. The words and the pictures are the same on all. */
+export type Place = Partial<Omit<ShareImage, "id" | "w" | "h">> & { /** Higher is further to the front. */ z?: number };
+/** By image or text id. */
+export type Places = Record<string, Place>;
+
+/**
+ * Puts your images and texts where this design has them. What you haven't moved
+ * on it goes to the emptiest spot, so it doesn't cover the numbers.
+ */
+export function arrange(card: ShareCard, d: ShareDesign, places: Places = {}): ShareDesign {
+  if (!d.images.length && !d.texts.length) return d;
+  const { w: W, h: H, top, bottom } = SHARE_FORMATS[d.format];
+  const images = d.images.map((i) => ({ ...i, ...places[i.id] }));
+  const texts = d.texts.map((t) => {
+    const p = places[t.id];
+    return p ? { ...t, x: p.x ?? t.x, y: p.y ?? t.y, size: p.size ?? t.size, tilt: p.tilt ?? t.tilt } : t;
+  });
+  const set = (id: string) => places[id]?.x != null;
+  if (![...images, ...texts].every((i) => set(i.id))) {
+    const busy = obstacles(template(picked(card, d.show), d).nodes, W, H);
+    const taken: Rect[] = [...images.filter((i) => set(i.id)).map((i) => imageBlock(i, W, H).box), ...texts.filter((t) => set(t.id)).map((t) => textBlock(t, W, H).box)];
+    const room = { x: 84, y: top * 0.55, w: W - 168, h: H - (top + bottom) * 0.55 };
+    for (const i of images) {
+      if (set(i.id)) continue;
+      const box = imageBlock({ ...i, tilt: 0 }, W, H).box;
+      Object.assign(i, freeSpot(box, i.size, places[i.id]?.size ? [1] : [1.35, 1.1, 0.9, 0.72, 0.58, 0.46], busy, taken, room, W, H));
+      taken.push(imageBlock(i, W, H).box);
+    }
+    for (const t of texts) {
+      if (set(t.id)) continue;
+      const { x, y } = freeSpot(textBlock({ ...t, tilt: 0 }, W, H).box, t.size, [1], busy, taken, room, W, H);
+      Object.assign(t, { x, y });
+      taken.push(textBlock(t, W, H).box);
+    }
+  }
+  return { ...d, images: images.map((i, n) => ({ i, z: places[i.id]?.z ?? n - 1000 })).sort((a, b) => a.z - b.z).map((x) => x.i), texts };
+}
+
+type Rect = { x: number; y: number; w: number; h: number };
+/** What a design has worth reading: words, the logo, charts and the badge. */
+function obstacles(nodes: ShareNode[], W: number, H: number): Rect[] {
+  return nodes.flatMap((n): Rect[] => {
+    if (n.t === "text") return (n.opacity ?? 1) < 0.5 ? [] : [{ x: n.x, y: n.y - n.size * 0.8, w: em(n.text, n.font) * n.size, h: n.size }];
+    if (n.t === "rect") return n.w < W * 0.3 && n.h < H * 0.3 ? [n] : [];
+    if (n.t !== "path") return [];
+    if (n.d === LOGO.ink) return [{ x: n.x, y: n.y + LOGO.viewBox[1] * n.scale, w: LOGO.viewBox[2] * n.scale, h: LOGO.viewBox[3] * n.scale }];
+    // A badge's outline fills a box of 100.
+    return n.scale > 1 ? [{ x: n.x, y: n.y, w: 100 * n.scale, h: 100 * n.scale }] : [];
+  });
+}
+/** The best place for a box of this size: big, and over as little as possible. */
+function freeSpot(box: Rect, size: number, scales: number[], busy: Rect[], taken: Rect[], room: Rect, W: number, H: number): { x: number; y: number; size: number } {
+  const over = (list: Rect[], x: number, y: number, w: number, h: number) => list.reduce((n, o) => n + Math.max(0, Math.min(x + w, o.x + o.w) - Math.max(x, o.x)) * Math.max(0, Math.min(y + h, o.y + o.h) - Math.max(y, o.y)), 0);
+  let best = { x: 0.5, y: 0.5, size, score: Infinity };
+  for (const k of scales) {
+    const [w, h] = [box.w * k, box.h * k];
+    const [dx, dy] = [Math.max(0, room.w - w), Math.max(0, room.h - h)];
+    for (let i = 0; i <= 6; i++)
+      for (let j = 0; j <= 14; j++) {
+        const [x, y] = [room.x + (dx * i) / 6, room.y + (dy * j) / 14];
+        const score = (over(busy, x - 14, y - 14, w + 28, h + 28) * 14 + over(taken, x, y, w, h) * 5) / (w * h) - k * 0.35 + Math.abs(j / 14 - 0.4) * 0.05 + Math.abs(i / 6 - 0.5) * 0.06;
+        if (score < best.score) best = { x: (x + w / 2) / W, y: (y + h / 2) / H, size: size * k, score };
+      }
+  }
+  return { x: best.x, y: best.y, size: best.size };
+}
+
 /** One of your images in its shape. It may hang over the edge, but its middle stays inside. */
 function imageBlock(i: ShareImage, W: number, H: number): { box: ShareLayout["boxes"][number]; nodes: ShareNode[] } {
   const long = i.size * W;
@@ -607,11 +676,12 @@ function textBlock(t: ShareText, W: number, H: number) {
   const keep = (v: number, size0: number, room: number) => (size0 >= room - 72 ? (room - size0) / 2 : Math.max(36, Math.min(room - 36 - size0, v)));
   const x = keep(t.x * W - w / 2, w, W);
   const y = keep(t.y * H - h / 2, h, H);
+  const turn: Turn | undefined = t.tilt ? [t.tilt, x + w / 2, y + h / 2] : undefined;
   return {
-    box: { id: t.id, tilt: 0, x, y, w, h },
+    box: { id: t.id, tilt: t.tilt, x, y, w, h },
     nodes: [
-      ...(t.block ? [{ t: "rect" as const, x, y, w, h, r: Math.min(36, h * 0.24), fill: t.color }] : []),
-      ...lines.flatMap((line, i) => textAt(line, x + pad, y + pad + i * step, size, f, t.block ? contrast(t.color) : t.color, { w: w - pad * 2, align: "center" })),
+      ...(t.block ? [{ t: "rect" as const, x, y, w, h, r: Math.min(36, h * 0.24), fill: t.color, turn }] : []),
+      ...lines.flatMap((line, i) => textAt(line, x + pad, y + pad + i * step, size, f, t.block ? contrast(t.color) : t.color, { w: w - pad * 2, align: "center" }).map((n) => ({ ...n, turn }))),
     ],
   };
 }

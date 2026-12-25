@@ -161,10 +161,10 @@ export function WorkoutEditor({
     navigator.vibrate?.([20, 40, 20]);
     setSummary(sessionSummary(workout, Date.now()));
   }
-  function confirmFinish() {
+  function confirmFinish(share = false) {
     start(async () => {
       await finishWorkout(workout.id);
-      router.push(workout.garminActivityId ? `/activities/${workout.garminActivityId}` : "/dashboard");
+      router.push(share ? `/share?kind=workout&id=${workout.id}` : workout.garminActivityId ? `/activities/${workout.garminActivityId}` : "/dashboard");
     });
   }
   function saveTemplate() {
@@ -473,10 +473,15 @@ export function WorkoutEditor({
                 <Button variant="secondary" size="lg" onClick={() => setSummary(null)} disabled={pending}>
                   Keep going
                 </Button>
-                <Button size="lg" onClick={confirmFinish} disabled={pending}>
+                <Button size="lg" onClick={() => confirmFinish()} disabled={pending}>
                   {pending ? "Saving…" : "Save & finish"}
                 </Button>
               </div>
+              {summary.sets > 0 && (
+                <Button variant="ghost" className="w-full" onClick={() => confirmFinish(true)} disabled={pending}>
+                  Save & make a story
+                </Button>
+              )}
             </div>
           </div>
         </Portal>

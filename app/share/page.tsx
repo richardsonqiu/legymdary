@@ -26,5 +26,5 @@ export default async function SharePage({ searchParams }: { searchParams: Promis
         </Link>
       </main>
     );
-  return <ShareEditor cards={res.cards} handle={res.handle} first={one("card")} name={one("kind") ?? "streaks"} />;
+  return <ShareEditor key={`${one("kind")}${res.id ?? one("id")}`} recent={res.recent} id={res.id} cards={res.cards} handle={res.handle} first={one("card")} name={one("kind") === "latest" ? "workout" : (one("kind") ?? "streaks")} />;
 }

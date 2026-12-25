@@ -37,7 +37,7 @@ export function InviteCard({ handle }: { handle: string }) {
           Invite friends
         </Button>
         <Link href="/share?kind=invite" className={buttonClass("secondary", "sm")}>
-          Make a story
+          Invite story
         </Link>
         <Button size="sm" variant="secondary" onClick={() => void copy()}>
           Copy link

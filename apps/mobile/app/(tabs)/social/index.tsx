@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { useMutation } from "../../../src/api/hooks";
 import { useFeed, useMyProfile, usePeopleList, usePeopleSearch, useSharedWorkouts, useSocialActions } from "../../../src/api/social";
 import { useAuth } from "../../../src/auth";
+import { ShareLatest } from "../../../src/share/ShareLatest";
 import { InviteCard } from "../../../src/social/InviteCard";
 import { Avatar, DayCard, PersonRow, SharedWorkoutCard, useSettled } from "../../../src/social/parts";
 import { useTheme } from "../../../src/theme";
@@ -130,6 +131,7 @@ function Feed({ onPeople, onWorkouts }: { onPeople: () => void; onWorkouts: () =
         <Icon name="search" size={20} color={t.muted2} />
         <Text style={{ color: t.muted2 }}>Search people</Text>
       </Pressable>
+      <ShareLatest />
       {me && me.following === 0 && handle ? <Discover handle={handle} onPeople={onPeople} onWorkouts={onWorkouts} /> : null}
       <Segmented
         options={[

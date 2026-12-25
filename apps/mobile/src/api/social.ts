@@ -1,4 +1,4 @@
-import type { FeedScope, PersonAction, WorkoutSort } from "@legymdary/shared";
+import { shareQueryString, type FeedScope, type PersonAction, type ShareQuery, type WorkoutSort } from "@legymdary/shared";
 import { useAuth } from "../auth";
 import { KEYS, invalidate, useApi } from "./useApi";
 
@@ -13,6 +13,9 @@ export const useSharedWorkouts = (q: string, sort: WorkoutSort) => useApi(`${KEY
 export const useSharedWorkout = (id: number) => useApi(`${KEY}:shared:${id}`, (api) => api.sharedWorkout(id));
 /** Watch activities waiting for their exercises. Keyed under workouts, so logging and every health sync ask again. */
 export const useWatchLinks = () => useApi(`${KEYS.workout}:watch-links`, (api) => api.watchLinks());
+
+/** What to put on a share image. Keyed under workouts, so "latest" is asked for again after each one. */
+export const useShareCards = (q: ShareQuery) => useApi(`${KEYS.workout}:share:${shareQueryString(q)}`, (api) => api.shareCards(q));
 
 const after = <T,>(p: Promise<T>, ...names: string[]) => p.then((r) => (names.forEach((n) => invalidate(n)), r));
 

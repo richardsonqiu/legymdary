@@ -305,7 +305,7 @@ async function main() {
 
   /* ---- Recap: no weekly one; the year opens in December and holds more ---- */
   const { recapRange, buildRecap } = await import("@/lib/recap");
-  const { recapCards } = await import("@/lib/services/share-cards");
+  const { recapCards, shareCards } = await import("@/lib/services/share-cards");
   assert.equal((await okay("ana", "recap", "GET", undefined, {}, "?p=week")).range.period, "month", "old apps asking for a week get the month");
   assert.deepEqual([shared.recapYear("2026-11-30"), shared.recapYear("2026-12-01"), shared.recapYear("2027-01-02")], [{ year: 2025, next: 2026 }, { year: 2026, next: null }, { year: 2026, next: 2027 }]);
   assert.equal(recapRange("year", "2026-06-01", "2026-06-01").label, "2025", "a link can't open the year early");
@@ -355,6 +355,59 @@ async function main() {
     assert.ok(l.boxes.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= l.w && b.y + b.h <= l.h), JSON.stringify(l.boxes));
     assert.ok(Math.abs(l.boxes[0].x + l.boxes[0].w / 2 - l.w / 2) < 2);
   }
+  // The newest workout or activity is one tap from a picture, and older ones can be picked.
+  {
+    const got = await shareCards("ana", { kind: "latest", id: null, period: "month" }, today);
+    const recent = got.recent!;
+    assert.ok(recent.length > 1 && recent.length <= 20);
+    assert.deepEqual(recent.map((r) => r.date), recent.map((r) => r.date).sort().reverse());
+    assert.equal(got.id, recent[0].id);
+    for (const r of recent.slice(0, 6)) assert.ok((await shareCards("ana", { kind: r.kind, id: r.id, period: "month" }, today)).cards.length, `${r.kind} ${r.id} opens`);
+    const linked = (await db.select().from(s.workouts).where(eq(s.workouts.userId, "ana"))).map((w) => w.garminActivityId).filter(Boolean);
+    assert.ok(!recent.some((r) => r.kind === "activity" && linked.includes(r.id)), "a linked pair is listed once");
+    await assert.rejects(shareCards("new", { kind: "latest", id: null, period: "month" }, today));
+  }
+
+  // Each design places your images itself, and a change stays on that design.
+  {
+    const pics = [shared.newImage("i1", { w: 1200, h: 800 }), shared.newImage("i2", { w: 800, h: 1200 })];
+    const on = (n: number, places?: import("../packages/shared/src/index").Places) => shared.arrange(workout[0], { ...shared.DEFAULT_DESIGN, ...shared.SHARE_PRESETS[n].set, palette: shared.SHARE_PRESETS[n].set.palette ?? "carbon", images: pics, texts: [shared.newText("t1")] } as import("../packages/shared/src/index").ShareDesign, places);
+    const spots = new Set(shared.SHARE_PRESETS.map((_, n) => JSON.stringify(on(n).images.map((i) => [i.x, i.y, i.size]))));
+    assert.ok(spots.size > 3, `designs differ (${spots.size})`);
+    const moved = on(0, { i1: { x: 0.2, y: 0.9, size: 0.3, tilt: 20, z: 5 } });
+    assert.deepEqual(moved.images.map((i) => i.id), ["i2", "i1"]);
+    assert.equal(moved.images[1].tilt, 20);
+    assert.equal(pics[0].tilt, 0);
+
+    // Fingers: a pinch doubles, a quarter turn tilts, a corner pulls, a swipe beside it changes design.
+    const design = on(0, { i1: { x: 0.5, y: 0.5, size: 0.3 } });
+    const layout = shared.layoutShareCard(workout[0], design);
+    const calls: { id: string; to: import("../packages/shared/src/index").Spot }[] = [];
+    let picked: string | null = null;
+    let swiped = 0;
+    const g = shared.stickerGesture(() => ({ layout, design, picked, background: false, scale: 3 }), { pick: (id) => (picked = id), item: (id, to) => calls.push({ id, to }), background: () => {}, swipe: (by) => (swiped = by) });
+    const [cx, cy] = [layout.w / 2, layout.h / 2];
+    g.down([{ x: cx, y: cy }]);
+    assert.equal(picked, "i1");
+    g.down([{ x: cx - 50, y: cy }, { x: cx + 50, y: cy }]);
+    g.move([{ x: cx, y: cy - 100 }, { x: cx, y: cy + 100 }]);
+    let to = calls.at(-1)!.to;
+    assert.ok(Math.abs(to.size - 0.6) < 0.001 && to.tilt === 90 && Math.abs(to.x - 0.5) < 0.001);
+    g.down([]);
+    const b = layout.boxes.find((x) => x.id === "i1")!;
+    g.down([{ x: b.x + b.w, y: b.y + b.h }]);
+    g.move([{ x: b.x + b.w * 1.25, y: b.y + b.h * 1.25 }]);
+    to = calls.at(-1)!.to;
+    assert.ok(Math.abs(to.size - 0.45) < 0.001 && to.tilt === 0 && to.x === 0.5);
+    g.down([]);
+    const empty = Array.from({ length: 60 }, (_, i) => ({ x: 20, y: i * 30 })).find((p) => !shared.hitBox(layout.boxes, p, 30))!;
+    g.down([empty]);
+    g.move([{ x: empty.x - 200, y: empty.y }]);
+    g.down([]);
+    assert.equal(swiped, 1);
+    assert.equal(picked, null);
+  }
+
   // Your own images: in proportion, under your text, tilted with their handle, on every design.
   {
     const pic = shared.newImage("i1", { w: 1200, h: 800 });
@@ -374,7 +427,6 @@ async function main() {
   // Someone new gets the club, never a row of zeros.
   {
     const { getWeek } = await import("@/lib/services/week");
-    const { shareCards } = await import("@/lib/services/share-cards");
     await db.insert(s.users).values({ id: "new", email: "new@test.local" });
     const w = await getWeek("new", today);
     assert.deepEqual(w.badges.fresh, ["club-1"]);

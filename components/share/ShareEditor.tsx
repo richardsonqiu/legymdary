@@ -11,30 +11,37 @@ import {
   SHARE_TYPES,
   TEXT_COLORS,
   TEXT_SIZE,
+  arrange,
   designFor,
+  formatShort,
   layoutShareCard,
   newImage,
   newText,
   shareOptions,
+  snapTilt,
+  type Place,
+  type Places,
+  type Shareable,
   type ImageShape,
   type ShareCard,
   type ShareDesign,
   type ShareFormat,
-  type ShareImage,
   type SharePalette,
   type ShareText,
   type ShareType,
 } from "@legymdary/shared";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { CameraIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, ShareIcon, TrashIcon, XIcon } from "@/components/icons";
 import { Button, Field, inputClass } from "@/components/ui";
 import { loadShareFonts, paintShare } from "@/lib/share-canvas";
 import { cn } from "@/lib/utils";
+import { StickerLayer } from "./StickerLayer";
 
 const TABS = ["Stats", "Text", "Style", "Images"] as const;
 type Tab = (typeof TABS)[number];
 type Photo = { source: ImageBitmap | HTMLImageElement; w: number; h: number; /** Small copy for the list of images. */ thumb: string };
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 type Pictures = Record<string, Photo>;
 const sources = (p: Pictures) => Object.fromEntries(Object.entries(p).map(([id, x]) => [id, x.source]));
 
@@ -93,14 +100,22 @@ type Look = ReturnType<typeof lookOf>;
 /** Everything that stays when you swipe to another design. */
 type Kept = Omit<ShareDesign, keyof Look>;
 
+/** A design next to the open one: the same words and pictures, placed its own way. */
+const Side = memo(function Side({ i, kept, places, ...p }: { i: number; kept: Kept; places?: Places; card: ShareCard; photo: Photo | null; pictures: Pictures; ready: boolean }) {
+  const design = useMemo(() => arrange(p.card, { ...kept, ...lookOf(i, p.card) }, places), [p.card, kept, i, places]);
+  return <Preview {...p} design={design} width={360} className="block h-full w-full" />;
+});
+
 /** Swipe through designs, tick what to show, add your photo and your own text, then share or save. */
-export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]; handle: string | null; first: string | null; name: string }) {
+export function ShareEditor({ cards, handle, first, name, recent = [], id = null }: { cards: ShareCard[]; handle: string | null; first: string | null; name: string; /** Workouts to switch to, and which one this is. */ recent?: Shareable[]; id?: string | null }) {
   const router = useRouter();
   const [card, setCard] = useState(() => cards.find((c) => c.id === first) ?? cards[0]);
   const [at, setAt] = useState(0);
   /** Colours and type you changed on this design; a swipe starts from the next design's own. */
   const [tweak, setTweak] = useState<Partial<Look>>({});
   const [kept, setKept] = useState<Kept>(() => ({ ...DEFAULT_DESIGN, handle }));
+  /** Where your images and texts are, for each design on its own. */
+  const [placed, setPlaced] = useState<Record<string, Places>>({});
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [pictures, setPictures] = useState<Pictures>({});
   const [ready, setReady] = useState(false);
@@ -111,17 +126,29 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
   const file = useRef<HTMLInputElement>(null);
   const more = useRef<HTMLInputElement>(null);
   const rail = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x: number; y: number; a: number; b: number; moved: boolean } | null>(null);
   const made = useRef(0);
   const set = (d: Partial<Kept>) => setKept((v) => ({ ...v, ...d }));
-  const design: ShareDesign = useMemo(() => ({ ...kept, ...lookOf(at, card), ...tweak }), [kept, at, card, tweak]);
-  const boxes = useMemo(() => layoutShareCard(card, design).boxes, [card, design]);
+  const here = SHARE_PRESETS[at].key;
+  const places = placed[here];
+  const design: ShareDesign = useMemo(() => arrange(card, { ...kept, ...lookOf(at, card), ...tweak }, places), [kept, at, card, tweak, places]);
+  const layout = useMemo(() => layoutShareCard(card, design), [card, design]);
   const f = SHARE_FORMATS[design.format];
   const { options, start } = shareOptions(card);
   const show = kept.show ?? start;
-  const text = kept.texts.find((t) => t.id === picked) ?? null;
-  const image = kept.images.find((x) => x.id === picked) ?? null;
-  const setImage = (id: string, d: Partial<ShareImage>) => setKept((v) => ({ ...v, images: v.images.map((x) => (x.id === id ? { ...x, ...d } : x)) }));
+  const text = design.texts.find((t) => t.id === picked) ?? null;
+  const image = design.images.find((x) => x.id === picked) ?? null;
+  const active = (tab === "Images" ? image?.id : tab === "Text" ? text?.id : null) ?? null;
+  /** Moves or changes one of them on this design only. It stops looking for its own spot from then on. */
+  function place(id: string, d: Place) {
+    const now = design.images.find((x) => x.id === id) ?? design.texts.find((x) => x.id === id);
+    if (!now) return;
+    const { x, y, size, tilt } = now;
+    const lim = "text" in now ? TEXT_SIZE : IMAGE_SIZE;
+    const to = { x, y, size, tilt, ...d };
+    // The others stay where they are now, instead of making room.
+    const rest = Object.fromEntries([...design.images, ...design.texts].map((i) => [i.id, { x: i.x, y: i.y, size: i.size, ...places?.[i.id] }]));
+    setPlaced((v) => ({ ...v, [here]: { ...rest, ...v[here], [id]: { ...v[here]?.[id], ...to, x: clamp(to.x, 0, 1), y: clamp(to.y, 0, 1), size: clamp(to.size, lim.min, lim.max) } } }));
+  }
   const setText = (id: string, d: Partial<ShareText>) => setKept((v) => ({ ...v, texts: v.texts.map((t) => (t.id === id ? { ...t, ...d } : t)) }));
 
   useEffect(() => {
@@ -159,6 +186,7 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
     if (i === at) return;
     setAt(i);
     setTweak({});
+    setPicked(null);
   }
   function go(i: number) {
     const el = rail.current;
@@ -195,7 +223,7 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
     setBusy(true);
     const room = MAX_IMAGES - kept.images.length;
     const read = await Promise.all(files.slice(0, room).map((f) => readPhoto(f, 1400).catch(() => null)));
-    const added = read.flatMap((p, i) => (p ? [{ p, image: newImage(`i${++made.current}`, { w: p.w, h: p.h }, kept.images.length + i) }] : []));
+    const added = read.flatMap((p) => (p ? [{ p, image: newImage(`i${++made.current}`, { w: p.w, h: p.h }) }] : []));
     setPictures((v) => ({ ...v, ...Object.fromEntries(added.map((a) => [a.image.id, a.p])) }));
     setKept((v) => ({ ...v, images: [...v.images, ...added.map((a) => a.image)] }));
     if (added.length === 1) setPicked(added[0].image.id);
@@ -205,7 +233,10 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
   }
   function addText() {
     const t = newText(`t${++made.current}`, kept.texts.length);
+    const { x, y } = arrange(card, { ...design, texts: [...design.texts, t] }, { ...places }).texts.at(-1)!;
     set({ texts: [...kept.texts, t] });
+    // Stays put while you type.
+    setPlaced((v) => ({ ...v, [here]: { ...v[here], [t.id]: { x, y } } }));
     setPicked(t.id);
     setTab("Text");
   }
@@ -229,29 +260,6 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
       if ((e as Error).name !== "AbortError") save();
     }
   }
-
-  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-  /** Pointer handlers that report how far a drag has gone, in shares of the picture. */
-  const dragging = (from: () => [number, number], move: (dx: number, dy: number, a: number, b: number) => void, tap?: () => void) => ({
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      e.currentTarget.setPointerCapture(e.pointerId);
-      const [a, b] = from();
-      drag.current = { x: e.clientX, y: e.clientY, a, b, moved: false };
-    },
-    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
-      const d = drag.current;
-      if (!d) return;
-      const r = e.currentTarget.closest("[data-slide]")!.getBoundingClientRect();
-      const [dx, dy] = [(e.clientX - d.x) / r.width, (e.clientY - d.y) / r.height];
-      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 3) d.moved = true;
-      if (d.moved) move(dx, dy, d.a, d.b);
-    },
-    onPointerUp: () => {
-      if (drag.current && !drag.current.moved) tap?.();
-      drag.current = null;
-    },
-    onPointerCancel: () => (drag.current = null),
-  });
 
   const swatch = (on: boolean) => cn("press flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2", on ? "border-teal-300" : "border-zinc-700");
   const typePicker = (value: ShareType, onPick: (k: ShareType) => void) => (
@@ -313,47 +321,26 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
                 className={cn("relative shrink-0 snap-center overflow-hidden rounded-2xl transition-[opacity,box-shadow]", here ? "shadow-[0_10px_28px_rgba(0,0,0,0.28)]" : "cursor-pointer opacity-45")}
                 style={{ width: "var(--w)", aspectRatio: `${f.w} / ${f.h}`, background: SHARE_PALETTES[lookOf(i, card).palette].bg }}
               >
-                {Math.abs(i - at) <= 2 && <Preview card={card} design={here ? design : { ...kept, ...lookOf(i, card) }} photo={photo} pictures={pictures} ready={ready} width={here ? 720 : 360} className="block h-full w-full" />}
-                {here && photo && tab === "Images" && !image && (
-                  <div
-                    className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
-                    aria-hidden
-                    {...dragging(
-                      () => [kept.panX, kept.panY],
-                      (dx, dy, a, b) => set({ panX: clamp(a - dx * 2.5, -1, 1), panY: clamp(b - dy * 2.5, -1, 1) }),
-                    )}
+                {here ? (
+                  <Preview card={card} design={design} photo={photo} pictures={pictures} ready={ready} width={720} className="block h-full w-full" />
+                ) : (
+                  Math.abs(i - at) <= 2 && <Side i={i} kept={kept} places={placed[p.key]} card={card} photo={photo} pictures={pictures} ready={ready} />
+                )}
+                {here && (
+                  <StickerLayer
+                    layout={layout}
+                    design={design}
+                    picked={active}
+                    background={!!photo && tab === "Images" && !active}
+                    onPick={(id) => {
+                      setPicked(id);
+                      if (id) setTab(kept.images.some((x) => x.id === id) ? "Images" : "Text");
+                    }}
+                    onPlace={place}
+                    onBackground={set}
+                    onSwipe={(by) => go(clamp(at + by, 0, SHARE_PRESETS.length - 1))}
                   />
                 )}
-                {here &&
-                  boxes.map((b) => {
-                    const pic = kept.images.find((x) => x.id === b.id);
-                    const on: Tab = pic ? "Images" : "Text";
-                    const move = pic ? setImage : setText;
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        aria-label={pic ? `Edit image ${kept.images.indexOf(pic) + 1}` : `Edit text: ${kept.texts.find((t) => t.id === b.id)?.text ?? ""}`}
-                        className={cn("absolute cursor-move touch-none rounded-lg", picked === b.id && tab === on && "outline-2 outline-offset-4 outline-white [box-shadow:0_0_0_6px_rgba(0,0,0,0.35)]")}
-                        style={{ left: `${(b.x / f.w) * 100}%`, top: `${(b.y / f.h) * 100}%`, width: `${(b.w / f.w) * 100}%`, height: `${(b.h / f.h) * 100}%`, rotate: b.tilt ? `${b.tilt}deg` : undefined }}
-                        {...dragging(
-                          () => {
-                            setPicked(b.id);
-                            setTab(on);
-                            return [(b.x + b.w / 2) / f.w, (b.y + b.h / 2) / f.h];
-                          },
-                          (dx, dy, a, c) => move(b.id, { x: clamp(a + dx, 0, 1), y: clamp(c + dy, 0, 1) }),
-                        )}
-                        onKeyDown={(e) => {
-                          const d = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key];
-                          const t = pic ?? kept.texts.find((x) => x.id === b.id);
-                          if (!d || !t) return;
-                          e.preventDefault();
-                          move(b.id, { x: clamp(t.x + d[0], 0, 1), y: clamp(t.y + d[1], 0, 1) });
-                        }}
-                      />
-                    );
-                  })}
               </div>
             );
           })}
@@ -383,6 +370,24 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
         <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 py-4 md:mx-0 md:min-h-[24rem] md:px-0">
           {tab === "Stats" && (
             <div className="space-y-3">
+              {recent.length > 1 && (
+                <select
+                  aria-label="Workout"
+                  className={inputClass}
+                  value={id ?? ""}
+                  onChange={(e) => {
+                    const w = recent.find((x) => x.id === e.target.value);
+                    if (w) router.replace(`/share?kind=${w.kind}&id=${encodeURIComponent(w.id)}`);
+                  }}
+                >
+                  {!recent.some((w) => w.id === id) && <option value={id ?? ""}>This workout</option>}
+                  {recent.map((w) => (
+                    <option key={`${w.kind}${w.id}`} value={w.id}>
+                      {formatShort(w.date)}: {w.title}, {w.sub}
+                    </option>
+                  ))}
+                </select>
+              )}
               {cards.length > 1 && (
                 <select
                   aria-label="Picture of"
@@ -422,7 +427,7 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
           {tab === "Text" &&
             (text ? (
               <div className="space-y-4">
-                <textarea autoFocus rows={2} aria-label="Your text" className={cn(inputClass, "h-auto resize-none py-3")} maxLength={160} value={text.text} onFocus={(e) => e.target.value === "Your text" && e.target.select()} onChange={(e) => setText(text.id, { text: e.target.value })} />
+                <textarea autoFocus={text.text === "Your text"} rows={2} aria-label="Your text" className={cn(inputClass, "h-auto resize-none py-3")} maxLength={160} value={text.text} onFocus={(e) => e.target.value === "Your text" && e.target.select()} onChange={(e) => setText(text.id, { text: e.target.value })} />
                 {typePicker(text.type, (type) => setText(text.id, { type }))}
                 <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Text colour">
                   {TEXT_COLORS.map((c) => (
@@ -431,7 +436,8 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
                     </button>
                   ))}
                 </div>
-                <Slider label="Size" min={TEXT_SIZE.min} max={TEXT_SIZE.max} value={text.size} onChange={(size) => setText(text.id, { size })} />
+                <Slider label="Size" min={TEXT_SIZE.min} max={TEXT_SIZE.max} value={text.size} onChange={(size) => place(text.id, { size })} />
+                <p className="text-xs text-zinc-500">Pull a corner or pinch to resize. Turn two fingers to tilt.</p>
                 <div className="flex flex-wrap gap-2">
                   <Chip on={text.block} onClick={() => setText(text.id, { block: !text.block })}>
                     Background
@@ -490,18 +496,19 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
               <div className="space-y-4">
                 <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Shape">
                   {(Object.keys(IMAGE_SHAPES) as ImageShape[]).map((k) => (
-                    <Chip key={k} on={image.shape === k} onClick={() => setImage(image.id, { shape: k })}>
+                    <Chip key={k} on={image.shape === k} onClick={() => place(image.id, { shape: k })}>
                       {IMAGE_SHAPES[k]}
                     </Chip>
                   ))}
                 </div>
                 <div>
-                  <Slider label="Size" min={IMAGE_SIZE.min} max={IMAGE_SIZE.max} value={image.size} onChange={(size) => setImage(image.id, { size })} />
-                  <Slider label="Tilt" min={-45} max={45} value={image.tilt} onChange={(v) => setImage(image.id, { tilt: Math.abs(v) < 2 ? 0 : Math.round(v) })} />
+                  <Slider label="Size" min={IMAGE_SIZE.min} max={IMAGE_SIZE.max} value={image.size} onChange={(size) => place(image.id, { size })} />
+                  <Slider label="Tilt" min={-180} max={180} value={image.tilt} onChange={(v) => place(image.id, { tilt: snapTilt(v) })} />
                 </div>
+                <p className="text-xs text-zinc-500">Pull a corner or pinch to resize. Turn two fingers to tilt. This changes this design only.</p>
                 <div className="flex flex-wrap gap-2">
-                  {kept.images.length > 1 && (
-                    <Button variant="secondary" disabled={kept.images.at(-1)?.id === image.id} onClick={() => set({ images: [...kept.images.filter((x) => x.id !== image.id), image] })}>
+                  {design.images.length > 1 && (
+                    <Button variant="secondary" disabled={design.images.at(-1)?.id === image.id} onClick={() => place(image.id, { z: 1 + Math.max(0, ...Object.values(places ?? {}).map((x) => x.z ?? 0)) })}>
                       To front
                     </Button>
                   )}
@@ -527,7 +534,7 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
                       <button key={x.id} type="button" aria-label={`Edit image ${i + 1}`} onClick={() => setPicked(x.id)} className="press h-11 w-11 rounded-xl border border-zinc-700 bg-cover bg-center" style={{ backgroundImage: `url(${pictures[x.id]?.thumb})` }} />
                     ))}
                   </div>
-                  <p className="text-xs text-zinc-500">Drag an image anywhere on the picture. Tap it to resize, tilt or change its shape.</p>
+                  <p className="text-xs text-zinc-500">Every design finds its own spot for your images. Move, pinch or turn one and only that design changes.</p>
                 </div>
                 <div className="space-y-2">
                   <h2 className="text-sm font-semibold">Behind the design</h2>
@@ -543,7 +550,7 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
                   </div>
                   {photo && (
                     <>
-                      <p className="text-xs text-zinc-500">Drag the background to move it.</p>
+                      <p className="text-xs text-zinc-500">Drag the background to move it, pinch to zoom.</p>
                       <Slider label="Zoom" min={1} max={3} value={kept.zoom} onChange={(zoom) => set({ zoom })} />
                       {design.template !== "frame" && <Slider label="Darken" min={0} max={0.9} value={kept.dim} onChange={(dim) => set({ dim })} />}
                     </>

@@ -135,7 +135,7 @@ function Exercises({ id }: { id: string }) {
   const open = () => router.push({ pathname: "/train/workout/[id]", params: { id: String(linked?.id) } });
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      <Button small title="Share image" onPress={() => router.push(shareHref({ kind: "activity", id }))} />
+      <Button small title="Make a story" onPress={() => router.push(shareHref({ kind: "activity", id }))} />
       {linked?.finished ? (
         <Button small title={`Exercises: ${linked.name}`} variant="secondary" onPress={open} />
       ) : (

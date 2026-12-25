@@ -11,6 +11,7 @@ import { FirstSteps, Guide } from "../../src/home/Guide";
 import { HomeHeader, HomeScoresView } from "../../src/home/HomeTop";
 import { appHref } from "../../src/home/links";
 import { RecapBanner } from "../../src/home/RecapBanner";
+import { shareHref } from "../../src/share/links";
 import { NewBadges } from "../../src/badges/parts";
 import { useTheme } from "../../src/theme";
 import { TimelineList } from "../../src/timeline/TimelineList";
@@ -18,7 +19,7 @@ import { ActivityRow } from "../../src/train/Activities";
 import { WatchLinkCards } from "../../src/train/WatchLinkCards";
 import { WeekCard } from "../../src/week/WeekCard";
 import { WorkoutSummary } from "../../src/train/WorkoutSummary";
-import { Card, EmptyState, Icon, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, type PhotoName } from "../../src/ui";
+import { Button, Card, EmptyState, Icon, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, type PhotoName } from "../../src/ui";
 
 /** One scene a day, like the web (lib/scenes.ts). */
 const SCENES: PhotoName[] = ["sunrise", "mountains", "ocean", "evening"];
@@ -105,6 +106,7 @@ export default function Home() {
       ) : null}
 
       <Section title="Last workout" action="History →" onAction={() => router.navigate({ pathname: "/train", params: { tab: "history" } } as unknown as Href)}>
+        {lastWorkout || activity ? <Button title="Share as a story or post" variant="secondary" icon={<Icon name="share" size={18} color={t.text} />} onPress={() => router.push(shareHref({ kind: "latest" }))} /> : null}
         {activityFirst ? <ActivityRow a={activity} /> : null}
         {lastWorkout ? (
           <Card>
