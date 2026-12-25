@@ -289,6 +289,22 @@ async function main() {
           }
   console.log(`laid out ${laid} share images from ${yc.length} year cards (${mc.length} for a month)`);
 
+  /* ---- Starter workouts: seeding twice adds them once, the account is not a suggestion, and they start like any other ---- */
+  const starter = await import("@/db/starter-workouts");
+  const built = [...new Map(starter.STARTER_WORKOUTS.flatMap((w) => w.items.map((i) => [i[0], { name: i[0], muscleGroup: "Any", equipment: "Any" }]))).values()].filter((e) => e.name !== "Barbell Bench Press");
+  await db.insert(s.exercises).values(built);
+  await starter.seedStarterWorkouts(db);
+  await starter.seedStarterWorkouts(db);
+  const ready = (await lib("cat")).filter((w) => w.author.handle === "oneup");
+  assert.equal(ready.length, starter.STARTER_WORKOUTS.length);
+  assert.ok(ready.every((w) => w.likes === 0 && w.exercises.length >= 4));
+  const find = async (q: string) => (await okay("cat", "social/people", "GET", undefined, {}, `?q=${q}`)).people.map((p: { handle: string }) => p.handle);
+  assert.ok(!(await find("")).includes("oneup") && (await find("oneup")).includes("oneup"));
+  await okay("cat", "social/workouts/[id]/start", "POST", {}, { id: String(ready[0].id) });
+  const invite = shared.shareCardsResponseSchema.parse(await okay("cat", "share-cards", "GET", undefined, {}, "?kind=invite"));
+  assert.ok(invite.cards.length && invite.cards.every((c) => c.hero?.value === `@${invite.handle}`));
+  await db.delete(s.users).where(eq(s.users.id, starter.STARTER_USER_ID));
+
   /* ---- Leaving takes the social side and leaves the training ---- */
   await okay("ana", "social/profile", "DELETE");
   assert.equal((await okay("ana", "social/profile")).profile, null);

@@ -2,6 +2,7 @@ import "dotenv/config";
 import { isNull } from "drizzle-orm";
 import { db } from "./index";
 import { exercises, type NewExercise } from "./schema";
+import { seedStarterWorkouts } from "./starter-workouts";
 
 /**
  * The starter exercise library: 50+ common movements tagged by muscle group
@@ -99,6 +100,7 @@ async function main() {
   console.log(
     `Done. Added ${toInsert.length} new exercise(s); library is ${have.size + toInsert.length} strong.`,
   );
+  console.log(`${await seedStarterWorkouts(db)} starter workouts in the shared library.`);
   process.exit(0);
 }
 

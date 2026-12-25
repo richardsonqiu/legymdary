@@ -27,7 +27,7 @@ export type ShareCard = z.infer<typeof shareCardSchema>;
 
 export const shareCardsResponseSchema = z.object({ cards: z.array(shareCardSchema), handle: z.string().nullable() });
 export type ShareCardsResponse = z.infer<typeof shareCardsResponseSchema>;
-export type ShareKind = "streaks" | "workout" | "activity" | "recap";
+export type ShareKind = "streaks" | "workout" | "activity" | "recap" | "invite";
 /** `id` is the workout or activity; `p` is month or year for a recap. */
 export type ShareQuery = { kind: ShareKind; id?: string; p?: "month" | "year" };
 

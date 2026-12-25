@@ -16,11 +16,23 @@ const longDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en
 
 export async function shareCards(userId: string, q: { kind: string; id: string | null; period: RecapPeriod }, today: string): Promise<ShareCardsResponse> {
   const [cards, [p]] = await Promise.all([
-    q.kind === "streaks" ? streakCards(userId, today) : q.kind === "recap" ? recapShareCards(userId, q.period, today) : q.kind === "workout" ? workoutCards(userId, Number(q.id)) : q.kind === "activity" ? activityCards(userId, q.id ?? "") : null,
+    q.kind === "streaks" ? streakCards(userId, today) : q.kind === "recap" ? recapShareCards(userId, q.period, today) : q.kind === "workout" ? workoutCards(userId, Number(q.id)) : q.kind === "activity" ? activityCards(userId, q.id ?? "") : q.kind === "invite" ? inviteCards(userId) : null,
     db.select({ handle: profiles.handle }).from(profiles).where(eq(profiles.userId, userId)).limit(1),
   ]);
   if (!cards) throw new UserError("Nothing to share here.");
   return { cards, handle: p?.handle ?? null };
+}
+
+/** "Follow me on One Up", for a story with the invite link on it. */
+async function inviteCards(userId: string): Promise<ShareCard[] | null> {
+  const [p] = await db.select({ handle: profiles.handle }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
+  if (!p) return null;
+  const hero = (label: string) => ({ value: `@${p.handle}`, unit: "", label });
+  return [
+    card({ id: "invite", palette: "citron", eyebrow: "One Up", title: "Train with me", hero: hero("Train with me on One Up") }),
+    card({ id: "partner", palette: "carbon", eyebrow: "Gym partner wanted", title: "Gym partner", hero: hero("Follow me on One Up") }),
+    card({ id: "dare", palette: "ember", eyebrow: "I dare you", title: "Beat my streak", hero: hero("Beat my streak on One Up") }),
+  ];
 }
 
 async function streakCards(userId: string, today: string): Promise<ShareCard[]> {

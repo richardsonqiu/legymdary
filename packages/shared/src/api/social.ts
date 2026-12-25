@@ -26,6 +26,9 @@ export const suggestHandle = (name: string) => {
   return h.length >= 3 ? h : "";
 };
 
+/** The message that goes with an invite link (`<site>/i/<handle>`). */
+export const inviteText = (handle: string) => `Train with me on One Up. I'm @${handle}.`;
+
 const handleSchema = z.string().trim().toLowerCase().regex(HANDLE_RE);
 
 export const profileRequestSchema = z.object({

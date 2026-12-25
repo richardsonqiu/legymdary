@@ -5,9 +5,10 @@ import { Pressable, View } from "react-native";
 import { useMutation } from "../../../src/api/hooks";
 import { useFeed, useMyProfile, usePeopleList, usePeopleSearch, useSharedWorkouts } from "../../../src/api/social";
 import { useAuth } from "../../../src/auth";
+import { InviteCard } from "../../../src/social/InviteCard";
 import { FeedCard, PersonRow, SharedWorkoutCard, useSettled, userHref } from "../../../src/social/parts";
 import { useTheme } from "../../../src/theme";
-import { Button, Card, EmptyState, PhotoBanner, QueryBoundary, Screen, Section, Segmented, SkeletonRows, SubTabs, Text, TextField } from "../../../src/ui";
+import { Button, Card, EmptyState, Icon, PhotoBanner, QueryBoundary, Screen, Section, Segmented, SkeletonRows, SubTabs, Text, TextField } from "../../../src/ui";
 
 type Tab = "feed" | "workouts" | "people";
 const TABS: { value: Tab; label: string }[] = [
@@ -50,7 +51,7 @@ export default function Social() {
             <Button title="Set up my profile" onPress={() => router.push(PROFILE)} />
           </Card>
         ) : tab === "feed" ? (
-          <Feed onPeople={() => setTab("people")} />
+          <Feed onPeople={() => setTab("people")} onWorkouts={() => setTab("workouts")} />
         ) : tab === "workouts" ? (
           <Library />
         ) : (
@@ -61,11 +62,40 @@ export default function Social() {
   );
 }
 
-function Feed({ onPeople }: { onPeople: () => void }) {
+/** For someone who follows nobody yet: people to follow, an invite and workouts to try. */
+function Discover({ handle, onPeople, onWorkouts }: { handle: string; onPeople: () => void; onWorkouts: () => void }) {
+  const people = (usePeopleSearch("").data?.people ?? []).filter((p) => p.relation === "none").slice(0, 3);
+  const workouts = (useSharedWorkouts("", "popular").data?.workouts ?? []).slice(0, 3);
+  return (
+    <>
+      {people.length ? (
+        <Section title="People to follow" action="See all" onAction={onPeople}>
+          <Card style={{ gap: 0, paddingVertical: 6 }}>
+            {people.map((p) => (
+              <PersonRow key={p.handle} person={p} />
+            ))}
+          </Card>
+        </Section>
+      ) : null}
+      <InviteCard handle={handle} />
+      {workouts.length ? (
+        <Section title="Workouts to try" action="See all" onAction={onWorkouts}>
+          {workouts.map((w) => (
+            <SharedWorkoutCard key={w.id} w={w} />
+          ))}
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+function Feed({ onPeople, onWorkouts }: { onPeople: () => void; onWorkouts: () => void }) {
   const router = useRouter();
   const t = useTheme();
   const me = useMyProfile().data;
-  const [scope, setScope] = useState<FeedScope>("following");
+  const [picked, setScope] = useState<FeedScope | null>(null);
+  // Nobody followed yet: start with everyone, so there is something to see.
+  const scope = picked ?? (me?.following ? "following" : "everyone");
   const handle = me?.profile?.handle;
   return (
     <>
@@ -80,6 +110,11 @@ function Feed({ onPeople }: { onPeople: () => void }) {
         </View>
         {handle ? <Button small title="My profile" variant="secondary" onPress={() => router.push(userHref(handle))} /> : null}
       </View>
+      <Pressable accessibilityRole="search" accessibilityLabel="Search people" onPress={onPeople} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderWidth: 1, borderColor: t.controlBorder, paddingHorizontal: 14 }}>
+        <Icon name="search" size={20} color={t.muted2} />
+        <Text style={{ color: t.muted2 }}>Search people</Text>
+      </Pressable>
+      {me && me.following === 0 && handle ? <Discover handle={handle} onPeople={onPeople} onWorkouts={onWorkouts} /> : null}
       <Segmented
         options={[
           { value: "following", label: "Following" },
@@ -190,10 +225,12 @@ function People() {
   const following = usePeopleList("following").data?.people;
   const followers = usePeopleList("followers").data?.people;
   const blocked = usePeopleList("blocked").data?.people;
+  const handle = useMyProfile().data?.profile?.handle;
   const people = (found.data?.people ?? []).filter((p) => search || p.relation === "none");
   return (
     <>
       <TextField accessibilityLabel="Search people" value={text} onChangeText={setText} placeholder="Search by name or handle" autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" maxLength={40} />
+      {search || !handle ? null : <InviteCard handle={handle} />}
       {search ? null : (
         <List
           title="Follow requests"
