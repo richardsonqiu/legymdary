@@ -36,12 +36,31 @@ async function inviteCards(userId: string): Promise<ShareCard[] | null> {
   ];
 }
 
+/** For someone new: being in is the news, not a row of zeros. */
+async function clubCard(userId: string, today: string): Promise<ShareCard> {
+  const { earned } = await getBadges(userId, today);
+  return card({
+    id: "club",
+    palette: "citron",
+    eyebrow: "One Up Club",
+    title: "I'm in the One Up Club",
+    hero: { value: "1", unit: "", label: "I'm in the One Up Club" },
+    stats: [
+      { value: shortDay(earned.find((e) => e.id === "club-1")?.on ?? today), label: "in the club since" },
+      ...(earned.length > 1 ? [{ value: nf(earned.length), label: "badges so far" }] : []),
+    ],
+    line: "1% better every day.",
+    badge: "club-1",
+  });
+}
+
 /** A badge you have earned. */
 async function badgeCards(userId: string, id: string, today: string): Promise<ShareCard[] | null> {
   const b = badgeById(id);
   const { earned } = await getBadges(userId, today);
   const mine = earned.find((e) => e.id === id);
   if (!b || !mine) return null;
+  if (b.family === "club") return [await clubCard(userId, today)];
   return [
     card({
       id: "badge",
@@ -130,7 +149,9 @@ async function weekCards(userId: string, today: string): Promise<ShareCard[]> {
         barsLabel: "Calories, last 7 days",
       }),
     );
-  return out;
+  // Nothing to show for a goal yet: leave it out. Until the first goal week the club comes first.
+  const real = out.filter((c) => (c.id === "training" ? hits("move") || now.done.move : c.id === "food" ? hits("food") || now.done.food : true));
+  return hits("move") || hits("food") ? real : [await clubCard(userId, today), ...real];
 }
 
 async function workoutCards(userId: string, id: number, today: string): Promise<ShareCard[] | null> {

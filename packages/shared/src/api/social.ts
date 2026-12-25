@@ -58,8 +58,6 @@ export type Relation = z.infer<typeof relationSchema>;
 export const personSchema = z.object({ handle: z.string(), name: z.string(), bio: z.string().nullable(), isPrivate: z.boolean(), relation: relationSchema });
 export type Person = z.infer<typeof personSchema>;
 export const peopleResponseSchema = z.object({ people: z.array(personSchema) });
-export const facebookResponseSchema = z.object({ /** False until the site has a Facebook app set up. */ available: z.boolean(), connected: z.boolean(), people: z.array(personSchema) });
-export type FacebookResponse = z.infer<typeof facebookResponseSchema>;
 export type PeopleResponse = z.infer<typeof peopleResponseSchema>;
 
 export const feedItemSchema = z.object({
@@ -224,8 +222,6 @@ export function socialMethods(request: Requester) {
       request("GET", `/api/v1/social/feed?by=day&scope=${scope}${before ? `&before=${encodeURIComponent(before)}` : ""}`, feedDaysResponseSchema),
     searchPeople: (q: string): Promise<PeopleResponse> => request("GET", `/api/v1/social/people?q=${encodeURIComponent(q)}`, peopleResponseSchema),
     peopleList: (list: "followers" | "following" | "requests" | "blocked"): Promise<PeopleResponse> => request("GET", `/api/v1/social/people?list=${list}`, peopleResponseSchema),
-    facebookFriends: (): Promise<FacebookResponse> => request("GET", "/api/v1/social/facebook", facebookResponseSchema),
-    disconnectFacebook: (): Promise<OkResponse> => request("DELETE", "/api/v1/social/facebook", okResponseSchema, {}),
     userProfile: (handle: string): Promise<UserProfileResponse> => request("GET", user(handle), userProfileResponseSchema),
     personAction: (handle: string, action: PersonAction, reason?: string): Promise<OkResponse> => request("POST", user(handle), okResponseSchema, { action, reason }),
     likeActivity: (body: LikeRequest): Promise<OkResponse> => request("POST", "/api/v1/social/like", okResponseSchema, body),

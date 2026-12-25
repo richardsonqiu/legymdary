@@ -3,7 +3,6 @@
 import { badgesSeenRequestSchema, challengeRequestSchema, weekGoalsSchema, likeRequestSchema, personActionSchema, profileRequestSchema, publishWorkoutRequestSchema, sharedWorkoutActionSchema, watchLinkRequestSchema, type FeedDaysResponse, type FeedScope, type PersonAction, type SharedWorkoutAction, type WatchLinkRequest } from "@legymdary/shared";
 import { revalidatePath } from "next/cache";
 import { hideActivity, getFeedDays, leaveSocial, likeActivity, personAction, publishWorkout, saveProfile, sharedWorkoutAction, startSharedWorkout, unpublishWorkout } from "@/lib/services/social";
-import { disconnectFacebook } from "@/lib/services/facebook";
 import { RateLimitError, UserError } from "@/lib/services/util";
 import { joinChallenge, markBadgesSeen, saveWeekGoals } from "@/lib/services/week";
 import { dismissWatchLink, linkWorkout, unlinkWorkout } from "@/lib/services/watch-link";
@@ -78,10 +77,6 @@ export async function joinChallengeAction(input: unknown): Promise<Result> {
   const p = challengeRequestSchema.safeParse(input);
   if (!p.success) return { error: "Pick a country from the list." };
   return run((userId) => joinChallenge(userId, p.data));
-}
-
-export async function disconnectFacebookAction(): Promise<Result> {
-  return run(disconnectFacebook);
 }
 
 export async function publishWorkoutAction(input: unknown): Promise<Result<{ id: number }>> {

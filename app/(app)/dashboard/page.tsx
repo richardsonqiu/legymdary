@@ -4,7 +4,7 @@ import { ProfileButton } from "@/components/profile/ProfileButton";
 import { DashboardHeading } from "@/components/DashboardHeading";
 import { NewBadges } from "@/components/badges/NewBadges";
 import { WeekCard } from "@/components/week/WeekCard";
-import { TodayGuide } from "@/components/guide/TodayGuide";
+import { FirstSteps, TodayGuide } from "@/components/guide/TodayGuide";
 import { SleepSummaryCard } from "@/components/insights/SleepSummaryCard";
 import { RecapBanner } from "@/components/recap/RecapTiles";
 import {
@@ -40,7 +40,7 @@ import { WatchLinkCards } from "@/components/WatchLinkCards";
 import { getWatchLinkPrompts } from "@/lib/services/watch-link";
 import { getTimeline } from "@/lib/services/timeline";
 import { getMyProfile } from "@/lib/services/social";
-import { getWeek } from "@/lib/services/week";
+import { getWeek, hasGoalWeek } from "@/lib/services/week";
 import { nudgeFrom } from "@/lib/nudge-data";
 import { getSessionUser, requireUserId, userTimeZone, userToday } from "@/lib/session";
 
@@ -121,7 +121,7 @@ export default async function DashboardPage() {
   };
 
   // ---- Inputs for the plain-language "Today" guide ----
-  const guide = homeGuideInput({ today: serverToday, energy, scans, totals: foodTotals, consistency: consistencyDays, slots, moveGoal: week.goals[0].target });
+  const guide = homeGuideInput({ today: serverToday, energy, scans, totals: foodTotals, consistency: consistencyDays, slots, moveGoal: week.goals[0].target, goalWeek: await hasGoalWeek(await requireUserId()) });
   const garminSyncing = user?.id
     ? [scheduleGarminSync(user.id, energy.garmin), scheduleOuraSync(user.id, energy.oura)].some(Boolean)
     : false;
@@ -144,6 +144,8 @@ export default async function DashboardPage() {
       <TodayScores s={scores} />
 
       <NewBadges key={week.badges.fresh.join()} ids={week.badges.fresh} />
+
+      <FirstSteps g={guide} />
 
       <WatchLinkCards prompts={watchPrompts} />
 

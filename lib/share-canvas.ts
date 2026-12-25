@@ -20,7 +20,7 @@ export function loadShareFonts(): Promise<void> {
 
 const FALLBACK = `system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
 
-export function paintShare(ctx: CanvasRenderingContext2D, layout: { w: number; h: number; nodes: ShareNode[] }, photo: CanvasImageSource | null) {
+export function paintShare(ctx: CanvasRenderingContext2D, layout: { w: number; h: number; nodes: ShareNode[] }, photo: CanvasImageSource | null, images: Record<string, CanvasImageSource> = {}) {
   const k = ctx.canvas.width / layout.w;
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.clearRect(0, 0, layout.w, layout.h);
@@ -28,6 +28,12 @@ export function paintShare(ctx: CanvasRenderingContext2D, layout: { w: number; h
   ctx.imageSmoothingQuality = "high";
   for (const n of layout.nodes) {
     ctx.save();
+    if ("turn" in n && n.turn) {
+      const [deg, cx, cy] = n.turn;
+      ctx.translate(cx, cy);
+      ctx.rotate((deg * Math.PI) / 180);
+      ctx.translate(-cx, -cy);
+    }
     if ("opacity" in n && n.opacity != null) ctx.globalAlpha = n.opacity;
     switch (n.t) {
       case "rect":
@@ -78,13 +84,15 @@ export function paintShare(ctx: CanvasRenderingContext2D, layout: { w: number; h
         ctx.font = `${n.size}px "${n.font}", ${FALLBACK}`;
         ctx.fillText(n.text, n.x, n.y);
         break;
-      case "photo":
-        if (!photo) break;
+      case "photo": {
+        const source = n.src ? images[n.src] : photo;
+        if (!source) break;
         ctx.beginPath();
         ctx.roundRect(n.x, n.y, n.w, n.h, n.r);
         ctx.clip();
-        ctx.drawImage(photo, n.ix, n.iy, n.iw, n.ih);
+        ctx.drawImage(source, n.ix, n.iy, n.iw, n.ih);
         break;
+      }
     }
     ctx.restore();
   }

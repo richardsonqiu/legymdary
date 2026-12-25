@@ -105,14 +105,14 @@ your phone at the gym. Every account gets its own private diary.
 - **Weekly goals** (`packages/shared/src/week.ts`): move, log food and stay on budget, each on a number of
   days you choose, so rest days cost nothing. One missed week in four keeps a run alive. A first choice counts
   at once; changes start on Monday.
-- **Badges** (`packages/shared/src/badges.ts`): 58 in 14 families, worked out from your own data and never
+- **Share images**: up to six of your own images on a design (drag, resize, tilt, four shapes), plus a background photo.
+- **Badges** (`packages/shared/src/badges.ts`): 59 in 15 families, starting with the One Up Club everyone joins on day one,, worked out from your own data and never
   taken back. Drawn from shapes, so web, phone and share images show the same badge.
 - **Weekly challenge and leaderboard**: one challenge a week, the same for everyone. Friends, country and global
   boards show only people who joined, and only name, country, points and which goals they hit. Training more than
   five days earns nothing extra.
 - **Feed by day**: everything someone did in a day is one post, and short watch activities of the same kind are
   added up inside it.
-- **Friends from Facebook** (optional, `FACEBOOK_*` in `.env.example`): shows friends who connected Facebook here too.
 - **Dashboard "Today" guide** — written for beginners: *where you are now* →
   *your target* → *do this today* (auto-ticking action items), plus a
   getting-started checklist and "?" explanations next to jargon.

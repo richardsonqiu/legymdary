@@ -41,10 +41,12 @@ function group(nodes: ShareNode[]): (ShareNode | Cells)[] {
   return out;
 }
 
+const turned = (n: { turn?: [number, number, number] }) => (n.turn ? `rotate(${n.turn.join(" ")})` : undefined);
+
 const Node = memo(function Node({ id, uri, ...n }: (ShareNode | Cells) & { id: string; uri: string | null }) {
   switch (n.t) {
     case "rect":
-      return <Rect x={n.x} y={n.y} width={n.w} height={n.h} rx={n.r ?? 0} ry={n.r ?? 0} fill={n.fill} opacity={n.opacity} />;
+      return <Rect x={n.x} y={n.y} width={n.w} height={n.h} rx={n.r ?? 0} ry={n.r ?? 0} fill={n.fill} opacity={n.opacity} transform={turned(n)} />;
     case "cells":
       return <Path d={n.d} fill={n.fill} opacity={n.opacity} />;
     case "fade":
@@ -71,7 +73,7 @@ const Node = memo(function Node({ id, uri, ...n }: (ShareNode | Cells) & { id: s
       );
     case "photo":
       return uri ? (
-        <>
+        <G transform={turned(n)}>
           <Defs>
             <ClipPath id={id}>
               <Rect x={n.x} y={n.y} width={n.w} height={n.h} rx={n.r} ry={n.r} />
@@ -80,19 +82,19 @@ const Node = memo(function Node({ id, uri, ...n }: (ShareNode | Cells) & { id: s
           <G clipPath={`url(#${id})`}>
             <Image href={{ uri }} x={n.ix} y={n.iy} width={n.iw} height={n.ih} preserveAspectRatio="none" />
           </G>
-        </>
+        </G>
       ) : null;
   }
 });
 
 /** Draws a laid out share image (packages/shared/src/share/layout.ts); the web paints the same shapes on a canvas. */
-export function ShareSvg({ layout, uri, width, svgRef }: { layout: Layout; uri: string | null; width: number; svgRef?: Ref<Svg> }) {
+export function ShareSvg({ layout, uri, images, width, svgRef }: { layout: Layout; uri: string | null; /** Your own images, by id. */ images?: Record<string, string>; width: number; svgRef?: Ref<Svg> }) {
   const id = useId().replace(/\W/g, "");
   const nodes = useMemo(() => group(layout.nodes), [layout]);
   return (
     <Svg ref={svgRef} width={width} height={(width * layout.h) / layout.w} viewBox={`0 0 ${layout.w} ${layout.h}`}>
       {nodes.map((n, i) => (
-        <Node key={`${i}${n.t}`} {...n} id={`s${id}n${i}`} uri={n.t === "photo" ? uri : null} />
+        <Node key={`${i}${n.t}`} {...n} id={`s${id}n${i}`} uri={n.t !== "photo" ? null : n.src ? (images?.[n.src] ?? null) : uri} />
       ))}
     </Svg>
   );

@@ -12,14 +12,16 @@ import { FONT_METRICS } from "./metrics";
 export type ShareFont = keyof typeof FONT_METRICS;
 export const SHARE_FONTS = Object.keys(FONT_METRICS) as ShareFont[];
 
+/** Turned by some degrees around a point. */
+type Turn = [deg: number, cx: number, cy: number];
 export type ShareNode =
-  | { t: "rect"; x: number; y: number; w: number; h: number; r?: number; fill: string; opacity?: number }
+  | { t: "rect"; x: number; y: number; w: number; h: number; r?: number; fill: string; opacity?: number; turn?: Turn }
   | { t: "fade"; x: number; y: number; w: number; h: number; color: string; from: number; to: number }
   | { t: "circle"; cx: number; cy: number; r: number; fill?: string; stroke?: string; sw?: number; opacity?: number }
   | { t: "path"; d: string; fill: string; stroke?: string; /** In the path's own units. */ sw?: number; opacity?: number; x: number; y: number; scale: number }
   | { t: "text"; x: number; y: number; size: number; font: ShareFont; fill: string; text: string; opacity?: number }
-  /** The imported photo, cropped to a (rounded) box; ix…ih place the whole picture. */
-  | { t: "photo"; x: number; y: number; w: number; h: number; r: number; ix: number; iy: number; iw: number; ih: number };
+  /** A picture cropped to a (rounded) box; ix…ih place the whole of it. `src` is the id of one of your images; without it, the background photo. */
+  | { t: "photo"; x: number; y: number; w: number; h: number; r: number; ix: number; iy: number; iw: number; ih: number; src?: string; turn?: Turn };
 
 export const SHARE_FORMATS = {
   story: { label: "Story / Reel", w: 1080, h: 1920, top: 210, bottom: 250 },
@@ -91,6 +93,8 @@ export type ShareDesign = {
   handle: string | null;
   /** Ticked items (shareOptions keys); null is the card's own choice. */
   show: string[] | null;
+  /** Your own images on top, like stickers in a story; under your text. */
+  images: ShareImage[];
   /** Your own text on top, like in a story. */
   texts: ShareText[];
 };
@@ -108,6 +112,26 @@ export type ShareText = {
   /** On a rounded block of `color` instead of plain letters. */
   block: boolean;
 };
+export type ShareImage = {
+  id: string;
+  /** Pixel size, for its proportions. */
+  w: number;
+  h: number;
+  /** Middle of the image, 0 to 1 across and down. */
+  x: number;
+  y: number;
+  /** Longest side as a share of the picture's width. */
+  size: number;
+  shape: ImageShape;
+  /** Degrees. */
+  tilt: number;
+};
+export const IMAGE_SHAPES = { rounded: "Rounded", print: "Print", circle: "Circle", plain: "Plain" } as const;
+export type ImageShape = keyof typeof IMAGE_SHAPES;
+export const IMAGE_SIZE = { min: 0.12, max: 1.1 } as const;
+export const MAX_IMAGES = 6;
+/** The nth image lands a little lower and leans the other way, so several don't hide each other. */
+export const newImage = (id: string, size: { w: number; h: number }, n = 0): ShareImage => ({ id, ...size, x: [0.66, 0.34, 0.5][n % 3], y: 0.3 + (n % 4) * 0.12, size: 0.46, shape: "rounded", tilt: 0 });
 export const TEXT_COLORS = ["#ffffff", "#12140c", "#d4f04c", "#ffe14d", "#ff4326", "#ff8ad1", "#5b00c9", "#1f3bff", "#7ef0d9"];
 export const TEXT_SIZE = { min: 40, max: 260 } as const;
 export const newText = (id: string, n = 0): ShareText => ({ id, text: "Your text", x: 0.5, y: 0.36 + (n % 4) * 0.09, size: 96, type: "modern", color: "#ffffff", block: false });
@@ -127,6 +151,7 @@ export const DEFAULT_DESIGN: ShareDesign = {
   caption: null,
   handle: null,
   show: null,
+  images: [],
   texts: [],
 };
 
@@ -529,13 +554,39 @@ function details(l: Look, card: ShareCard, d: ShareDesign, s: number, rows: numb
 
 const PAD = 84;
 
-export type ShareLayout = { w: number; h: number; nodes: ShareNode[]; /** Where each of your texts landed, to grab it. */ boxes: { id: string; x: number; y: number; w: number; h: number }[] };
+export type ShareLayout = { w: number; h: number; nodes: ShareNode[]; /** Where each of your images and texts landed, to grab it; back to front. */ boxes: { id: string; tilt: number; x: number; y: number; w: number; h: number }[] };
 
 /** Every shape of the image, back to front. */
 export function layoutShareCard(card: ShareCard, d: ShareDesign): ShareLayout {
   const base = template(picked(card, d.show), d);
   const own = d.texts.filter((t) => t.text.trim()).map((t) => textBlock(t, base.w, base.h));
-  return { ...base, nodes: [...base.nodes, ...own.flatMap((o) => o.nodes)], boxes: own.map((o) => o.box) };
+  const pictures = d.images.map((i) => imageBlock(i, base.w, base.h));
+  const top = [...pictures, ...own];
+  return { ...base, nodes: [...base.nodes, ...top.flatMap((o) => o.nodes)], boxes: top.map((o) => o.box) };
+}
+
+/** One of your images in its shape. It may hang over the edge, but its middle stays inside. */
+function imageBlock(i: ShareImage, W: number, H: number): { box: ShareLayout["boxes"][number]; nodes: ShareNode[] } {
+  const long = i.size * W;
+  const k = long / Math.max(i.w, i.h);
+  const round = i.shape === "circle";
+  // A circle shows the middle square.
+  const [w, h] = round ? [long, long] : [i.w * k, i.h * k];
+  const zoom = round ? long / Math.min(i.w, i.h) : k;
+  const [iw, ih] = [i.w * zoom, i.h * zoom];
+  const edge = i.shape === "print" ? long * 0.05 : 0;
+  const foot = edge * 2.6;
+  const [cx, cy] = [i.x * W, i.y * H];
+  const box = { x: cx - w / 2 - edge, y: cy - (h + edge + foot) / 2, w: w + edge * 2, h: h + edge + foot };
+  const [x, y] = [box.x + edge, box.y + edge];
+  const turn: Turn | undefined = i.tilt ? [i.tilt, cx, cy] : undefined;
+  return {
+    box: { id: i.id, tilt: i.tilt, ...box },
+    nodes: [
+      ...(edge ? [{ t: "rect" as const, ...box, r: 6, fill: "#ffffff", turn }] : []),
+      { t: "photo", src: i.id, x, y, w, h, r: round ? long / 2 : i.shape === "rounded" ? Math.min(w, h) * 0.08 : 0, iw, ih, ix: x - (iw - w) / 2, iy: y - (ih - h) / 2, turn },
+    ],
+  };
 }
 
 /** One of your texts: wrapped, centred on its spot and kept inside the picture. */
@@ -557,7 +608,7 @@ function textBlock(t: ShareText, W: number, H: number) {
   const x = keep(t.x * W - w / 2, w, W);
   const y = keep(t.y * H - h / 2, h, H);
   return {
-    box: { id: t.id, x, y, w, h },
+    box: { id: t.id, tilt: 0, x, y, w, h },
     nodes: [
       ...(t.block ? [{ t: "rect" as const, x, y, w, h, r: Math.min(36, h * 0.24), fill: t.color }] : []),
       ...lines.flatMap((line, i) => textAt(line, x + pad, y + pad + i * step, size, f, t.block ? contrast(t.color) : t.color, { w: w - pad * 2, align: "center" })),
