@@ -32,20 +32,21 @@ export function ProfileForm({ me }: { me: MyProfileResponse }) {
   const [bio, setBio] = useState(p?.bio ?? "");
   const [isPrivate, setPrivate] = useState(p?.isPrivate ?? false);
   const [shared, setShared] = useState<ShareStat[]>(p?.shared ?? []);
+  const [showBadges, setShowBadges] = useState(p?.showBadges ?? false);
   const [saved, setSaved] = useState(false);
   const { act, pending, error } = useAct();
   const change = <T,>(set: (v: T) => void) => (v: T) => {
     setSaved(false);
     set(v);
   };
-  const all = shared.length === SHARE_STATS.length;
+  const all = shared.length === SHARE_STATS.length && showBadges;
   return (
     <form
       className="space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
         act(
-          () => saveProfileAction({ handle, displayName: name, bio: bio.trim() || null, isPrivate, shared }),
+          () => saveProfileAction({ handle, displayName: name, bio: bio.trim() || null, isPrivate, shared, showBadges }),
           () => {
             if (p) return setSaved(true);
             const friend = invitedBy();
@@ -70,7 +71,10 @@ export function ProfileForm({ me }: { me: MyProfileResponse }) {
       <section>
         <SectionTitle
           action={
-            <button type="button" className="text-xs text-zinc-400" onClick={() => change(setShared)(all ? [] : SHARE_STATS.map((s) => s.key))}>
+            <button type="button" className="text-xs text-zinc-400" onClick={() => {
+                change(setShared)(all ? [] : SHARE_STATS.map((s) => s.key));
+                setShowBadges(!all);
+              }}>
               {all ? "Turn all off" : "Turn all on"}
             </button>
           }
@@ -78,6 +82,7 @@ export function ProfileForm({ me }: { me: MyProfileResponse }) {
           What others can see
         </SectionTitle>
         <Card className="divide-y divide-zinc-800/70 py-1">
+          <Toggle label="Badges" hint="The ones you have earned" on={showBadges} onChange={change(setShowBadges)} />
           {SHARE_STATS.map((s) => (
             <Toggle key={s.key} label={s.label} hint={s.hint} on={shared.includes(s.key)} onChange={(on) => change(setShared)(on ? [...shared, s.key] : shared.filter((k) => k !== s.key))} />
           ))}

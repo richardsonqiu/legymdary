@@ -1,7 +1,7 @@
 /**
  * End to end over the real /api/v1 handlers with a THROWAWAY database: who can see what on
  * Social, the shared workout library, pairing watch activities with logged workouts, the
- * month and year recap, and share cards.
+ * month and year recap, weekly goals, badges, leaderboards, Facebook friends and share cards.
  *
  *   npm run test:social
  */
@@ -13,6 +13,9 @@ import { join } from "node:path";
 process.env.DATABASE_URL = `file:${join(mkdtempSync(join(tmpdir(), "legymdary-social-")), "e2e.db")}`;
 process.env.DATABASE_AUTH_TOKEN = "";
 process.env.AUTH_SECRET ||= "e2e-test-secret";
+process.env.FACEBOOK_APP_ID = "app1";
+process.env.FACEBOOK_APP_SECRET = "secret1";
+process.env.FACEBOOK_GRAPH_BASE = "http://127.0.0.1:43117";
 
 type Handler = (req: Request, ctx: never) => Promise<Response>;
 const TZ = "Asia/Singapore";
@@ -104,7 +107,7 @@ async function main() {
   await okay("ana", "social/profile", "PUT", profile("ana", { displayName: "Ana Lift", shared: ["food_streak", "calorie_consistency"] }));
   p = await seeProfile("ben", "ana");
   assert.deepEqual(p.stats.map((x) => x.key), ["food_streak", "calorie_consistency"]);
-  assert.match(p.stats[0].value, /^20 days$/);
+  assert.match(p.stats[0].value, /^\d+ weeks?$/);
   assert.match(p.stats[1].value, /^\d+%$/);
   assert.equal(p.recent.length, 0);
 
@@ -202,6 +205,94 @@ async function main() {
   assert.equal(first.items.length, 20);
   assert.equal(second.next, null);
 
+  /* ---- The feed by day: many small walks are one post, and it takes one thumbs up ---- */
+  const days = async (who: string, before?: string) => shared.feedDaysResponseSchema.parse(await okay(who, "social/feed", "GET", undefined, {}, `?scope=everyone&by=day${before ? `&before=${encodeURIComponent(before)}` : ""}`));
+  for (let i = 0; i < 9; i++) await act(`apple-tiny${i}`, ago(2), `1${i}:00:00`, "walking", "Walking", 6);
+  const d1 = await days("cat");
+  const d2 = d1.next ? await days("cat", d1.next) : { days: [], next: null };
+  const posts = [...d1.days, ...d2.days];
+  assert.equal(new Set(posts.map((d) => `${d.owner.handle}/${d.key}`)).size, posts.length);
+  const spam = posts.filter((d) => d.date === ago(2));
+  assert.equal(spam.length, 1);
+  const walks = shared.feedLines(spam[0].sessions).find((l) => l.count >= 9);
+  assert.ok(walks, "nine walks are one line");
+  await okay("cat", "social/like", "POST", { owner: "ana", key: spam[0].key, on: true });
+  assert.deepEqual([(await days("cat")).days.find((d) => d.key === spam[0].key)?.liked, (await days("ana")).days.find((d) => d.key === spam[0].key)?.likes], [true, 2]); // Ben liked the run in it earlier
+  await refused(/not found/i, "cat", "social/like", "POST", { owner: "ana", key: "d:2020-01-01", on: true });
+
+  /* ---- Weekly goals: rest days cost nothing, over budget doesn't count, a first choice starts now ---- */
+  const mon = shared.mondayOf(today);
+  const fact = (i: number, x: Partial<import("@legymdary/shared").DayFacts> = {}) => ({ date: shared.addDaysStr("2027-03-01", i), active: false, logged: false, meals: 0, onBudget: false, ...x });
+  const three = shared.scoreWeek(new Map([0, 2, 4].map((i) => [fact(i).date, fact(i, { active: true })])), "2027-03-01", shared.DEFAULT_GOALS, "2027-03-07");
+  const daily = shared.scoreWeek(new Map([0, 1, 2, 3, 4, 5, 6].map((i) => [fact(i).date, fact(i, { active: true })])), "2027-03-01", shared.DEFAULT_GOALS, "2027-03-07");
+  const five = shared.scoreWeek(new Map([0, 1, 2, 3, 4].map((i) => [fact(i).date, fact(i, { active: true })])), "2027-03-01", shared.DEFAULT_GOALS, "2027-03-07");
+  assert.ok(three.hit.move && !three.hit.food);
+  assert.ok(daily.points <= five.points, "no points for skipping rest");
+  const wk = async (who: string) => shared.weekResponseSchema.parse(await okay(who, "week"));
+  assert.deepEqual((await wk("ana")).goals.map((g) => g.target), [3, 5, 4]);
+  await okay("ana", "week", "PUT", { move: 2, food: 3, balance: 2 });
+  assert.deepEqual((await wk("ana")).goals.map((g) => g.target), [2, 3, 2]);
+  await okay("ana", "week", "PUT", { move: 5, food: 3, balance: 2 });
+  const w2 = await wk("ana");
+  assert.deepEqual([w2.goals[0].target, w2.nextGoals?.move, w2.from], [2, 5, mon]);
+  assert.equal((await call("ana", "week", "PUT", { move: 7, food: 3, balance: 2 })).status, 400);
+
+  /* ---- Badges: earned from data, shown once, only on profiles that turned them on ---- */
+  const won = shared.badgesResponseSchema.parse(await okay("ana", "badges"));
+  assert.ok(won.earned.length > 0 && won.earned.every((b) => shared.badgeById(b.id)));
+  assert.ok(w2.badges.fresh.length > 0);
+  await okay("ana", "badges", "POST", { ids: w2.badges.fresh });
+  assert.deepEqual((await wk("ana")).badges.fresh, []);
+  assert.equal((await call("ana", "badges", "POST", { ids: ["nope-1"] })).status, 400);
+  assert.ok(!(await seeProfile("cat", "ana")).badges?.length);
+  await okay("ana", "social/profile", "PUT", { ...open, showBadges: true });
+  assert.equal((await seeProfile("cat", "ana")).badges?.length, won.earned.length);
+  const old = await okay("ana", "social/profile", "PUT", open).then(() => okay("ana", "social/profile"));
+  assert.equal(old.profile.showBadges, true, "an older phone app doesn't switch badges off");
+
+  /* ---- Leaderboard: only who joined, blocks hide, country is optional, nothing private ---- */
+  const board = async (who: string, scope: string) => shared.boardResponseSchema.parse(await okay(who, "social/leaderboard", "GET", undefined, {}, `?scope=${scope}`));
+  assert.equal((await board("ben", "global")).rows.length, 0);
+  await okay("ana", "social/leaderboard", "PUT", { on: true, country: "SG" });
+  await okay("ben", "social/leaderboard", "PUT", { on: true, country: null });
+  assert.equal((await call("ben", "social/leaderboard", "PUT", { on: true, country: "XX" })).status, 400);
+  assert.deepEqual((await board("ben", "global")).rows.map((r) => r.handle), ["ana", "ben"]);
+  assert.ok(!(await board("ben", "friends")).rows.some((r) => r.handle === "ana"), "not followed, not a friend");
+  await person("ben", "ana", "follow");
+  assert.ok((await board("ben", "friends")).rows.some((r) => r.handle === "ana"));
+  assert.deepEqual((await board("ana", "country")).rows.map((r) => r.handle), ["ana"]);
+  assert.equal((await board("ben", "country")).rows.length, 0);
+  const seenBoard = JSON.stringify((await call("ben", "social/leaderboard", "GET", undefined, {}, "?scope=global")).json);
+  for (const secret of ["userId", "@example.test", "kcal", "calories", "weight"]) assert.ok(!seenBoard.includes(secret), `leaderboard leaks ${secret}`);
+  await person("ana", "ben", "block");
+  assert.deepEqual((await board("ben", "global")).rows.map((r) => r.handle), ["ben"]);
+  await person("ana", "ben", "unblock");
+  await okay("ana", "social/leaderboard", "PUT", { on: false, country: null });
+  assert.ok(!(await board("ben", "global")).rows.some((r) => r.handle === "ana"));
+
+  /* ---- Facebook: friends show once both connected; no token kept; disconnecting takes it all ---- */
+  const { createServer } = await import("node:http");
+  const fbFriends: Record<string, string[]> = { "111": ["222", "999"], "222": ["111"], "333": [] };
+  const graph = createServer((req, res) => {
+    const u = new URL(req.url!, "http://x");
+    const me = req.headers.authorization?.replace("Bearer tok-", "") ?? "";
+    const out = u.pathname.endsWith("access_token") ? { access_token: `tok-${u.searchParams.get("code")}` } : u.pathname.endsWith("permissions") ? { data: [{ permission: "user_friends", status: me === "333" ? "declined" : "granted" }] } : u.pathname.endsWith("friends") ? { data: (fbFriends[me] ?? []).map((id) => ({ id })) } : { id: me };
+    res.setHeader("content-type", "application/json").end(JSON.stringify(out));
+  });
+  await new Promise<void>((r) => graph.listen(43117, "127.0.0.1", r));
+  const fb = await import("@/lib/services/facebook");
+  const friends = async (who: string) => shared.facebookResponseSchema.parse(await okay(who, "social/facebook"));
+  assert.deepEqual(await friends("ana"), { available: true, connected: false, people: [] });
+  assert.deepEqual(await fb.connectFacebook("ana", "111", "http://x/cb"), { shared: true });
+  assert.deepEqual(await friends("ana"), { available: true, connected: true, people: [] });
+  await fb.connectFacebook("ben", "222", "http://x/cb");
+  assert.deepEqual([(await friends("ana")).people.map((x) => x.handle), (await friends("ben")).people.map((x) => x.handle)], [["ben"], ["ana"]]);
+  assert.deepEqual(await fb.connectFacebook("cat", "333", "http://x/cb"), { shared: false });
+  assert.equal((await friends("cat")).connected, false);
+  await okay("ben", "social/facebook", "DELETE", {});
+  assert.deepEqual((await friends("ana")).people, []);
+  graph.close();
+
   /* ---- Watch prompts ---- */
   const prompts = async () => shared.watchLinksResponseSchema.parse(await okay("ana", "watch-links")).prompts;
   assert.equal((await prompts()).length, 0, "walks are not asked about");
@@ -272,8 +363,28 @@ async function main() {
   const workout = (await okay("ana", "share-cards", "GET", undefined, {}, `?kind=workout&id=${push}`)).cards;
   const long = shared.shareCardSchema.parse({ ...workout[0], id: "long", title: "Chest, shoulders and an unreasonable amount of triceps, supersets included", list: Array.from({ length: 14 }, (_, i) => ({ label: `Single-arm half-kneeling landmine press ${i}`, value: "102.5 kg × 12" })) });
   const cjk = shared.shareCardSchema.parse({ ...workout[0], id: "cjk", title: "臥推與肩推訓練日 💪", eyebrow: "週一" });
+  const [mine] = shared.badgesResponseSchema.parse(await okay("ana", "badges")).earned;
+  const badge = (await okay("ana", "share-cards", "GET", undefined, {}, `?kind=badge&id=${mine.id}`)).cards;
+  assert.equal(badge[0].badge, mine.id);
+  await refused(/Nothing to share/, "cat", "share-cards", "GET", undefined, {}, "?kind=badge&id=move-52");
+  // The checklist: what is unticked is gone, extras come in, and your own text lands where you put it.
+  {
+    const c = shared.shareCardSchema.parse(workout[0]);
+    const { options, start } = shared.shareOptions(c);
+    const words = (show: string[] | null, texts: import("@legymdary/shared").ShareText[] = []) => shared.layoutShareCard(c, { ...shared.DEFAULT_DESIGN, show, texts });
+    const all = (l: ReturnType<typeof words>) => l.nodes.flatMap((n) => (n.t === "text" ? [n.text] : [])).join(" ");
+    const extra = options.find((o) => !start.includes(o.key))!;
+    assert.ok(!all(words(null)).includes(extra.label.toLowerCase()) && all(words([extra.key])).toLowerCase().includes(extra.label.toLowerCase()));
+    assert.ok(!all(words(["s0"])).includes(c.hero!.value));
+    const l = words(null, [{ ...shared.newText("a"), text: "Rest days count too", x: 0.5, y: 0.5, block: true }, { ...shared.newText("b"), text: "x".repeat(60), x: 1, y: 1, size: 260 }]);
+    assert.ok(all(l).includes("Rest"));
+    assert.ok(l.boxes.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= l.w && b.y + b.h <= l.h), JSON.stringify(l.boxes));
+    assert.ok(Math.abs(l.boxes[0].x + l.boxes[0].w / 2 - l.w / 2) < 2);
+  }
+  assert.ok(shared.SHARE_PRESETS.length >= 10);
+  const full = { ...workout[0], id: "all", more: undefined, stats: [...workout[0].stats, ...(workout[0].more ?? [])] };
   let laid = 0;
-  for (const card of [...yc, ...streaks, ...workout, long, cjk])
+  for (const card of [...yc, ...streaks, ...workout, ...badge, full, long, cjk])
     for (const template of Object.keys(shared.SHARE_TEMPLATES) as (keyof typeof shared.SHARE_TEMPLATES)[])
       for (const format of Object.keys(shared.SHARE_FORMATS) as (keyof typeof shared.SHARE_FORMATS)[])
         for (const type of Object.keys(shared.SHARE_TYPES) as (keyof typeof shared.SHARE_TYPES)[])

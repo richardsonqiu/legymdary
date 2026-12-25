@@ -62,8 +62,16 @@ export function paintShare(ctx: CanvasRenderingContext2D, layout: { w: number; h
       case "path":
         ctx.translate(n.x, n.y);
         ctx.scale(n.scale, n.scale);
-        ctx.fillStyle = n.fill;
-        ctx.fill(new Path2D(n.d), "evenodd");
+        if (n.fill !== "none") {
+          ctx.fillStyle = n.fill;
+          ctx.fill(new Path2D(n.d), "evenodd");
+        }
+        if (n.stroke) {
+          ctx.strokeStyle = n.stroke;
+          ctx.lineWidth = n.sw ?? 1;
+          ctx.lineCap = ctx.lineJoin = "round";
+          ctx.stroke(new Path2D(n.d));
+        }
         break;
       case "text":
         ctx.fillStyle = n.fill;

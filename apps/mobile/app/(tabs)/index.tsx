@@ -2,18 +2,21 @@ import { formatPretty, formatShortSafe, kg } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { Platform, Pressable, View } from "react-native";
 import { deviceToday, useActiveWorkout, useActivities, useApi, useLastWorkouts, useRefreshAll, useTimeline, useToday } from "../../src/api/hooks";
-import { useConsistency, useInsights, useMealRhythm, usePlan } from "../../src/api/progress";
+import { useInsights, useMealRhythm, usePlan } from "../../src/api/progress";
+import { useMyProfile } from "../../src/api/social";
+import { useWeek, useWeekActions } from "../../src/api/week";
 import { useAuth } from "../../src/auth";
 import { NudgeCard, RhythmReadyCard, ReviewBanner, SleepCard } from "../../src/home/Extras";
 import { Guide } from "../../src/home/Guide";
 import { HomeHeader, HomeScoresView } from "../../src/home/HomeTop";
 import { appHref } from "../../src/home/links";
 import { RecapBanner } from "../../src/home/RecapBanner";
-import { ConsistencyCard } from "../../src/progress/Consistency";
+import { NewBadges } from "../../src/badges/parts";
 import { useTheme } from "../../src/theme";
 import { TimelineList } from "../../src/timeline/TimelineList";
 import { ActivityRow } from "../../src/train/Activities";
 import { WatchLinkCards } from "../../src/train/WatchLinkCards";
+import { WeekCard } from "../../src/week/WeekCard";
 import { WorkoutSummary } from "../../src/train/WorkoutSummary";
 import { Card, EmptyState, Icon, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, type PhotoName } from "../../src/ui";
 
@@ -32,11 +35,13 @@ export default function Home() {
   const active = useActiveWorkout();
   const last = useLastWorkouts(1);
   const activities = useActivities(30);
-  const consistency = useConsistency();
+  const week = useWeek();
+  const weekActions = useWeekActions();
+  const me = useMyProfile();
   const rhythm = useMealRhythm(deviceToday());
   const insights = useInsights(null);
   const plan = usePlan();
-  const all = useRefreshAll([today, home, timeline, active, last, activities, consistency, rhythm, insights, plan]);
+  const all = useRefreshAll([today, home, timeline, active, last, activities, week, me, rhythm, insights, plan]);
 
   const d = today.data;
   const date = d?.date ?? deviceToday();
@@ -50,7 +55,7 @@ export default function Home() {
   return (
     <Screen
       backdrop={sceneFor(date)}
-      header={<HomeHeader name={first} initial={(user?.name || user?.email || "?").charAt(0).toUpperCase()} date={formatPretty(date)} onAccount={() => router.push("/account" as Href)} />}
+      header={<HomeHeader name={first} avatar={me.data?.profile?.displayName || user?.name || user?.email || "?"} date={formatPretty(date)} onAccount={() => router.push("/account" as Href)} />}
       onRefresh={all.refresh}
       refreshing={all.refreshing}
     >
@@ -58,7 +63,13 @@ export default function Home() {
         {d ? <HomeScoresView d={d} /> : null}
       </QueryBoundary>
 
+      {week.data ? <NewBadges ids={week.data.badges.fresh} onSeen={weekActions.seen} /> : null}
+
       <WatchLinkCards />
+
+      <QueryBoundary loading={week.loading} error={week.error} hasData={week.hasData} onRetry={() => void week.refresh()}>
+        {week.data ? <WeekCard week={week.data} active={active.data?.workout} onStart={() => router.navigate(appHref("/log"))} /> : null}
+      </QueryBoundary>
 
       {rhythm.data && !rhythm.data.regularity.calibrating && rhythm.data.regularity.score != null ? (
         <RhythmReadyCard label={rhythm.data.regularity.label} score={rhythm.data.regularity.score} action={rhythm.data.regularity.actions[0] ?? null} />
@@ -78,10 +89,6 @@ export default function Home() {
 
       <StaleBanner error={home.hasData ? home.error : null} onRetry={all.refresh} />
       {home.data ? <Guide guide={home.data.guide} /> : home.loading ? <SkeletonRows count={1} height={260} /> : null}
-
-      {consistency.data ? (
-        <ConsistencyCard data={consistency.data} today={date} active={active.data?.workout} onStart={() => router.navigate(appHref("/log"))} />
-      ) : null}
 
       {d && !d.wearable ? (
         <Pressable accessibilityRole="button" onPress={() => router.push("/account" as Href)} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: t.controlBorder, paddingHorizontal: 16, paddingVertical: 12 }}>

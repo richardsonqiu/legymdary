@@ -808,11 +808,17 @@ export const profiles = sqliteTable(
     /** Followers need approval, and only they see activities and stats. */
     isPrivate: integer("is_private", { mode: "boolean" }).notNull().default(false),
     shared: text("shared").notNull().default("[]"),
+    /** Earned badges on the profile; off until turned on. */
+    showBadges: integer("show_badges", { mode: "boolean" }).notNull().default(false),
+    /** On the weekly leaderboard; off until they join. */
+    inChallenge: integer("in_challenge", { mode: "boolean" }).notNull().default(false),
+    /** ISO code for the country leaderboard, if they chose one. */
+    country: text("country"),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .$defaultFn(() => new Date()),
   },
-  (t) => [uniqueIndex("profiles_handle_unique").on(t.handle)],
+  (t) => [uniqueIndex("profiles_handle_unique").on(t.handle), index("profiles_challenge_idx").on(t.inChallenge, t.country)],
 );
 
 export const follows = sqliteTable(
@@ -870,6 +876,63 @@ export const feedLikes = sqliteTable(
       .$defaultFn(() => new Date()),
   },
   (t) => [primaryKey({ columns: [t.userId, t.ownerId, t.itemKey] }), index("feed_likes_item_idx").on(t.ownerId, t.itemKey)],
+);
+
+/** Weekly goals (days a week), from the Monday they start. No row = the defaults in @legymdary/shared. */
+export const weekGoals = sqliteTable(
+  "week_goals",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    from: text("from").notNull(),
+    move: integer("move").notNull(),
+    food: integer("food").notNull(),
+    balance: integer("balance").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.from] })],
+);
+
+/** Badges earned (ids in packages/shared/src/badges.ts). Never taken back. */
+export const badges = sqliteTable(
+  "badges",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    badgeId: text("badge_id").notNull(),
+    earnedOn: text("earned_on").notNull(),
+    /** When we congratulated them; null = not yet. */
+    seenAt: integer("seen_at", { mode: "timestamp_ms" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.badgeId] })],
+);
+
+/** A connected Facebook account. Only the app's own id for it: no name, email or token is kept. */
+export const facebookLinks = sqliteTable(
+  "facebook_links",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    facebookId: text("facebook_id").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [uniqueIndex("facebook_links_facebook_unique").on(t.facebookId)],
+);
+
+/** Facebook friends who had also connected, as of when `userId` did. Read both ways, since friendship is mutual. */
+export const facebookFriends = sqliteTable(
+  "facebook_friends",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    friendFacebookId: text("friend_facebook_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.friendFacebookId] }), index("facebook_friends_friend_idx").on(t.friendFacebookId)],
 );
 
 /** Single activities the owner keeps off the feed. */

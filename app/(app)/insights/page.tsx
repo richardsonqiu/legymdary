@@ -28,7 +28,7 @@ import { requireUserId, userToday } from "@/lib/session";
 import { addDaysStr, formatPretty } from "@legymdary/shared";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Insights" };
+export const metadata = { title: "Recovery" };
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -64,8 +64,8 @@ export default async function InsightsPage({
     <PageTransition className="space-y-6">
       {garminSyncing && <AutoRefresh />}
       <PageHeader
-        title="Insights"
-        eyebrow="Recovery"
+        title="Recovery"
+        eyebrow="Insights"
         subtitle="Sleep and training vs your usual"
         image="sleep"
         action={

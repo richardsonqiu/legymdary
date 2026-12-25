@@ -492,7 +492,7 @@ export function RecapStory({ recap, links, nextYear }: { recap: Recap; links: { 
           </div>
           {nextYear && (
             <p className="mt-6 max-w-[32ch] text-[15px] font-medium leading-snug" style={{ color: outroTheme.muted }}>
-              Your {nextYear} opens on 1 December: every month side by side, streaks, strength gains, top meals and more. Keep logging.
+              Your {nextYear} opens on 1 December: every month side by side, goal weeks, strength gains, top meals and more. Keep logging.
             </p>
           )}
         </>

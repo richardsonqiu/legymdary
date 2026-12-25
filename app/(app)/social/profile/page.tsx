@@ -12,7 +12,7 @@ export default async function SocialProfilePage() {
   const me = await getMyProfile(await requireUserId());
   return (
     <PageTransition className="space-y-4">
-      <BackLink href="/social" label="Social" />
+      <BackLink href="/profile" label="Profile" />
       <PageHeader title={me.profile ? "Edit profile" : "Your Social profile"} subtitle="Choose what other people see" />
       <ProfileForm me={me} />
     </PageTransition>

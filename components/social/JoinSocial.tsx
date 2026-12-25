@@ -13,6 +13,9 @@ export function JoinSocial() {
             <b className="text-zinc-50">See what friends are doing.</b> Their workouts, runs and rides in one feed.
           </li>
           <li>
+            <b className="text-zinc-50">Climb the weekly board.</b> One challenge a week, against friends, your country or everyone. Rest days cost nothing.
+          </li>
+          <li>
             <b className="text-zinc-50">Find workouts that work.</b> Browse the ones with the most thumbs up and start them in a tap.
           </li>
           <li>

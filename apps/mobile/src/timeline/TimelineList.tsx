@@ -1,6 +1,7 @@
 import { timelineClock, type DayPart, type TimelineEvent, type TimelineResponse } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
+import { RECOVERY } from "../home/links";
 import { useTheme } from "../theme";
 import { Icon, Text, useTones, type IconName } from "../ui";
 
@@ -32,7 +33,7 @@ function when(e: TimelineEvent) {
 /** Where a web link goes in the app (meals open their page; the rest open the tab). */
 function route(e: TimelineEvent): Href | null {
   if (e.kind === "meal" && e.href) return { pathname: "/food/meal/[id]", params: { id: e.id.replace("meal-", "") } } as Href;
-  if (e.kind === "wake" || e.kind === "sleep") return "/insights";
+  if (e.kind === "wake" || e.kind === "sleep") return RECOVERY;
   if (e.kind === "workout" || e.kind === "activity") return "/train";
   if (e.kind === "weigh") return "/progress";
   return null;

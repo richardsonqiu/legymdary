@@ -1,4 +1,4 @@
-import { AUTO_RULE, CATEGORIES, CATEGORY_INFO, DEVICE_LABEL, formatPretty, type ConnectionsResponse, type Device } from "@legymdary/shared";
+import { AUTO_RULE, BADGES, CATEGORIES, CATEGORY_INFO, DEVICE_LABEL, formatPretty, type ConnectionsResponse, type Device } from "@legymdary/shared";
 import { File, Paths } from "expo-file-system";
 import { useRouter, type Href } from "expo-router";
 import * as Sharing from "expo-sharing";
@@ -6,8 +6,13 @@ import { Linking, Platform, Pressable, View } from "react-native";
 import { ago, BackRow, ConnectionRow, Muted } from "../src/account/ui";
 import { useConnections } from "../src/api/account";
 import { deviceToday, invalidate, useMutation, useRefreshAll } from "../src/api/hooks";
+import { useMyProfile } from "../src/api/social";
+import { useBadges, useWeek } from "../src/api/week";
 import { API_URL, useAuth } from "../src/auth";
+import { BadgeRow } from "../src/badges/parts";
 import { useHealthStatus } from "../src/health/useHealthStatus";
+import { Avatar, userHref } from "../src/social/parts";
+import { GoalRows } from "../src/week/WeekCard";
 import { useTheme, useThemeChoice, type ThemeChoice } from "../src/theme";
 import { Button, Card, Icon, QueryBoundary, Screen, Section, SkeletonRows, SubTabs, Text, confirm } from "../src/ui";
 
@@ -24,7 +29,7 @@ const EXPORTS = [
   ["garmin", "Watch daily data"],
 ] as const;
 
-/** The web account menu and Connections page in one: profile, appearance, sources, export, sign out. */
+/** You, in one place: who you are on Social, your week, badges, sources, export and sign out. */
 export default function Account() {
   const router = useRouter();
   const t = useTheme();
@@ -32,9 +37,13 @@ export default function Account() {
   const { choice, setChoice } = useThemeChoice();
   const { run, isBusy } = useMutation();
   const q = useConnections();
-  const all = useRefreshAll([q]);
   const c = q.data;
-  const initial = (user?.name || user?.email || "?").charAt(0).toUpperCase();
+  const me = useMyProfile();
+  const week = useWeek();
+  const badges = useBadges();
+  const p = me.data?.profile;
+  const all = useRefreshAll([q, me, week, badges]);
+  const go = (to: string) => router.push(to as Href);
 
   const exportCsv = (type: (typeof EXPORTS)[number][0]) =>
     run(
@@ -57,17 +66,48 @@ export default function Account() {
 
   return (
     <Screen header={<BackRow />} onRefresh={all.refresh} refreshing={all.refreshing}>
-      <Card style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <View style={{ width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: t.controlBorder }}>
-          <Text style={{ fontSize: 20, fontWeight: "600" }}>{initial}</Text>
-        </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <Avatar name={p?.displayName || user?.name || user?.email || "?"} size={76} />
         <View style={{ flex: 1 }}>
-          {user?.name ? <Text variant="heading">{user.name}</Text> : null}
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {user?.email}
+          <Text variant="title" numberOfLines={1} accessibilityRole="header">
+            {p?.displayName ?? user?.name ?? "You"}
           </Text>
+          <Text numberOfLines={1} style={{ fontSize: 14, color: t.muted2 }}>
+            {p ? `@${p.handle}${p.isPrivate ? " · private" : ""}` : user?.email}
+          </Text>
+          {p && me.data ? (
+            <Text tone="muted" style={{ fontSize: 14 }}>
+              {me.data.followers} follower{me.data.followers === 1 ? "" : "s"} · {me.data.following} following
+            </Text>
+          ) : null}
         </View>
-      </Card>
+      </View>
+      {p ? (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Button small title="Edit profile" variant="secondary" onPress={() => go("/social/profile")} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button small title="See public page" variant="secondary" onPress={() => router.push(userHref(p.handle))} />
+          </View>
+        </View>
+      ) : me.data ? (
+        <Button title="Set up my Social profile" onPress={() => go("/social/profile")} />
+      ) : null}
+
+      {week.data ? (
+        <Section title="This week" action="Change goals →" onAction={() => go("/goals")}>
+          <Card>
+            <GoalRows week={week.data} />
+          </Card>
+        </Section>
+      ) : null}
+
+      {badges.data ? (
+        <Section title={`Badges (${badges.data.earned.length})`} action={`All ${BADGES.length} →`} onAction={() => go("/badges")}>
+          <Card>{badges.data.earned.length ? <BadgeRow ids={badges.data.earned.map((e) => e.id)} share /> : <Muted>Your first one is close: hit one of your goals this week.</Muted>}</Card>
+        </Section>
+      ) : null}
 
       <Section title="Appearance">
         <SubTabs tabs={THEMES} value={choice} onChange={setChoice} />
@@ -115,6 +155,7 @@ export default function Account() {
       </Section>
 
       <Button title="Sign out" variant="secondary" icon={<Icon name="logout" size={18} color={t.text} />} onPress={() => void onSignOut()} />
+      {p ? <Muted>Signed in as {user?.email}</Muted> : null}
     </Screen>
   );
 }

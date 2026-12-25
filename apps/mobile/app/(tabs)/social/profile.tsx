@@ -55,7 +55,8 @@ function Form({ me }: { me: MyProfileResponse }) {
   const [bio, setBio] = useState(p?.bio ?? "");
   const [isPrivate, setPrivate] = useState(p?.isPrivate ?? false);
   const [shared, setShared] = useState<ShareStat[]>(p?.shared ?? []);
-  const all = shared.length === SHARE_STATS.length;
+  const [showBadges, setShowBadges] = useState(p?.showBadges ?? false);
+  const all = shared.length === SHARE_STATS.length && showBadges;
   const back = () => (router.canGoBack() ? router.back() : router.replace("/social" as Href));
   const leave = async () => {
     if (!(await confirm({ title: "Leave Social?", message: "Your profile, followers, thumbs up and published workouts are removed. Your training and food data stay.", confirmText: "Leave", destructive: true }))) return;
@@ -71,8 +72,9 @@ function Form({ me }: { me: MyProfileResponse }) {
         </Text>
         <TextField label="Bio (optional)" value={bio} onChangeText={setBio} maxLength={160} placeholder="Lifting before work, cooking after" />
       </Card>
-      <Section title="What others can see" action={all ? "Turn all off" : "Turn all on"} onAction={() => setShared(all ? [] : SHARE_STATS.map((s) => s.key))}>
+      <Section title="What others can see" action={all ? "Turn all off" : "Turn all on"} onAction={() => (setShared(all ? [] : SHARE_STATS.map((s) => s.key)), setShowBadges(!all))}>
         <Card style={{ gap: 0, paddingVertical: 6 }}>
+          <Toggle label="Badges" hint="The ones you have earned" on={showBadges} onChange={setShowBadges} />
           {SHARE_STATS.map((s) => (
             <Toggle key={s.key} label={s.label} hint={s.hint} on={shared.includes(s.key)} onChange={(on) => setShared(on ? [...shared, s.key] : shared.filter((k) => k !== s.key))} />
           ))}
@@ -90,7 +92,7 @@ function Form({ me }: { me: MyProfileResponse }) {
         title={p ? "Save" : "Join Social"}
         loading={isBusy("save")}
         disabled={!name.trim() || !HANDLE_RE.test(handle)}
-        onPress={() => void run("save", () => act.saveProfile({ handle, displayName: name.trim(), bio: bio.trim() || null, isPrivate, shared }), "Couldn't save").then((r) => r !== undefined && back())}
+        onPress={() => void run("save", () => act.saveProfile({ handle, displayName: name.trim(), bio: bio.trim() || null, isPrivate, shared, showBadges }), "Couldn't save").then((r) => r !== undefined && back())}
       />
       {p ? (
         <Pressable accessibilityRole="button" disabled={isBusy("leave")} onPress={() => void leave()} style={{ minHeight: 44, justifyContent: "center" }}>

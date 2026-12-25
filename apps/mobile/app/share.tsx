@@ -3,16 +3,19 @@ import {
   SHARE_FORMATS,
   SHARE_PALETTES,
   SHARE_PRESETS,
-  SHARE_TEMPLATES,
   SHARE_TYPES,
+  TEXT_COLORS,
+  TEXT_SIZE,
   designFor,
   layoutShareCard,
+  newText,
+  shareOptions,
   type ShareCard,
   type ShareDesign,
   type ShareFormat,
   type ShareKind,
   type SharePalette,
-  type ShareTemplate,
+  type ShareText,
   type ShareType,
 } from "@legymdary/shared";
 import { File, Paths } from "expo-file-system";
@@ -20,8 +23,8 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { KeyboardAvoidingView, PanResponder, PixelRatio, Platform, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { KeyboardAvoidingView, PanResponder, PixelRatio, Platform, Pressable, type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type Svg from "react-native-svg";
 import { useApi, useMutation } from "../src/api/hooks";
@@ -30,16 +33,16 @@ import { Slider } from "../src/share/Slider";
 import { useTheme } from "../src/theme";
 import { Button, EmptyState, Icon, IconButton, QueryBoundary, SubTabs, Text, TextField } from "../src/ui";
 
-type Tab = "template" | "text" | "colour" | "photo";
+type Tab = "stats" | "text" | "style" | "photo";
 const TABS: { value: Tab; label: string }[] = [
-  { value: "template", label: "Template" },
+  { value: "stats", label: "Stats" },
   { value: "text", label: "Text" },
-  { value: "colour", label: "Colour" },
+  { value: "style", label: "Style" },
   { value: "photo", label: "Photo" },
 ];
 const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[];
 
-/** Makes a share image from a workout, activity, your streaks or a recap (the web's /share). */
+/** Makes a share image from a workout, activity, badge, your week or a recap (the web's /share). */
 export default function Share() {
   const router = useRouter();
   const t = useTheme();
@@ -92,6 +95,69 @@ function Strip({ children }: { children: ReactNode }) {
 }
 
 type Photo = { uri: string; w: number; h: number };
+const GAP = 12;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** A design's own look, with the card's colours where it doesn't bring any. */
+const lookOf = (i: number, card: ShareCard) => ({ ...SHARE_PRESETS[i].set, palette: SHARE_PRESETS[i].set.palette ?? designFor(card).palette });
+type Look = ReturnType<typeof lookOf>;
+/** Everything that stays when you swipe to another design. */
+type Kept = Omit<ShareDesign, keyof Look>;
+
+/** An invisible handle over one of your texts: tap to edit, drag to move. It takes the touch, so the designs don't swipe. */
+function Sticker({ box, label, on, frame, onPick, onMove, onHold }: { box: { x: number; y: number; w: number; h: number }; label: string; on: boolean; frame: { w: number; h: number }; onPick: () => void; onMove: (x: number, y: number) => void; /** True while a finger holds it: the designs stay still. */ onHold: (on: boolean) => void }) {
+  const live = useRef({ box, frame, onPick, onMove, onHold, x: 0, y: 0 });
+  Object.assign(live.current, { box, frame, onPick, onMove, onHold });
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        const c = live.current;
+        Object.assign(c, { x: c.box.x + c.box.w / 2, y: c.box.y + c.box.h / 2 });
+        c.onHold(true);
+        c.onPick();
+      },
+      onPanResponderRelease: () => live.current.onHold(false),
+      onPanResponderTerminate: () => live.current.onHold(false),
+      onPanResponderMove: (_, g) => {
+        const c = live.current;
+        if (Math.hypot(g.dx, g.dy) > 3) c.onMove(clamp((c.x + g.dx) / c.frame.w, 0, 1), clamp((c.y + g.dy) / c.frame.h, 0, 1));
+      },
+    }),
+  ).current;
+  return (
+    <View
+      {...pan.panHandlers}
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={`Edit text: ${label}`}
+      onAccessibilityTap={onPick}
+      hitSlop={8}
+      style={{ position: "absolute", left: box.x - 5, top: box.y - 5, width: box.w + 10, height: box.h + 10, borderRadius: 8, borderWidth: 2, borderColor: on ? "#ffffff" : "transparent" }}
+    />
+  );
+}
+
+/** Drag the photo behind the words (only while the Photo tab is open, so the designs can still be swiped). */
+function PhotoDrag({ design, frame, onMove }: { design: ShareDesign; frame: { w: number; h: number }; onMove: (panX: number, panY: number) => void }) {
+  const live = useRef({ design, frame, onMove, x: 0, y: 0 });
+  Object.assign(live.current, { design, frame, onMove });
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => Object.assign(live.current, { x: live.current.design.panX, y: live.current.design.panY }),
+      onPanResponderMove: (_, g) => {
+        const c = live.current;
+        c.onMove(clamp(c.x - (g.dx / c.frame.w) * 2.5, -1, 1), clamp(c.y - (g.dy / c.frame.h) * 2.5, -1, 1));
+      },
+    }),
+  ).current;
+  return <View {...pan.panHandlers} accessible={false} style={{ position: "absolute", left: 0, top: 0, right: 0, bottom: 0 }} />;
+}
 
 function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: string | null; first: string | null; name: string }) {
   const t = useTheme();
@@ -99,33 +165,43 @@ function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: st
   const screen = useWindowDimensions();
   const { run, isBusy } = useMutation();
   const [card, setCard] = useState(() => cards.find((c) => c.id === first) ?? cards[0]);
-  const [design, setDesign] = useState<ShareDesign>(() => designFor(card, { ...DEFAULT_DESIGN, handle }));
+  const [at, setAt] = useState(0);
+  /** Colours and type you changed on this design; a swipe starts from the next design's own. */
+  const [tweak, setTweak] = useState<Partial<Look>>({});
+  const [kept, setKept] = useState<Kept>(() => ({ ...DEFAULT_DESIGN, handle }));
   const [photo, setPhoto] = useState<Photo | null>(null);
-  const [tab, setTab] = useState<Tab>("template");
+  const [tab, setTab] = useState<Tab>("stats");
+  const [picked, setPicked] = useState<string | null>(null);
+  const [held, setHeld] = useState(false);
   const svg = useRef<Svg>(null);
-  const set = (d: Partial<ShareDesign>) => setDesign((v) => ({ ...v, ...d }));
+  const rail = useRef<ComponentRef<typeof ScrollView>>(null);
+  const made = useRef(0);
+  const set = (d: Partial<Kept>) => setKept((v) => ({ ...v, ...d }));
+  const setText = (id: string, d: Partial<ShareText>) => setKept((v) => ({ ...v, texts: v.texts.map((x) => (x.id === id ? { ...x, ...d } : x)) }));
+  const design: ShareDesign = useMemo(() => ({ ...kept, ...lookOf(at, card), ...tweak }), [kept, at, card, tweak]);
   const layout = useMemo(() => layoutShareCard(card, design), [card, design]);
+  const { options, start } = shareOptions(card);
+  const show = kept.show ?? start;
+  const text = kept.texts.find((x) => x.id === picked) ?? null;
 
-  // The picture takes the top of the screen and keeps its shape.
-  const maxH = screen.height * 0.42;
-  const width = Math.min(screen.width - 32, (maxH * layout.w) / layout.h);
+  // One design fills the middle; the ones beside it peek in.
+  const maxH = screen.height * 0.4;
+  const width = Math.round(Math.min(screen.width * 0.76, (maxH * layout.w) / layout.h));
   const height = (width * layout.h) / layout.w;
-
-  // Drag the picture to move the photo behind the words.
-  const live = useRef({ design, photo, width, height, x: 0, y: 0 });
-  Object.assign(live.current, { design, photo, width, height });
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => !!live.current.photo,
-      onMoveShouldSetPanResponder: () => !!live.current.photo,
-      onPanResponderGrant: () => Object.assign(live.current, { x: live.current.design.panX, y: live.current.design.panY }),
-      onPanResponderMove: (_, g) => {
-        const c = live.current;
-        const cl = (v: number) => Math.max(-1, Math.min(1, v));
-        set({ panX: cl(c.x - (g.dx / c.width) * 2.5), panY: cl(c.y - (g.dy / c.height) * 2.5) });
-      },
-    }),
-  ).current;
+  const k = width / layout.w;
+  const step = width + GAP;
+  const go = (i: number, animated = true) => rail.current?.scrollTo({ x: i * step, animated });
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const i = clamp(Math.round(e.nativeEvent.contentOffset.x / step), 0, SHARE_PRESETS.length - 1);
+    if (i === at) return;
+    setAt(i);
+    setTweak({});
+  };
+  // Another size changes how wide a design is: stay on the same one.
+  useEffect(() => {
+    rail.current?.scrollTo({ x: at * step, animated: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
 
   const pick = () =>
     run(
@@ -140,21 +216,27 @@ function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: st
         if (long > 2000) work.resize(a.width >= a.height ? { width: 2000 } : { height: 2000 });
         const out = await (await work.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.9 });
         setPhoto({ uri: out.uri, w: out.width, h: out.height });
-        setDesign((v) => ({ ...v, photo: { w: out.width, h: out.height }, zoom: 1, panX: 0, panY: 0, template: !photo && (v.template === "bold" || v.template === "poster") ? "photo" : v.template }));
+        set({ photo: { w: out.width, h: out.height }, zoom: 1, panX: 0, panY: 0 });
+        if (!photo && at === 0) go(SHARE_PRESETS.findIndex((x) => x.key === "photo"));
       },
       "Couldn't open that photo",
     );
+  const addText = () => {
+    const n = newText(`t${++made.current}`, kept.texts.length);
+    set({ texts: [...kept.texts, n] });
+    setPicked(n.id);
+  };
 
   const share = () =>
     run(
       "share",
       async () => {
         // iOS renders at the screen's scale, Android in plain pixels: either way the file is 1080 wide.
-        const k = Platform.OS === "ios" ? PixelRatio.get() : 1;
+        const scale = Platform.OS === "ios" ? PixelRatio.get() : 1;
         const base64 = await new Promise<string>((resolve, reject) => {
           if (!svg.current) return reject(new Error("The picture isn't ready yet."));
           const late = setTimeout(() => reject(new Error("Making the picture took too long. Try again.")), 15_000);
-          svg.current.toDataURL((d) => (clearTimeout(late), resolve(d)), { width: layout.w / k, height: layout.h / k });
+          svg.current.toDataURL((d) => (clearTimeout(late), resolve(d)), { width: layout.w / scale, height: layout.h / scale });
         });
         const file = new File(Paths.cache, `one-up-${name}-${design.format}.png`);
         file.create({ overwrite: true });
@@ -165,123 +247,211 @@ function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: st
       "Couldn't share",
     );
 
+  const typePicker = (value: ShareType, onPick: (v: ShareType) => void) => (
+    <Strip>
+      {keys(SHARE_TYPES).map((x: ShareType) => {
+        const on = value === x;
+        return (
+          <Pressable key={x} accessibilityRole="button" accessibilityLabel={`${SHARE_TYPES[x].label} type`} accessibilityState={{ selected: on }} onPress={() => onPick(x)} style={{ width: 92, alignItems: "center", borderRadius: 14, borderWidth: on ? 2 : 1, borderColor: on ? t.accent : t.border, backgroundColor: t.card, paddingVertical: 8 }}>
+            <Text maxFontSizeMultiplier={1} style={{ fontFamily: SHARE_TYPES[x].display, fontSize: 24, lineHeight: 36 }}>
+              Ag
+            </Text>
+            <Text variant="caption" tone="muted" numberOfLines={1}>
+              {SHARE_TYPES[x].label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </Strip>
+  );
+
   return (
     <>
-      <View {...pan.panHandlers} accessible accessibilityRole="image" accessibilityLabel={`${card.eyebrow}: ${design.title ?? card.title}`} style={{ alignSelf: "center", width, height, borderRadius: 16, overflow: "hidden", marginBottom: 12 }}>
-        <ShareSvg svgRef={svg} layout={layout} uri={photo?.uri ?? null} width={width} />
-      </View>
-      <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 14 }}>
-        <Strip>
-          {keys(SHARE_FORMATS).map((k: ShareFormat) => (
-            <Chip key={k} on={design.format === k} onPress={() => set({ format: k })}>
-              {SHARE_FORMATS[k].label}
-            </Chip>
-          ))}
-        </Strip>
-        {cards.length > 1 ? (
-          <View style={{ gap: 6 }}>
-            <Text variant="caption" tone="muted">
-              What to show
-            </Text>
-            <Strip>
-              {cards.map((c) => (
-                <Chip
-                  key={c.id}
-                  on={c.id === card.id}
-                  onPress={() => {
-                    setCard(c);
-                    set({ title: null, caption: null, palette: designFor(c, design).palette });
-                  }}
-                >
-                  {c.eyebrow}
-                </Chip>
-              ))}
-            </Strip>
-          </View>
-        ) : null}
+      <ScrollView
+        ref={rail}
+        horizontal
+        accessibilityLabel={`Designs. ${SHARE_PRESETS[at].label}, ${at + 1} of ${SHARE_PRESETS.length}`}
+        showsHorizontalScrollIndicator={false}
+        scrollEnabled={!held && !(photo && tab === "photo")}
+        snapToInterval={step}
+        decelerationRate="fast"
+        scrollEventThrottle={16}
+        onScroll={onScroll}
+        style={{ flexGrow: 0, height }}
+        contentContainerStyle={{ gap: GAP, paddingHorizontal: (screen.width - width) / 2 }}
+      >
+        {SHARE_PRESETS.map((p, i) => {
+          const here = i === at;
+          const near = Math.abs(i - at) <= 1;
+          return (
+            <Pressable
+              key={p.key}
+              accessible={!here}
+              accessibilityRole="button"
+              accessibilityLabel={`${p.label} design`}
+              disabled={here}
+              onPress={() => go(i)}
+              style={{ width, height, borderRadius: 16, overflow: "hidden", opacity: here ? 1 : 0.45, backgroundColor: SHARE_PALETTES[lookOf(i, card).palette].bg }}
+            >
+              {near ? <ShareSvg svgRef={here ? svg : undefined} layout={here ? layout : layoutShareCard(card, { ...kept, ...lookOf(i, card) })} uri={photo?.uri ?? null} width={width} /> : null}
+              {here && photo && tab === "photo" ? <PhotoDrag design={design} frame={{ w: width, h: height }} onMove={(panX, panY) => set({ panX, panY })} /> : null}
+              {here
+                ? layout.boxes.map((b) => (
+                    <Sticker
+                      key={b.id}
+                      box={{ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k }}
+                      frame={{ w: width, h: height }}
+                      label={kept.texts.find((x) => x.id === b.id)?.text ?? ""}
+                      on={picked === b.id && tab === "text"}
+                      onPick={() => {
+                        setPicked(b.id);
+                        setTab("text");
+                      }}
+                      onMove={(x, y) => setText(b.id, { x, y })}
+                      onHold={setHeld}
+                    />
+                  ))
+                : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <Text style={{ textAlign: "center", fontSize: 14, fontWeight: "500", paddingVertical: 8 }}>
+        {SHARE_PRESETS[at].label}{" "}
+        <Text style={{ fontSize: 14, color: t.muted2 }}>
+          {at + 1} of {SHARE_PRESETS.length}
+        </Text>
+      </Text>
+      <View style={{ paddingHorizontal: 16 }}>
         <SubTabs tabs={TABS} value={tab} onChange={setTab} />
-
-        {tab === "template" ? (
+      </View>
+      <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24, gap: 14 }}>
+        {tab === "stats" ? (
           <>
-            <Strip>
-              {SHARE_PRESETS.map((p) => {
-                const palette = p.set.palette ?? designFor(card).palette;
-                const on = design.template === p.set.template && design.type === p.set.type && design.align === p.set.align;
+            {cards.length > 1 ? (
+              <Strip>
+                {cards.map((c) => (
+                  <Chip
+                    key={c.id}
+                    on={c.id === card.id}
+                    onPress={() => {
+                      setCard(c);
+                      set({ title: null, caption: null, show: null });
+                    }}
+                  >
+                    {c.eyebrow}
+                  </Chip>
+                ))}
+              </Strip>
+            ) : null}
+            <View>
+              {options.map((o) => {
+                const on = show.includes(o.key);
+                const full = !on && o.key[0] === "s" && show.filter((x) => x[0] === "s").length >= 6;
                 return (
-                  <Pressable key={p.key} accessibilityRole="button" accessibilityLabel={`${p.label} template`} accessibilityState={{ selected: on }} onPress={() => set({ ...p.set, palette })} style={{ alignItems: "center", gap: 4 }}>
-                    <View style={{ borderRadius: 12, borderWidth: 2, borderColor: on ? t.accent : "transparent", overflow: "hidden" }}>
-                      <ShareSvg layout={layoutShareCard(card, { ...design, ...p.set, palette, format: "feed" })} uri={photo?.uri ?? null} width={92} />
-                    </View>
-                    <Text variant="caption" tone={on ? "default" : "muted"}>
-                      {p.label}
+                  <Pressable
+                    key={o.key}
+                    accessibilityRole="checkbox"
+                    accessibilityLabel={`${o.label}, ${o.value}`}
+                    accessibilityState={{ checked: on, disabled: full }}
+                    disabled={full}
+                    onPress={() => set({ show: on ? show.filter((x) => x !== o.key) : [...show, o.key] })}
+                    style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: t.border, opacity: full ? 0.4 : 1 }}
+                  >
+                    <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: on ? 0 : 2, borderColor: t.controlBorder, backgroundColor: on ? t.accent : "transparent", alignItems: "center", justifyContent: "center" }}>{on ? <Icon name="check" size={16} color={t.onAccent} /> : null}</View>
+                    <Text numberOfLines={1} style={{ flexShrink: 0, maxWidth: "50%", fontSize: 14, fontWeight: "500" }}>
+                      {o.label}
+                    </Text>
+                    <Text numberOfLines={1} style={{ flex: 1, textAlign: "right", fontSize: 14, color: t.muted2 }}>
+                      {o.value}
                     </Text>
                   </Pressable>
                 );
               })}
-            </Strip>
-            <Strip>
-              {keys(SHARE_TEMPLATES).map((k: ShareTemplate) => (
-                <Chip key={k} on={design.template === k} onPress={() => set({ template: k })}>
-                  {SHARE_TEMPLATES[k].label}
-                </Chip>
-              ))}
-            </Strip>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Chip on={design.showStats} onPress={() => set({ showStats: !design.showStats })}>
-                Numbers
-              </Chip>
-              {card.bars || card.grid ? (
-                <Chip on={design.showChart} onPress={() => set({ showChart: !design.showChart })}>
-                  Chart
-                </Chip>
-              ) : null}
             </View>
+            {options.length ? null : (
+              <Text tone="muted" style={{ fontSize: 14 }}>
+                This picture has no numbers. Add your own text instead.
+              </Text>
+            )}
           </>
         ) : tab === "text" ? (
+          text ? (
+            <>
+              <TextField key={text.id} autoFocus accessibilityLabel="Your text" multiline maxLength={160} value={text.text} selectTextOnFocus={text.text === "Your text"} onChangeText={(v) => setText(text.id, { text: v })} />
+              {typePicker(text.type, (type) => setText(text.id, { type }))}
+              <Strip>
+                {TEXT_COLORS.map((c) => (
+                  <Pressable key={c} accessibilityRole="button" accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: text.color === c }} onPress={() => setText(text.id, { color: c })} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: text.color === c ? t.accent : t.controlBorder, alignItems: "center", justifyContent: "center" }}>
+                    <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: 1, borderColor: t.controlBorder }} />
+                  </Pressable>
+                ))}
+              </Strip>
+              <Slider label="Size" min={TEXT_SIZE.min} max={TEXT_SIZE.max} value={text.size} onChange={(size) => setText(text.id, { size })} />
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Chip on={text.block} onPress={() => setText(text.id, { block: !text.block })}>
+                  Background
+                </Chip>
+                <Button
+                  small
+                  title="Delete"
+                  variant="secondary"
+                  onPress={() => {
+                    set({ texts: kept.texts.filter((x) => x.id !== text.id) });
+                    setPicked(null);
+                  }}
+                />
+                <Button small title="Done" variant="secondary" onPress={() => setPicked(null)} />
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <Button small title="Add text" disabled={kept.texts.length >= 8} icon={<Icon name="plus" size={18} color={t.onAccent} />} onPress={addText} />
+                {kept.texts.map((x) => (
+                  <Chip key={x.id} on={false} onPress={() => setPicked(x.id)}>
+                    {x.text.slice(0, 24) || "Empty"}
+                  </Chip>
+                ))}
+              </View>
+              <Text variant="caption" tone="muted">
+                Drag your text anywhere on the picture. Tap it to change it.
+              </Text>
+              <TextField label="Headline" maxLength={80} value={kept.title ?? ""} placeholder={card.hero?.label ?? card.title} onChangeText={(v) => set({ title: v || null })} />
+              <TextField label="Handle" maxLength={30} value={kept.handle ?? ""} placeholder="Your Instagram handle" autoCapitalize="none" autoCorrect={false} onChangeText={(v) => set({ handle: v.replace(/^@/, "").trim() || null })} />
+            </>
+          )
+        ) : tab === "style" ? (
           <>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {keys(SHARE_TYPES).map((k: ShareType) => {
-                const on = design.type === k;
+            <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 10 }}>
+              {keys(SHARE_PALETTES).map((x: SharePalette) => {
+                const on = design.palette === x;
                 return (
-                  <Pressable key={k} accessibilityRole="button" accessibilityLabel={`${SHARE_TYPES[k].label} type`} accessibilityState={{ selected: on }} onPress={() => set({ type: k })} style={{ flex: 1, alignItems: "center", borderRadius: 14, borderWidth: on ? 2 : 1, borderColor: on ? t.accent : t.border, backgroundColor: t.card, paddingVertical: 10 }}>
-                    <Text maxFontSizeMultiplier={1} style={{ fontFamily: SHARE_TYPES[k].display, fontSize: 24, lineHeight: 36 }}>
-                      Ag
-                    </Text>
-                    <Text variant="caption" tone="muted" numberOfLines={1}>
-                      {SHARE_TYPES[k].label}
-                    </Text>
+                  <Pressable key={x} accessibilityRole="button" accessibilityLabel={SHARE_PALETTES[x].label} accessibilityState={{ selected: on }} onPress={() => setTweak({ ...tweak, palette: x })} style={{ width: "16.66%", alignItems: "center" }}>
+                    <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", borderWidth: on ? 3 : 1, borderColor: on ? t.accent : t.controlBorder, backgroundColor: SHARE_PALETTES[x].bg }}>
+                      <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: SHARE_PALETTES[x].accent }} />
+                    </View>
                   </Pressable>
                 );
               })}
             </View>
+            {typePicker(design.type, (type) => setTweak({ ...tweak, type }))}
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <Chip on={design.align === "left"} onPress={() => set({ align: "left" })}>
+              <Chip on={design.align === "left"} onPress={() => setTweak({ ...tweak, align: "left" })}>
                 Left
               </Chip>
-              <Chip on={design.align === "center"} onPress={() => set({ align: "center" })}>
+              <Chip on={design.align === "center"} onPress={() => setTweak({ ...tweak, align: "center" })}>
                 Centred
               </Chip>
             </View>
-            <TextField label="Headline" maxLength={80} value={design.title ?? ""} placeholder={card.hero?.label ?? card.title} onChangeText={(v) => set({ title: v || null })} />
-            <TextField label="Caption" maxLength={140} value={design.caption ?? ""} placeholder={card.line ?? "Add a line of your own"} onChangeText={(v) => set({ caption: v || null })} />
-            <TextField label="Handle" maxLength={30} value={design.handle ?? ""} placeholder="Your Instagram handle" autoCapitalize="none" autoCorrect={false} onChangeText={(v) => set({ handle: v.replace(/^@/, "").trim() || null })} />
+            <Strip>
+              {keys(SHARE_FORMATS).map((x: ShareFormat) => (
+                <Chip key={x} on={design.format === x} onPress={() => set({ format: x })}>
+                  {SHARE_FORMATS[x].label}
+                </Chip>
+              ))}
+            </Strip>
           </>
-        ) : tab === "colour" ? (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 14 }}>
-            {keys(SHARE_PALETTES).map((k: SharePalette) => {
-              const on = design.palette === k;
-              return (
-                <Pressable key={k} accessibilityRole="button" accessibilityLabel={SHARE_PALETTES[k].label} accessibilityState={{ selected: on }} onPress={() => set({ palette: k })} style={{ width: "20%", alignItems: "center", gap: 4 }}>
-                  <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", borderWidth: on ? 3 : 1, borderColor: on ? t.accent : t.controlBorder, backgroundColor: SHARE_PALETTES[k].bg }}>
-                    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: SHARE_PALETTES[k].accent }} />
-                  </View>
-                  <Text variant="caption" tone="muted">
-                    {SHARE_PALETTES[k].label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
         ) : (
           <>
             <View style={{ flexDirection: "row", gap: 8 }}>
@@ -290,17 +460,17 @@ function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: st
             </View>
             {photo ? (
               <View>
+                <Text variant="caption" tone="muted">
+                  Drag the picture to move your photo.
+                </Text>
                 <Slider label="Zoom" min={1} max={3} value={design.zoom} onChange={(zoom) => set({ zoom })} />
                 <Slider label="Left, right" min={-1} max={1} value={design.panX} onChange={(panX) => set({ panX })} />
                 <Slider label="Up, down" min={-1} max={1} value={design.panY} onChange={(panY) => set({ panY })} />
                 {design.template !== "frame" ? <Slider label="Darken" min={0} max={0.9} value={design.dim} onChange={(dim) => set({ dim })} /> : null}
-                <Text variant="caption" tone="muted">
-                  You can also drag the picture.
-                </Text>
               </View>
             ) : (
-              <Text variant="body" tone="muted" style={{ fontSize: 14 }}>
-                It stays on this phone. Every template can use one.
+              <Text tone="muted" style={{ fontSize: 14 }}>
+                It stays on this phone. Every design can use one.
               </Text>
             )}
           </>

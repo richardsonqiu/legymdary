@@ -1,6 +1,7 @@
 import type { InsightsSleepSummary, NudgeDto, PlanResponse } from "@legymdary/shared";
 import * as SecureStore from "expo-secure-store";
 import { useRouter, type Href } from "expo-router";
+import { RECOVERY } from "./links";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { BurnBonusCard } from "../progress/Review";
@@ -76,7 +77,7 @@ export function SleepCard({ s }: { s: InsightsSleepSummary }) {
   const top = s.drivers[0];
   const verdict = s.verdict === "poor" ? tones.warn : s.verdict === "fair" ? tones.info : tones.good;
   return (
-    <Card onPress={() => router.push("/insights" as Href)} accessibilityLabel="Last night's sleep. Full report">
+    <Card onPress={() => router.navigate(RECOVERY)} accessibilityLabel="Last night's sleep. Full report">
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
         <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 1.5, textTransform: "uppercase", color: t.muted }}>Last night</Text>
         <Text variant="caption" tone="muted">Full report →</Text>

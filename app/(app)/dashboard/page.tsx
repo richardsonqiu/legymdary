@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { PageTransition } from "@/components/PageTransition";
-import { AccountMenu } from "@/components/AccountMenu";
+import { ProfileButton } from "@/components/profile/ProfileButton";
 import { DashboardHeading } from "@/components/DashboardHeading";
-import { StreaksCard } from "@/components/consistency/StreaksCard";
+import { NewBadges } from "@/components/badges/NewBadges";
+import { WeekCard } from "@/components/week/WeekCard";
 import { TodayGuide } from "@/components/guide/TodayGuide";
 import { SleepSummaryCard } from "@/components/insights/SleepSummaryCard";
 import { RecapBanner } from "@/components/recap/RecapTiles";
@@ -38,8 +39,10 @@ import { Timeline } from "@/components/timeline/Timeline";
 import { WatchLinkCards } from "@/components/WatchLinkCards";
 import { getWatchLinkPrompts } from "@/lib/services/watch-link";
 import { getTimeline } from "@/lib/services/timeline";
+import { getMyProfile } from "@/lib/services/social";
+import { getWeek } from "@/lib/services/week";
 import { nudgeFrom } from "@/lib/nudge-data";
-import { getSessionUser, userTimeZone, userToday } from "@/lib/session";
+import { getSessionUser, requireUserId, userTimeZone, userToday } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Home" };
@@ -58,6 +61,8 @@ export default async function DashboardPage() {
     latestActivity,
     slots,
     timedMeals,
+    week,
+    me,
   ] = await Promise.all([
     getConsistencyDays(
       addDaysStr(serverToday, -380),
@@ -73,6 +78,8 @@ export default async function DashboardPage() {
     getLatestGarminActivity(),
     getMealSlots(serverToday),
     getTimedMeals(addDaysStr(serverToday, -14), serverToday),
+    requireUserId().then((id) => getWeek(id, serverToday)),
+    requireUserId().then(getMyProfile),
   ]);
   // Meal rhythm: Home announces it once, the first time it has enough days.
   const rhythm = mealRegularity(timedMeals, {
@@ -114,7 +121,7 @@ export default async function DashboardPage() {
   };
 
   // ---- Inputs for the plain-language "Today" guide ----
-  const guide = homeGuideInput({ today: serverToday, energy, scans, totals: foodTotals, consistency: consistencyDays, slots });
+  const guide = homeGuideInput({ today: serverToday, energy, scans, totals: foodTotals, consistency: consistencyDays, slots, moveGoal: week.goals[0].target });
   const garminSyncing = user?.id
     ? [scheduleGarminSync(user.id, energy.garmin), scheduleOuraSync(user.id, energy.oura)].some(Boolean)
     : false;
@@ -131,12 +138,16 @@ export default async function DashboardPage() {
       {garminSyncing && <AutoRefresh />}
       <header className="flex items-start justify-between gap-3">
         <DashboardHeading firstName={firstName} />
-        <AccountMenu name={user?.name} email={user?.email} />
+        <ProfileButton name={me.profile?.displayName ?? user?.name ?? "You"} />
       </header>
 
       <TodayScores s={scores} />
 
+      <NewBadges key={week.badges.fresh.join()} ids={week.badges.fresh} />
+
       <WatchLinkCards prompts={watchPrompts} />
+
+      <WeekCard week={week} active={active ? { name: active.name, count: active.exerciseCount } : null} />
 
       {!rhythm.calibrating && rhythm.score != null && <RhythmReadyCard label={rhythm.label} score={rhythm.score} action={rhythm.actions[0] ?? null} />}
 
@@ -177,13 +188,6 @@ export default async function DashboardPage() {
         </Link>
       )}
       <TodayGuide g={guide} />
-
-      <StreaksCard
-        days={consistencyDays}
-        active={
-          active ? { name: active.name, count: active.exerciseCount } : null
-        }
-      />
 
       {!energy.wearable && (
         <Link

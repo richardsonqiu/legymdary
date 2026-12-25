@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarsIcon, DumbbellIcon, ForkIcon, HomeIcon, PeopleIcon, SparkIcon } from "@/components/icons";
+import { BarsIcon, DumbbellIcon, ForkIcon, HomeIcon, PeopleIcon } from "@/components/icons";
 import { NAV, navGroupFor } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
 
-const ICONS = { home: HomeIcon, train: DumbbellIcon, food: ForkIcon, social: PeopleIcon, progress: BarsIcon, insights: SparkIcon } as const;
+const ICONS = { home: HomeIcon, train: DumbbellIcon, food: ForkIcon, social: PeopleIcon, progress: BarsIcon } as const;
 
 export function BottomNav() {
   const pathname = usePathname();

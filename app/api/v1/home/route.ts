@@ -4,11 +4,12 @@ import { getBodyScans, getConsistencyDays, getDailyTotals, getMealSlots, getPRsT
 import { userNowMinutes, userToday } from "@/lib/session";
 import { homeGuideInput } from "@/lib/services/home-guide";
 import { ok, route } from "@/lib/services/http";
+import { moveGoalOf } from "@/lib/services/week";
 
 /** What web Home shows below the scores: the guide, the recap banner and this week's PRs. */
-export const GET = route(async () => {
+export const GET = route(async (_request, { userId }) => {
   const today = await userToday();
-  const [consistency, energy, scans, totals, slots, prs, minutes] = await Promise.all([
+  const [consistency, energy, scans, totals, slots, prs, minutes, moveGoal] = await Promise.all([
     getConsistencyDays(addDaysStr(today, -380), addDaysStr(today, 1)),
     getEnergyContext(),
     getBodyScans(),
@@ -16,8 +17,9 @@ export const GET = route(async () => {
     getMealSlots(today),
     getPRsThisWeek(),
     userNowMinutes(),
+    moveGoalOf(userId, today),
   ]);
-  const input = homeGuideInput({ today, energy, scans, totals, consistency, slots });
+  const input = homeGuideInput({ today, energy, scans, totals, consistency, slots, moveGoal });
   const res: HomeResponse = {
     guide: buildTodayGuide(input, today, Math.floor((minutes ?? 12 * 60) / 60)),
     recap: recapBanner(today, consistency),

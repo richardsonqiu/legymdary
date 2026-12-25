@@ -5,9 +5,10 @@ import { KEYS, invalidate, useApi } from "./useApi";
 const KEY = "social";
 
 export const useMyProfile = () => useApi(`${KEY}:me`, (api) => api.myProfile());
-export const useFeed = (scope: FeedScope) => useApi(`${KEY}:feed:${scope}`, (api) => api.feed(scope));
+export const useFeed = (scope: FeedScope) => useApi(`${KEY}:feed:${scope}`, (api) => api.feedDays(scope));
 export const usePeopleSearch = (q: string) => useApi(`${KEY}:search:${q}`, (api) => api.searchPeople(q));
 export const usePeopleList = (list: "followers" | "following" | "requests" | "blocked") => useApi(`${KEY}:list:${list}`, (api) => api.peopleList(list));
+export const useFacebookFriends = () => useApi(`${KEY}:facebook`, (api) => api.facebookFriends());
 export const useUserProfile = (handle: string) => useApi(`${KEY}:user:${handle}`, (api) => api.userProfile(handle));
 export const useSharedWorkouts = (q: string, sort: WorkoutSort) => useApi(`${KEY}:library:${sort}:${q}`, (api) => api.sharedWorkouts(q, sort));
 export const useSharedWorkout = (id: number) => useApi(`${KEY}:shared:${id}`, (api) => api.sharedWorkout(id));
@@ -20,8 +21,9 @@ const after = <T,>(p: Promise<T>, ...names: string[]) => p.then((r) => (names.fo
 export function useSocialActions() {
   const { api } = useAuth();
   return {
-    saveProfile: (b: Parameters<typeof api.saveProfile>[0]) => after(api.saveProfile(b), KEY),
-    leave: () => after(api.leaveSocial(), KEY),
+    saveProfile: (b: Parameters<typeof api.saveProfile>[0]) => after(api.saveProfile(b), KEY, KEYS.today),
+    leave: () => after(api.leaveSocial(), KEY, KEYS.today),
+    disconnectFacebook: () => after(api.disconnectFacebook(), KEY),
     person: (handle: string, action: PersonAction, reason?: string) => after(api.personAction(handle, action, reason), KEY),
     likeActivity: (owner: string, key: string, on: boolean) => after(api.likeActivity({ owner, key, on }), KEY),
     hideActivity: (key: string, on: boolean) => after(api.hideActivity({ key, on }), KEY),

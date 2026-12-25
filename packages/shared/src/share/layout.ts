@@ -1,4 +1,5 @@
 import type { ShareCard } from "../api/share";
+import { badgeArt, badgeById } from "../badges";
 import { LOGO } from "../logo";
 import { FONT_METRICS } from "./metrics";
 
@@ -15,7 +16,7 @@ export type ShareNode =
   | { t: "rect"; x: number; y: number; w: number; h: number; r?: number; fill: string; opacity?: number }
   | { t: "fade"; x: number; y: number; w: number; h: number; color: string; from: number; to: number }
   | { t: "circle"; cx: number; cy: number; r: number; fill?: string; stroke?: string; sw?: number; opacity?: number }
-  | { t: "path"; d: string; fill: string; opacity?: number; x: number; y: number; scale: number }
+  | { t: "path"; d: string; fill: string; stroke?: string; /** In the path's own units. */ sw?: number; opacity?: number; x: number; y: number; scale: number }
   | { t: "text"; x: number; y: number; size: number; font: ShareFont; fill: string; text: string; opacity?: number }
   /** The imported photo, cropped to a (rounded) box; ix…ih place the whole picture. */
   | { t: "photo"; x: number; y: number; w: number; h: number; r: number; ix: number; iy: number; iw: number; ih: number };
@@ -34,6 +35,9 @@ export const SHARE_TEMPLATES = {
   bento: { label: "Tiles", hint: "Every number in its own tile" },
   poster: { label: "Poster", hint: "Big headline" },
   receipt: { label: "Receipt", hint: "Printed and itemised" },
+  bands: { label: "Bands", hint: "A stripe of colour for every number" },
+  echo: { label: "Echo", hint: "The number, over and over" },
+  quiet: { label: "Quiet", hint: "Small stats, room for a photo and your own text" },
 } as const;
 export type ShareTemplate = keyof typeof SHARE_TEMPLATES;
 
@@ -47,6 +51,9 @@ export const SHARE_PALETTES = {
   sun: { label: "Sun", bg: "#f1c84b", fg: "#1d1708", muted: "#58480f", accent: "#a3260f", tile: "#e3b836" },
   indigo: { label: "Indigo", bg: "#27237a", fg: "#f1efff", muted: "#bdb8ee", accent: "#ff8fd0", tile: "#353092" },
   lagoon: { label: "Lagoon", bg: "#0f4b4f", fg: "#eafffb", muted: "#a5d9d2", accent: "#7ef0d9", tile: "#1a5e62" },
+  cobalt: { label: "Cobalt", bg: "#1f3bff", fg: "#ffffff", muted: "#d3d9ff", accent: "#ffe14d", tile: "#3450ff" },
+  flame: { label: "Flame", bg: "#ff4326", fg: "#1a0500", muted: "#5a1508", accent: "#fff1d6", tile: "#ff5b40" },
+  pink: { label: "Pink", bg: "#ff8ad1", fg: "#2a0420", muted: "#6e2357", accent: "#5b00c9", tile: "#ff9fda" },
   night: { label: "Night", bg: "#0d1430", fg: "#eef1ff", muted: "#a7b0d8", accent: "#9fb4ff", tile: "#1a2348" },
 } satisfies Record<string, Palette>;
 export type SharePalette = keyof typeof SHARE_PALETTES;
@@ -57,6 +64,8 @@ export const SHARE_TYPES = {
   modern: { label: "Modern", display: "Geist-Bold", body: "Geist-Medium", strong: "Geist-Bold", upper: false, lead: 1.02 },
   impact: { label: "Impact", display: "Anton-Regular", body: "Geist-Medium", strong: "Geist-Bold", upper: true, lead: 1.14 },
   editorial: { label: "Editorial", display: "PlayfairDisplay-Black", body: "Geist-Medium", strong: "Geist-Bold", upper: false, lead: 1.06 },
+  chunky: { label: "Chunky", display: "BowlbyOne-Regular", body: "Geist-Medium", strong: "Geist-Bold", upper: false, lead: 1.06 },
+  hand: { label: "Handwritten", display: "Caveat-Bold", body: "Geist-Medium", strong: "Geist-Bold", upper: false, lead: 0.92 },
   mono: { label: "Mono", display: "SpaceMono-Bold", body: "SpaceMono-Bold", strong: "SpaceMono-Bold", upper: false, lead: 1.1 },
 } satisfies Record<string, Type>;
 export type ShareType = keyof typeof SHARE_TYPES;
@@ -80,9 +89,28 @@ export type ShareDesign = {
   title: string | null;
   caption: string | null;
   handle: string | null;
-  showStats: boolean;
-  showChart: boolean;
+  /** Ticked items (shareOptions keys); null is the card's own choice. */
+  show: string[] | null;
+  /** Your own text on top, like in a story. */
+  texts: ShareText[];
 };
+
+export type ShareText = {
+  id: string;
+  text: string;
+  /** Middle of the text, 0 to 1 across and down. */
+  x: number;
+  y: number;
+  /** Letter size in pixels of the finished image, 40 to 260. */
+  size: number;
+  type: ShareType;
+  color: string;
+  /** On a rounded block of `color` instead of plain letters. */
+  block: boolean;
+};
+export const TEXT_COLORS = ["#ffffff", "#12140c", "#d4f04c", "#ffe14d", "#ff4326", "#ff8ad1", "#5b00c9", "#1f3bff", "#7ef0d9"];
+export const TEXT_SIZE = { min: 40, max: 260 } as const;
+export const newText = (id: string, n = 0): ShareText => ({ id, text: "Your text", x: 0.5, y: 0.36 + (n % 4) * 0.09, size: 96, type: "modern", color: "#ffffff", block: false });
 
 export const DEFAULT_DESIGN: ShareDesign = {
   template: "bold",
@@ -98,20 +126,24 @@ export const DEFAULT_DESIGN: ShareDesign = {
   title: null,
   caption: null,
   handle: null,
-  showStats: true,
-  showChart: true,
+  show: null,
+  texts: [],
 };
 
 /** One-tap looks: a template with colours and type that suit it. */
 export const SHARE_PRESETS: { key: string; label: string; set: Pick<ShareDesign, "template" | "type" | "align"> & { palette: SharePalette | null } }[] = [
+  { key: "bands", label: "Bands", set: { template: "bands", type: "impact", palette: "flame", align: "left" } },
   { key: "bold", label: "Bold", set: { template: "bold", type: "modern", palette: null, align: "left" } },
   { key: "photo", label: "Photo", set: { template: "photo", type: "modern", palette: "carbon", align: "left" } },
-  { key: "poster", label: "Poster", set: { template: "poster", type: "impact", palette: "ember", align: "left" } },
+  { key: "echo", label: "Echo", set: { template: "echo", type: "chunky", palette: "pink", align: "left" } },
   { key: "frame", label: "Frame", set: { template: "frame", type: "editorial", palette: "paper", align: "left" } },
+  { key: "poster", label: "Poster", set: { template: "poster", type: "impact", palette: "cobalt", align: "left" } },
   { key: "bento", label: "Tiles", set: { template: "bento", type: "modern", palette: "carbon", align: "left" } },
   { key: "receipt", label: "Receipt", set: { template: "receipt", type: "mono", palette: "citron", align: "left" } },
-  { key: "cover", label: "Cover", set: { template: "photo", type: "editorial", palette: "night", align: "center" } },
+  { key: "quiet", label: "Quiet", set: { template: "quiet", type: "modern", palette: "forest", align: "center" } },
   { key: "gym", label: "Gym poster", set: { template: "bold", type: "impact", palette: "citron", align: "left" } },
+  { key: "scrapbook", label: "Scrapbook", set: { template: "frame", type: "hand", palette: "sun", align: "center" } },
+  { key: "cover", label: "Cover", set: { template: "photo", type: "editorial", palette: "night", align: "center" } },
 ];
 
 /* ---------------- Text ---------------- */
@@ -123,7 +155,7 @@ const WIDTHS = Object.fromEntries(
     return [f, m];
   }),
 ) as Record<ShareFont, Map<number, number>>;
-const capOf = (f: ShareFont) => FONT_METRICS[f].cap / 1000;
+export const capOf = (f: ShareFont) => FONT_METRICS[f].cap / 1000;
 
 /** Width of `s` in em. Letters the font lacks fall back to a system font, about 1 em for CJK and emoji. */
 const em = (s: string, f: ShareFont) => {
@@ -174,7 +206,7 @@ type Ink = { fg: string; muted: string; accent: string; tile: string; bg: string
 type Look = { ink: Ink; type: Type; w: number; align: "left" | "center" };
 
 /** `y` is the top of the capital letters. */
-function textAt(text: string, x: number, y: number, size: number, font: ShareFont, fill: string, o: { w?: number; align?: "left" | "center" | "right"; track?: number; opacity?: number } = {}): ShareNode[] {
+export function textAt(text: string, x: number, y: number, size: number, font: ShareFont, fill: string, o: { w?: number; align?: "left" | "center" | "right"; track?: number; opacity?: number } = {}): ShareNode[] {
   const track = (o.track ?? 0) * size;
   const width = em(text, font) * size + track * Math.max(0, chars(text).length - 1);
   const x0 = o.align === "center" ? x + ((o.w ?? 0) - width) / 2 : o.align === "right" ? x + (o.w ?? 0) - width : x;
@@ -249,6 +281,7 @@ const para = (l: Look, text: string, size: number, fill: string, max = 4): Block
 
 /** Value over label, two or three to a row. */
 const stats = (l: Look, items: { value: string; label: string }[], s: number): Block => {
+  if (!items.length) return space(0);
   const cols = items.length === 4 ? 2 : Math.min(3, items.length);
   const gap = 36 * s;
   const cw = (l.w - gap * (cols - 1)) / cols;
@@ -409,20 +442,76 @@ function photoIn(d: ShareDesign, x: number, y: number, w: number, h: number, r: 
   return [{ t: "photo", x, y, w, h, r, iw, ih, ix: x - ((iw - w) / 2) * (1 + d.panX), iy: y - ((ih - h) / 2) * (1 + d.panY) }];
 }
 
+/** The big number, or the badge in its place. */
+const heroOf = (l: Look, card: ShareCard, max: number, fill: string, unitFill: string): Block => {
+  const b = card.badge ? badgeById(card.badge) : null;
+  if (!b) return number(l, card.hero!.value, card.hero!.unit, max, fill, unitFill);
+  const size = Math.min(max * 1.75, l.w * 0.72);
+  return { h: size, draw: (x, y) => scaled(badgeArt(b).nodes, l.align === "center" ? x + (l.w - size) / 2 : x, y, size / 100) };
+};
+/** Shapes from a small box, moved and scaled into the picture. */
+function scaled(nodes: ShareNode[], x: number, y: number, k: number): ShareNode[] {
+  return nodes.map((n) =>
+    n.t === "path"
+      ? { ...n, x: x + n.x * k, y: y + n.y * k, scale: n.scale * k }
+      : n.t === "circle"
+        ? { ...n, cx: x + n.cx * k, cy: y + n.cy * k, r: n.r * k, ...(n.sw ? { sw: n.sw * k } : {}) }
+        : n.t === "text"
+          ? { ...n, x: x + n.x * k, y: y + n.y * k, size: n.size * k }
+          : n,
+  );
+}
+
+/** What the big number counts, without a headline the picture already shows ("Leg Day: total lifted"). */
+const countOf = (card: ShareCard) => {
+  const at = card.title + ": ";
+  const l = card.hero?.label ?? "";
+  return l.startsWith(at) ? l.charAt(at.length).toUpperCase() + l.slice(at.length + 1) : l;
+};
+
 /** A quiet pattern where a photo would go. */
 function rings(cx: number, cy: number, r: number, color: string): ShareNode[] {
   return [1, 0.74, 0.5, 0.28].map((k) => ({ t: "circle" as const, cx, cy, r: r * k, stroke: color, sw: 3, opacity: 0.28 }));
 }
 
+const MAX_STATS = 6;
+export type ShareOption = { key: string; label: string; value: string };
+/** Everything a card can say, for the editor's checklist, and what is ticked to begin with. */
+export function shareOptions(card: ShareCard): { options: ShareOption[]; start: string[] } {
+  const stats = [...card.stats, ...(card.more ?? [])].map((s, i) => ({ key: `s${i}`, label: s.label.replace(/^\w/, (c) => c.toUpperCase()), value: s.value }));
+  const options = [
+    ...(card.hero && !card.badge ? [{ key: "hero", label: "Big number", value: `${card.hero.value} ${card.hero.unit}`.trim() }] : []),
+    ...stats,
+    ...(card.list?.length ? [{ key: "list", label: "List", value: card.list.length === 1 ? card.list[0].label : `${card.list[0].label} and ${card.list.length - 1} more` }] : []),
+    ...(card.bars?.length || card.grid?.length ? [{ key: "chart", label: "Chart", value: card.bars?.length ? card.barsLabel : "Your days" }] : []),
+    ...(card.line ? [{ key: "line", label: "Closing line", value: card.line }] : []),
+  ];
+  return { options, start: options.map((o) => o.key).filter((k) => !(k[0] === "s" && Number(k.slice(1)) >= card.stats.length)) };
+}
+/** The card with only the ticked items on it. */
+function picked(card: ShareCard, show: string[] | null): ShareCard {
+  if (!show) return { ...card, stats: card.stats.slice(0, MAX_STATS) };
+  const on = (k: string) => show.includes(k);
+  return {
+    ...card,
+    hero: card.badge || on("hero") ? card.hero : null,
+    stats: [...card.stats, ...(card.more ?? [])].filter((_, i) => on(`s${i}`)).slice(0, MAX_STATS),
+    list: on("list") ? card.list : null,
+    bars: on("chart") ? card.bars : null,
+    grid: on("chart") ? card.grid : null,
+    line: on("line") ? card.line : null,
+  };
+}
+
 const has = (card: ShareCard, d: ShareDesign) => ({
   title: (d.title ?? card.title).trim(),
   /** The big number, unless the headline already says it. */
-  number: card.hero && !(d.title ?? card.title).includes(card.hero.value) ? card.hero : null,
+  number: card.hero && (card.badge || !(d.title ?? card.title).includes(card.hero.value)) ? card.hero : null,
   line: (d.caption ?? card.line ?? "").trim(),
-  stats: d.showStats ? card.stats : [],
-  bars: d.showChart && !!card.bars?.length,
-  grid: d.showChart && !card.bars?.length && !!card.grid?.length,
-  list: d.showStats && !!card.list?.length,
+  stats: card.stats,
+  bars: !!card.bars?.length,
+  grid: !card.bars?.length && !!card.grid?.length,
+  list: !!card.list?.length,
 });
 
 /** Chart, list, numbers and closing line, in that order. */
@@ -440,8 +529,43 @@ function details(l: Look, card: ShareCard, d: ShareDesign, s: number, rows: numb
 
 const PAD = 84;
 
+export type ShareLayout = { w: number; h: number; nodes: ShareNode[]; /** Where each of your texts landed, to grab it. */ boxes: { id: string; x: number; y: number; w: number; h: number }[] };
+
 /** Every shape of the image, back to front. */
-export function layoutShareCard(card: ShareCard, d: ShareDesign): { w: number; h: number; nodes: ShareNode[] } {
+export function layoutShareCard(card: ShareCard, d: ShareDesign): ShareLayout {
+  const base = template(picked(card, d.show), d);
+  const own = d.texts.filter((t) => t.text.trim()).map((t) => textBlock(t, base.w, base.h));
+  return { ...base, nodes: [...base.nodes, ...own.flatMap((o) => o.nodes)], boxes: own.map((o) => o.box) };
+}
+
+/** One of your texts: wrapped, centred on its spot and kept inside the picture. */
+function textBlock(t: ShareText, W: number, H: number) {
+  const type: Type = SHARE_TYPES[t.type];
+  const f = type.display;
+  const words = type.upper ? t.text.toUpperCase() : t.text;
+  const pad = t.block ? t.size * 0.34 : 0;
+  const max = W - 96 - pad * 2;
+  // Never so big that one word has to break.
+  const longest = Math.max(...words.split(/\s+/).map((w) => em(w, f)));
+  const size = Math.max(TEXT_SIZE.min, Math.min(t.size, max / Math.max(0.1, longest)));
+  const lines = words.split("\n").flatMap((p) => (p.trim() ? wrap(p, f, size, max) : [""]));
+  const cap = capOf(f) * size;
+  const step = Math.max(cap * 1.32, size * type.lead);
+  const w = Math.max(...lines.map((x) => em(x, f) * size)) + pad * 2;
+  const h = cap + step * (lines.length - 1) + pad * 2;
+  const keep = (v: number, size0: number, room: number) => (size0 >= room - 72 ? (room - size0) / 2 : Math.max(36, Math.min(room - 36 - size0, v)));
+  const x = keep(t.x * W - w / 2, w, W);
+  const y = keep(t.y * H - h / 2, h, H);
+  return {
+    box: { id: t.id, x, y, w, h },
+    nodes: [
+      ...(t.block ? [{ t: "rect" as const, x, y, w, h, r: Math.min(36, h * 0.24), fill: t.color }] : []),
+      ...lines.flatMap((line, i) => textAt(line, x + pad, y + pad + i * step, size, f, t.block ? contrast(t.color) : t.color, { w: w - pad * 2, align: "center" })),
+    ],
+  };
+}
+
+function template(card: ShareCard, d: ShareDesign): { w: number; h: number; nodes: ShareNode[] } {
   const f = SHARE_FORMATS[d.format];
   const { w: W, h: H } = f;
   const type = SHARE_TYPES[d.type];
@@ -472,9 +596,9 @@ export function layoutShareCard(card: ShareCard, d: ShareDesign): { w: number; h
       spaced(
         [
           label(l, card.eyebrow, 30 * s, ink.accent),
-          card.hero ? number(l, card.hero.value, card.hero.unit, 250 * s, ink.fg, ink.fg) : null,
+          card.hero ? heroOf(l, card, 250 * s, ink.fg, ink.fg) : null,
           card.hero && !d.title ? para({ ...l, type: { ...type, body: type.strong } }, card.hero.label, 40 * s, ink.fg, 2) : display(l, c.title, 104 * s, 3, ink.fg),
-          ...details(l, card, d, s, Math.min(rows, 4), { chartH: 230, line: d.caption != null }),
+          ...details(l, card, d, s, Math.min(rows, 4), { chartH: 230, line: d.caption != null || !!d.show?.includes("line") }),
         ],
         38 * s,
       ),
@@ -486,16 +610,18 @@ export function layoutShareCard(card: ShareCard, d: ShareDesign): { w: number; h
     const l: Look = { ink: plain, type, w: inner, align: d.align };
     const boxTop = d.format === "story" ? 150 : f.top - 20;
     const end = bottom - FOOT - 56;
+    // Without a photo, a badge is the picture.
+    const framed = !!card.badge && !d.photo;
     const least = d.format === "story" ? 760 : d.format === "feed" ? 500 : 380;
     const block = fit(end - boxTop - least - 58, (s, rows) =>
       spaced(
         [
           label(l, card.eyebrow, 28 * s, p.accent),
-          card.hero ? number(l, card.hero.value, card.hero.unit, 170 * s, p.fg, p.fg) : display(l, c.title, 92 * s, 2, p.fg),
-          card.hero ? para(l, d.title ?? card.hero.label, 38 * s, p.muted, 2) : null,
+          framed ? display(l, c.title, 92 * s, 2, p.fg) : card.hero ? heroOf(l, card, 170 * s, p.fg, p.fg) : display(l, c.title, 92 * s, 2, p.fg),
+          card.hero && !framed ? para(l, d.title ?? card.hero.label, 38 * s, p.muted, 2) : null,
           c.list ? list(l, card.list!, Math.min(rows, 3), s) : null,
-          c.stats.length ? stats(l, c.stats.slice(0, 3), s) : null,
-          d.caption ? para(l, d.caption, 34 * s, p.muted, 2) : null,
+          c.stats.length ? stats(l, c.stats, s) : null,
+          d.caption || d.show?.includes("line") ? para(l, c.line || " ", 34 * s, p.muted, 2) : null,
         ],
         34 * s,
       ),
@@ -505,7 +631,10 @@ export function layoutShareCard(card: ShareCard, d: ShareDesign): { w: number; h
     const boxH = y0 - 58 - boxTop;
     const box: ShareNode[] = d.photo
       ? photoIn(d, PAD, boxTop, inner, boxH, 44)
-      : [{ t: "rect", x: PAD, y: boxTop, w: inner, h: boxH, r: 44, fill: p.tile }, ...rings(W / 2, boxTop + boxH / 2, Math.min(inner, boxH) * 0.42, p.accent)];
+      : [
+          { t: "rect", x: PAD, y: boxTop, w: inner, h: boxH, r: 44, fill: p.tile },
+          ...(framed ? fit(boxH * 0.8, (s) => heroOf({ ...l, align: "center" }, card, 460 * s, p.fg, p.fg)).draw(PAD, boxTop + boxH * 0.1) : rings(W / 2, boxTop + boxH / 2, Math.min(inner, boxH) * 0.42, p.accent)),
+        ];
     return done([...bg, ...box, ...block.draw(PAD, y0), ...footer(d, type, plain, PAD, inner, bottom)]);
   }
 
@@ -521,8 +650,8 @@ export function layoutShareCard(card: ShareCard, d: ShareDesign): { w: number; h
     const nodes: ShareNode[] = [...back];
     const y = d.format === "story" ? 190 : 56;
     const end = bottom - (d.format === "story" ? 0 : -24) - FOOT - 36;
-    const items = c.stats.slice(0, 4);
-    const statCols = items.length === 4 ? 2 : Math.max(1, items.length);
+    const items = c.stats;
+    const statCols = items.length === 4 ? 2 : Math.max(1, Math.min(3, items.length));
     const statRows = Math.ceil(items.length / statCols);
     const statH = d.format === "square" ? 140 : 172;
     const chart = c.bars || c.grid || c.list;
@@ -535,7 +664,7 @@ export function layoutShareCard(card: ShareCard, d: ShareDesign): { w: number; h
       spaced(
         [
           label(hl, card.eyebrow, 27 * s, hInk.fg),
-          card.hero ? number(hl, card.hero.value, card.hero.unit, 230 * s, hInk.fg, hInk.fg) : display(hl, c.title, 116 * s, 3, hInk.fg),
+          card.hero ? heroOf(hl, card, 230 * s, hInk.fg, hInk.fg) : display(hl, c.title, 116 * s, 3, hInk.fg),
           card.hero ? para(hl, d.title ?? card.hero.label, 36 * s, hInk.fg, 2) : null,
           !chart && c.line ? para(hl, c.line, 32 * s, hInk.fg, 3) : null,
         ],
@@ -582,8 +711,8 @@ export function layoutShareCard(card: ShareCard, d: ShareDesign): { w: number; h
       spaced(
         [
           c.number ? { h: 8, draw: (x, y) => [{ t: "rect", x, y, w: l.w, h: 8, fill: ink.accent }] } : null,
-          c.number ? number(l, c.number.value, c.number.unit, 190 * s, ink.accent, ink.accent) : null,
-          card.hero ? para(l, card.hero.label, 38 * s, ink.fg, 2) : null,
+          c.number ? heroOf(l, card, 190 * s, ink.accent, ink.accent) : null,
+          card.hero ? para(l, countOf(card), 38 * s, ink.fg, 2) : null,
           ...details(l, card, d, s, rows, { chartH: 270, line: true }),
         ],
         38 * s,
@@ -628,8 +757,8 @@ export function layoutShareCard(card: ShareCard, d: ShareDesign): { w: number; h
           label(mid, card.eyebrow, 24 * s, paper.muted),
           display(mid, c.title, 74 * s, 3, paper.fg),
           dash(),
-          c.number ? number(mid, c.number.value, c.number.unit, 150 * s, paper.fg, paper.fg) : null,
-          card.hero ? para(mid, card.hero.label, 30 * s, paper.muted, 2) : null,
+          c.number ? heroOf(mid, card, 150 * s, paper.fg, paper.fg) : null,
+          card.hero ? para(mid, countOf(card), 30 * s, paper.muted, 2) : null,
           c.bars ? bars(l, card, 210 * s, s) : c.grid ? grid(mid, card.grid!, s * 0.8) : null,
           ...(c.list ? card.list!.slice(0, rows).map((it) => line(it, s)) : []),
           ...((c.list || c.bars || card.hero) && c.stats.length ? [dash()] : []),
@@ -662,6 +791,81 @@ export function layoutShareCard(card: ShareCard, d: ShareDesign): { w: number; h
     ]);
   }
 
+  if (d.template === "bands") {
+    // One full-width stripe per number; the photo takes the place of the headline's.
+    const rows = [...(card.hero ? [{ value: `${card.hero.value}${card.hero.unit ? ` ${card.hero.unit}` : ""}`, label: countOf(card), hero: true }] : []), ...c.stats.slice(0, card.hero ? 4 : 5).map((x) => ({ ...x, hero: false }))];
+    const skins = [
+      { bg: p.accent, fg: contrast(p.accent) },
+      { bg: p.fg, fg: contrast(p.fg) },
+      { bg: p.tile, fg: p.fg },
+    ];
+    const footH = FOOT + H - bottom + 40;
+    const weight = (x: { hero: boolean }) => (x.hero ? (card.badge ? 3 : 2) : 1);
+    const total = rows.reduce((n, x) => n + weight(x), 0);
+    // Short on numbers: the headline fills the room.
+    const headH = (H - footH) * (rows.length > 3 ? 0.3 : rows.length > 1 ? 0.4 : 0.55);
+    const headTop = d.format === "story" ? top - 60 : 64;
+    const l: Look = { ink: d.photo ? onPhoto : plain, type, w: inner, align: d.align };
+    const head = fit(headH - headTop - 44, (s) => spaced([label(l, card.eyebrow, 30 * s, l.ink.accent), display(l, c.title, 150 * s, 3, l.ink.fg)], 40 * s));
+    const nodes: ShareNode[] = [...bg, ...(d.photo ? [...photoIn(d, 0, 0, W, headH, 0), { t: "rect" as const, x: 0, y: 0, w: W, h: headH, fill: "#000000", opacity: d.dim }] : []), ...head.draw(PAD, headH - 44 - head.h)];
+    let at = headH;
+    rows.forEach((x, i) => {
+      const h = ((H - footH - headH) * weight(x)) / total;
+      const skin = skins[i % skins.length];
+      const bl: Look = { ...l, ink: { ...plain, fg: skin.fg, muted: skin.fg } };
+      const inside = fit(h - 36, (s) => x.hero && card.badge ? heroOf(bl, card, 300 * s, skin.fg, skin.fg) : spaced([number(bl, x.value, "", (x.hero ? 260 : 130) * s, skin.fg, skin.fg), para(bl, x.label, 32 * Math.max(s, 0.8), skin.fg, 1)], 20 * s));
+      nodes.push({ t: "rect", x: 0, y: at, w: W, h: h + 1, fill: skin.bg }, ...inside.draw(PAD, at + (h - inside.h) / 2));
+      at += h;
+    });
+    return done([...nodes, ...footer(d, type, plain, PAD, inner, bottom)]);
+  }
+
+  if (d.template === "echo") {
+    const ink = d.photo ? onPhoto : plain;
+    const l: Look = { ink, type, w: inner, align: d.align };
+    const back: ShareNode[] = d.photo ? [...bg, ...photoIn(d, 0, 0, W, H, 0), { t: "rect", x: 0, y: 0, w: W, h: H, fill: "#000000", opacity: d.dim }] : bg;
+    const foot = bottom - FOOT - 60;
+    const low = fit((foot - top) * 0.42, (s, rows) =>
+      spaced([display(l, d.title ?? card.hero?.label ?? card.eyebrow, 70 * s, 2, ink.fg), ...details(l, card, d, s, Math.min(rows, 4), { chartH: 230, line: d.caption != null || !!d.show?.includes("line") })], 38 * s),
+    );
+    const room = foot - low.h - 64 - top;
+    if (card.badge) {
+      const art = fit(room, (s) => heroOf(l, card, 460 * s, ink.fg, ink.fg));
+      return done([...back, ...art.draw(PAD, top + (room - art.h) / 2), ...low.draw(PAD, foot - low.h), ...footer(d, type, ink, PAD, inner, bottom)]);
+    }
+    const word = card.hero ? `${card.hero.value}${card.hero.unit ? ` ${card.hero.unit}` : ""}` : c.title;
+    const df = type.display;
+    const shown = clipTo(type.upper ? word.toUpperCase() : word, df, 104, inner);
+    const size = Math.min(inner / em(shown, df), room / 2.4 / capOf(df));
+    const step = capOf(df) * size * 1.24;
+    const n = Math.max(2, Math.floor((room - capOf(df) * size) / step) + 1);
+    const y0 = top + room - capOf(df) * size - (n - 1) * step;
+    const lines = Array.from({ length: n }, (_, i) => textAt(shown, PAD, y0 + i * step, size, df, i === n - 1 ? ink.fg : ink.accent, { w: inner, align: d.align, ...(i === n - 1 ? {} : { opacity: 0.2 + (0.5 * i) / n }) }));
+    return done([...back, ...lines.flat(), ...low.draw(PAD, foot - low.h), ...footer(d, type, ink, PAD, inner, bottom)]);
+  }
+
+  if (d.template === "quiet") {
+    const ink = d.photo ? onPhoto : plain;
+    const l: Look = { ink, type, w: inner, align: d.align };
+    const back: ShareNode[] = d.photo
+      ? [...bg, ...photoIn(d, 0, 0, W, H, 0), { t: "fade", x: 0, y: H * 0.55, w: W, h: H * 0.45, color: "#000000", from: 0, to: Math.min(0.9, 0.3 + d.dim) }]
+      : [...bg, ...rings(W / 2, H * 0.34, W * 0.44, p.accent)];
+    const block = fit((bottom - top) * 0.46, (s, rows) =>
+      spaced(
+        [
+          label(l, card.eyebrow, 26 * s, ink.accent),
+          card.badge ? heroOf(l, card, 240 * s, ink.fg, ink.fg) : null,
+          display(l, c.title, 78 * s, 2, ink.fg),
+          stats(l, [...(c.number && !card.badge ? [{ value: `${c.number.value} ${c.number.unit}`.trim(), label: c.number.label === c.title ? "total" : countOf(card) }] : []), ...c.stats].slice(0, MAX_STATS), 0.9 * s),
+          c.list ? list(l, card.list!, Math.min(rows, 3), s * 0.9) : null,
+          d.caption || d.show?.includes("line") ? para(l, c.line || " ", 32 * s, ink.muted, 2) : null,
+        ].filter((b) => !b || b.h > 0),
+        36 * s,
+      ),
+    );
+    return done([...back, ...block.draw(PAD, bottom - FOOT - 56 - block.h), ...footer(d, type, ink, PAD, inner, bottom)]);
+  }
+
   // Bold
   const ink = d.photo ? onPhoto : plain;
   const l: Look = { ink, type, w: inner, align: d.align };
@@ -673,7 +877,7 @@ export function layoutShareCard(card: ShareCard, d: ShareDesign): { w: number; h
     spaced(
       [
         label(l, card.eyebrow, 32 * s, ink.accent),
-        card.hero ? number(l, card.hero.value, card.hero.unit, 400 * s, ink.fg, ink.accent) : display(l, c.title, 170 * s, 4, ink.fg),
+        card.hero ? heroOf(l, card, 400 * s, ink.fg, ink.accent) : display(l, c.title, 170 * s, 4, ink.fg),
         card.hero ? display(l, d.title ?? card.hero.label, 72 * s, 3, ink.fg) : null,
       ],
       50 * s,

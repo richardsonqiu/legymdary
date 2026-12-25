@@ -22,10 +22,10 @@ your phone at the gym. Every account gets its own private diary.
 - **Look** — night-blue theme with soft gradient "sky" backgrounds, translucent
   cards, a row of score rings on Home (Readiness, Sleep, Food, Steps, Week) and a
   large readiness gauge with a plain-language verdict.
-- **Navigation**: 6 tabs. **Home** · **Train** (Workout, History, Exercises) ·
-  **Food** · **Social** (Feed, Workouts, People) · **Progress** (Body, Goal, PRs) · **Insights**. Data sources live
+- **Navigation**: 5 tabs. **Home** · **Train** (Workout, History, Exercises) ·
+  **Food** · **Social** (Feed, Challenge, Workouts, People) · **Progress** (Body, Recovery, Goal, PRs). Data sources live
   in one place, **Connections** (`/connect`: All, Garmin, Apple, File), reached
-  from Home's account menu, the Sources button on Insights, History and the
+  from your profile (the picture on Home and Social), the Sources button on Recovery, History and the
   Today guide. It also holds InBody, spreadsheet import and CSV export.
 - **Spreadsheet import** (Connections → File, `/connect/import`): download an
   Excel template (Workouts sheet: one row per set; Cardio sheet: one row per
@@ -59,7 +59,7 @@ your phone at the gym. Every account gets its own private diary.
   app links itself only when exactly one watch activity overlaps it in time. Otherwise Home and Train ask after
   the sync: "Was this your Push Day?", or "What did you do?" when nothing was logged (`lib/services/watch-link.ts`).
   Linked pairs count as one session in the calendar, weekly stats, recaps and the Social feed.
-- **Social**: follow people, see a feed of their activities, thumbs up. Every stat (activities, streaks, calorie
+- **Social**: follow people, see a feed of their activities, thumbs up. Every stat (activities, weekly goals, badges, calorie
   consistency, average calories, PRs, steps, sleep) is off until its owner turns it on; accounts can be private,
   single activities hidden, people blocked or reported (`reports` table, for the owner to review). Finished
   workouts can be published to a searchable library ranked by thumbs up, then started or saved as a template;
@@ -67,8 +67,8 @@ your phone at the gym. Every account gets its own private diary.
   Until you follow someone, the feed shows people to follow, workouts to try and everyone's activities. Eight
   ready-made workouts come from a "One Up" account that nobody can sign in to (`db/starter-workouts.ts`, added on
   every deploy). Invite links (`/i/<handle>`) open without an account and end on the inviter's profile after
-  sign-up. There is no Facebook or Instagram friend import: Instagram gives apps no friends list.
-- **Share images**: workouts, activities, streaks and every recap slide as a picture for Stories / Reels
+  sign-up. Instagram gives apps no friends list, so there is no import from it.
+- **Share images**: workouts, activities, badges, your week and every recap slide as a picture for Stories / Reels
   (1080 × 1920), the feed (1080 × 1350) or a square, with templates, typefaces, colours, your own words and a
   photo that stays on the device. One layout (`packages/shared/src/share/layout.ts`) is painted on a canvas on the
   web (`/share`) and in an SVG on the phone.
@@ -93,7 +93,7 @@ your phone at the gym. Every account gets its own private diary.
   under when gaining) and activity was low, at most every 3 days. Rules in `lib/nudges.ts`.
 - **My menu**: tap Add to pick from meals you have eaten before (or create a new one). Tapping a menu item or an Eat again meal asks to confirm and lets you choose the meal slot.
 - **Recaps**: month and year stories (Progress → Recaps, or the Home banner). The month has your training,
-  records, food, sleep, steps and weight; the year adds about twice as many slides (every month compared, streaks,
+  records, food, sleep, steps and weight; the year adds about twice as many slides (every month compared, goal weeks,
   strength gains, volume, muscles, top meals and more, `lib/recap-extras.ts`) and opens on 1 December. Each slide
   shares as an image.
 - **Consistency calendar** (Train → History) — Week, Month or GitHub-style Year
@@ -102,8 +102,17 @@ your phone at the gym. Every account gets its own private diary.
 - **Weekly training** (Progress) — gym sessions logged here plus Garmin
   activities, in minutes or sessions per week, and a 90-day breakdown by
   activity type.
-- **Streaks & celebrations** — a weekly training streak (3+ active days a week)
-  and a daily food-logging streak, with confetti at milestones.
+- **Weekly goals** (`packages/shared/src/week.ts`): move, log food and stay on budget, each on a number of
+  days you choose, so rest days cost nothing. One missed week in four keeps a run alive. A first choice counts
+  at once; changes start on Monday.
+- **Badges** (`packages/shared/src/badges.ts`): 58 in 14 families, worked out from your own data and never
+  taken back. Drawn from shapes, so web, phone and share images show the same badge.
+- **Weekly challenge and leaderboard**: one challenge a week, the same for everyone. Friends, country and global
+  boards show only people who joined, and only name, country, points and which goals they hit. Training more than
+  five days earns nothing extra.
+- **Feed by day**: everything someone did in a day is one post, and short watch activities of the same kind are
+  added up inside it.
+- **Friends from Facebook** (optional, `FACEBOOK_*` in `.env.example`): shows friends who connected Facebook here too.
 - **Dashboard "Today" guide** — written for beginners: *where you are now* →
   *your target* → *do this today* (auto-ticking action items), plus a
   getting-started checklist and "?" explanations next to jargon.
@@ -227,7 +236,7 @@ lib/            Queries (reads), actions (mutations), session helper, utils
 
 - **Skip a meal**: tap *Skip breakfast* (or lunch, dinner) when you are not eating it. Its share of the day's
   calories (25 / 35 / 30 / 10 % for breakfast, lunch, dinner, snack) moves to your other meals, so the Food page
-  shows a new budget for each remaining meal. A skipped meal counts as logged for streaks and for energy
+  shows a new budget for each remaining meal. A skipped meal counts as logged for the food goal and for energy
   analysis (it is a decision, not a gap), and logging food in that slot cancels the skip.
 - **Photo plus context**: after you take a photo, add a few words ("kopi kosong, shared the toast")
   before the estimate runs. Nothing is sent to the AI until you tap *Estimate calories*.
@@ -558,6 +567,5 @@ meal" and "Log workout".
 
 - The estimated 1RM uses the Epley formula `weight × (1 + reps / 30)`; warmup
   sets are excluded from PRs and volume.
-- Streaks count consecutive calendar days with at least one logged set (today's
-  rest day won't break a streak until you actually miss a day).
+- Weekly goals run Monday to Sunday in your own time zone.
 - Weights are in kilograms throughout.

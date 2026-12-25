@@ -4,8 +4,8 @@ import { View } from "react-native";
 import { BackRow } from "../../../../src/account/ui";
 import { useMutation } from "../../../../src/api/hooks";
 import { useSocialActions, useUserProfile } from "../../../../src/api/social";
-import { shareHref } from "../../../../src/share/links";
-import { Avatar, FeedCard, FollowButton, ReportSheet, SharedWorkoutCard } from "../../../../src/social/parts";
+import { BadgeRow } from "../../../../src/badges/parts";
+import { Avatar, DayCard, FollowButton, ReportSheet, SharedWorkoutCard } from "../../../../src/social/parts";
 import { useTheme } from "../../../../src/theme";
 import { Button, Card, Collapsible, confirm, Icon, QueryBoundary, Screen, Section, Text } from "../../../../src/ui";
 
@@ -49,10 +49,12 @@ export default function UserScreen() {
             </View>
             {p.bio ? <Text tone="muted">{p.bio}</Text> : null}
             {self ? (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-                <Button small title="Edit and choose stats" variant="secondary" onPress={() => router.push("/social/profile" as Href)} />
-                <Button small title="Share streaks" variant="secondary" icon={<Icon name="share" size={16} color={t.text} />} onPress={() => router.push(shareHref({ kind: "streaks" }))} />
-              </View>
+              <Card style={{ flexDirection: "row", alignItems: "center" }}>
+                <Text tone="muted" style={{ flex: 1, fontSize: 14 }}>
+                  {p.isPrivate ? "This is what your followers see." : "This is what others see."}
+                </Text>
+                <Button small title="Change" variant="secondary" onPress={() => router.push("/social/profile" as Href)} />
+              </Card>
             ) : null}
 
             {u.locked ? (
@@ -84,10 +86,17 @@ export default function UserScreen() {
             ) : (
               <Text style={{ fontSize: 14, color: t.muted2 }}>{self ? "You aren't sharing any stats yet." : `${p.name} doesn't share stats.`}</Text>
             )}
-            {u.recent.length ? (
+            {u.badges?.length ? (
+              <Section title={`Badges (${u.badges.length})`}>
+                <Card>
+                  <BadgeRow ids={u.badges} />
+                </Card>
+              </Section>
+            ) : null}
+            {u.days?.length ? (
               <Section title="Recent activities">
-                {u.recent.map((i) => (
-                  <FeedCard key={i.key} item={i} linkOwner={false} />
+                {u.days.map((d) => (
+                  <DayCard key={d.key} day={d} linkOwner={false} />
                 ))}
               </Section>
             ) : null}

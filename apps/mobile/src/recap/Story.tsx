@@ -125,7 +125,7 @@ function Outro({ recap, links, still, onShare }: { recap: RecapResponse; links: 
       {recap.nextYear ? (
         <In order={3} still={still}>
           <Copy bold color={t.muted} style={{ marginTop: 24, maxWidth: 310 }}>
-            Your {recap.nextYear} opens on 1 December: every month side by side, streaks, strength gains, top meals and more. Keep logging.
+            Your {recap.nextYear} opens on 1 December: every month side by side, goal weeks, strength gains, top meals and more. Keep logging.
           </Copy>
         </In>
       ) : null}

@@ -8,8 +8,8 @@ import { workoutIdResponseSchema, type WorkoutIdResponse } from "./workouts";
 /** What someone can choose to show on Social. Nothing is shown until it is turned on. */
 export const SHARE_STATS = [
   { key: "activities", label: "Workouts and activities", hint: "Each session in the feed: name, time, distance, calories burned, exercises and weights" },
-  { key: "training_streak", label: "Training streak", hint: "Weeks in a row with 3 or more active days" },
-  { key: "food_streak", label: "Food logging streak", hint: "Days in a row with food logged" },
+  { key: "training_streak", label: "Move goal", hint: "How many weeks you hit your move goal" },
+  { key: "food_streak", label: "Food goal", hint: "How many weeks you hit your food logging goal" },
   { key: "calorie_consistency", label: "Calorie consistency", hint: "How often you land within 10% of your target. Your calories stay hidden" },
   { key: "calories", label: "Average calories", hint: "Your average calories and protein a day, last 30 days" },
   { key: "prs", label: "Personal records", hint: "Your three best lifts" },
@@ -37,6 +37,8 @@ export const profileRequestSchema = z.object({
   bio: z.string().trim().max(160).nullable(),
   isPrivate: z.boolean(),
   shared: z.array(z.enum(SHARE_STAT_KEYS)).max(SHARE_STAT_KEYS.length),
+  /** Left out by older apps: then it stays as it was. */
+  showBadges: z.boolean().optional(),
 });
 export type ProfileRequest = z.infer<typeof profileRequestSchema>;
 
@@ -56,6 +58,8 @@ export type Relation = z.infer<typeof relationSchema>;
 export const personSchema = z.object({ handle: z.string(), name: z.string(), bio: z.string().nullable(), isPrivate: z.boolean(), relation: relationSchema });
 export type Person = z.infer<typeof personSchema>;
 export const peopleResponseSchema = z.object({ people: z.array(personSchema) });
+export const facebookResponseSchema = z.object({ /** False until the site has a Facebook app set up. */ available: z.boolean(), connected: z.boolean(), people: z.array(personSchema) });
+export type FacebookResponse = z.infer<typeof facebookResponseSchema>;
 export type PeopleResponse = z.infer<typeof peopleResponseSchema>;
 
 export const feedItemSchema = z.object({
@@ -83,6 +87,37 @@ export const feedItemSchema = z.object({
 export type FeedItem = z.infer<typeof feedItemSchema>;
 export const feedResponseSchema = z.object({ items: z.array(feedItemSchema), next: z.string().nullable() });
 export type FeedResponse = z.infer<typeof feedResponseSchema>;
+
+/** Everything one person did in a day, as one post. `key` is "d:<date>"; a thumbs up on it is for the whole day. */
+export const feedDaySchema = z.object({
+  key: z.string(),
+  owner: z.object({ handle: z.string(), name: z.string() }),
+  mine: z.boolean(),
+  date: ymdSchema,
+  minutes: z.number().nullable(),
+  distanceKm: z.number().nullable(),
+  kcal: z.number().nullable(),
+  sets: z.number(),
+  volumeKg: z.number(),
+  likes: z.number(),
+  liked: z.boolean(),
+  /** The main session first. */
+  sessions: z.array(feedItemSchema),
+});
+export type FeedDay = z.infer<typeof feedDaySchema>;
+export const feedDaysResponseSchema = z.object({ days: z.array(feedDaySchema), next: z.string().nullable() });
+export type FeedDaysResponse = z.infer<typeof feedDaysResponseSchema>;
+
+const isLift = (s: FeedItem) => s.key.startsWith("w:");
+/** Lines for a day's post: a logged workout or a session of 20 minutes and up stands alone, small ones of a kind are added up ("Walking, 6 times"). */
+export function feedLines(sessions: FeedItem[]): { key: string; title: string; minutes: number | null; distanceKm: number | null; count: number; items: FeedItem[] }[] {
+  const big = sessions.filter((s) => isLift(s) || (s.minutes ?? 0) >= 20);
+  const small = new Map<string, FeedItem[]>();
+  for (const s of sessions) if (!big.includes(s)) small.set(s.type, [...(small.get(s.type) ?? []), s]);
+  const sum = (xs: (number | null)[]) => xs.reduce<number>((a, b) => a + (b ?? 0), 0) || null;
+  const line = (items: FeedItem[], title: string) => ({ key: items[0].key, title, minutes: sum(items.map((i) => i.minutes)), distanceKm: Math.round((sum(items.map((i) => i.distanceKm)) ?? 0) * 100) / 100 || null, count: items.length, items });
+  return [...big.map((s) => line([s], s.title)), ...[...small].map(([type, items]) => line(items, items.length > 1 ? type : items[0].title))];
+}
 export type FeedScope = "following" | "everyone";
 
 export const sharedWorkoutSchema = z.object({
@@ -115,6 +150,10 @@ export const userProfileResponseSchema = z.object({
   locked: z.boolean(),
   stats: z.array(profileStatSchema),
   recent: z.array(feedItemSchema),
+  /** The same activities, one post a day. */
+  days: z.array(feedDaySchema).optional(),
+  /** Ids of earned badges, newest first; left out unless they show them. */
+  badges: z.array(z.string()).nullable().optional(),
   workouts: z.array(sharedWorkoutSchema),
 });
 export type UserProfileResponse = z.infer<typeof userProfileResponseSchema>;
@@ -127,7 +166,8 @@ export const personActionSchema = z.object({
 export type PersonAction = z.infer<typeof personActionSchema>["action"];
 
 const itemKeySchema = z.string().regex(/^(w:\d{1,12}|a:[\w-]{1,40})$/);
-export const likeRequestSchema = z.object({ owner: handleSchema, key: itemKeySchema, on: z.boolean() });
+const dayKeySchema = z.string().regex(/^d:\d{4}-\d{2}-\d{2}$/);
+export const likeRequestSchema = z.object({ owner: handleSchema, key: z.union([itemKeySchema, dayKeySchema]), on: z.boolean() });
 export type LikeRequest = z.infer<typeof likeRequestSchema>;
 export const hideRequestSchema = z.object({ key: itemKeySchema, on: z.boolean() });
 export type HideRequest = z.infer<typeof hideRequestSchema>;
@@ -180,8 +220,12 @@ export function socialMethods(request: Requester) {
     leaveSocial: (): Promise<OkResponse> => request("DELETE", "/api/v1/social/profile", okResponseSchema, {}),
     feed: (scope: FeedScope, before?: string): Promise<FeedResponse> =>
       request("GET", `/api/v1/social/feed?scope=${scope}${before ? `&before=${encodeURIComponent(before)}` : ""}`, feedResponseSchema),
+    feedDays: (scope: FeedScope, before?: string): Promise<FeedDaysResponse> =>
+      request("GET", `/api/v1/social/feed?by=day&scope=${scope}${before ? `&before=${encodeURIComponent(before)}` : ""}`, feedDaysResponseSchema),
     searchPeople: (q: string): Promise<PeopleResponse> => request("GET", `/api/v1/social/people?q=${encodeURIComponent(q)}`, peopleResponseSchema),
     peopleList: (list: "followers" | "following" | "requests" | "blocked"): Promise<PeopleResponse> => request("GET", `/api/v1/social/people?list=${list}`, peopleResponseSchema),
+    facebookFriends: (): Promise<FacebookResponse> => request("GET", "/api/v1/social/facebook", facebookResponseSchema),
+    disconnectFacebook: (): Promise<OkResponse> => request("DELETE", "/api/v1/social/facebook", okResponseSchema, {}),
     userProfile: (handle: string): Promise<UserProfileResponse> => request("GET", user(handle), userProfileResponseSchema),
     personAction: (handle: string, action: PersonAction, reason?: string): Promise<OkResponse> => request("POST", user(handle), okResponseSchema, { action, reason }),
     likeActivity: (body: LikeRequest): Promise<OkResponse> => request("POST", "/api/v1/social/like", okResponseSchema, body),

@@ -1,9 +1,11 @@
 "use server";
 
-import { likeRequestSchema, personActionSchema, profileRequestSchema, publishWorkoutRequestSchema, sharedWorkoutActionSchema, watchLinkRequestSchema, type FeedResponse, type FeedScope, type PersonAction, type SharedWorkoutAction, type WatchLinkRequest } from "@legymdary/shared";
+import { badgesSeenRequestSchema, challengeRequestSchema, weekGoalsSchema, likeRequestSchema, personActionSchema, profileRequestSchema, publishWorkoutRequestSchema, sharedWorkoutActionSchema, watchLinkRequestSchema, type FeedDaysResponse, type FeedScope, type PersonAction, type SharedWorkoutAction, type WatchLinkRequest } from "@legymdary/shared";
 import { revalidatePath } from "next/cache";
-import { hideActivity, getFeed, leaveSocial, likeActivity, personAction, publishWorkout, saveProfile, sharedWorkoutAction, startSharedWorkout, unpublishWorkout } from "@/lib/services/social";
+import { hideActivity, getFeedDays, leaveSocial, likeActivity, personAction, publishWorkout, saveProfile, sharedWorkoutAction, startSharedWorkout, unpublishWorkout } from "@/lib/services/social";
+import { disconnectFacebook } from "@/lib/services/facebook";
 import { RateLimitError, UserError } from "@/lib/services/util";
+import { joinChallenge, markBadgesSeen, saveWeekGoals } from "@/lib/services/week";
 import { dismissWatchLink, linkWorkout, unlinkWorkout } from "@/lib/services/watch-link";
 import { requireUserId, userToday } from "@/lib/session";
 
@@ -50,14 +52,36 @@ export async function hideActivityAction(key: string, on: boolean): Promise<Resu
   return run((userId) => hideActivity(userId, String(key), !!on));
 }
 
-export async function moreFeedAction(scope: FeedScope, before: string): Promise<Result<FeedResponse>> {
+export async function moreFeedAction(scope: FeedScope, before: string): Promise<Result<FeedDaysResponse>> {
   const userId = await requireUserId();
   try {
-    return { ok: true, ...(await getFeed(userId, scope === "everyone" ? "everyone" : "following", await userToday(), String(before))) };
+    return { ok: true, ...(await getFeedDays(userId, scope === "everyone" ? "everyone" : "following", await userToday(), String(before))) };
   } catch (e) {
     if (e instanceof UserError) return { error: e.message };
     throw e;
   }
+}
+
+export async function saveWeekGoalsAction(input: unknown): Promise<Result> {
+  const p = weekGoalsSchema.safeParse(input);
+  if (!p.success) return { error: "Pick a number of days for each goal." };
+  return run(async (userId) => saveWeekGoals(userId, p.data, await userToday()));
+}
+
+export async function badgesSeenAction(ids: string[]): Promise<Result> {
+  const p = badgesSeenRequestSchema.safeParse({ ids });
+  if (!p.success) return { error: "Unknown badge" };
+  return run((userId) => markBadgesSeen(userId, p.data.ids));
+}
+
+export async function joinChallengeAction(input: unknown): Promise<Result> {
+  const p = challengeRequestSchema.safeParse(input);
+  if (!p.success) return { error: "Pick a country from the list." };
+  return run((userId) => joinChallenge(userId, p.data));
+}
+
+export async function disconnectFacebookAction(): Promise<Result> {
+  return run(disconnectFacebook);
 }
 
 export async function publishWorkoutAction(input: unknown): Promise<Result<{ id: number }>> {

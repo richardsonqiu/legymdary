@@ -1,8 +1,10 @@
 import { foodTone, stepTone, type HomeScores, type TodayResponse } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { Platform, Pressable, View } from "react-native";
+import { Avatar } from "../social/parts";
 import { useTheme } from "../theme";
 import { Card, FactorChip, Logo, Pill, ScoreRing, Text, TickBar, toneWord, useTones } from "../ui";
+import { RECOVERY } from "./links";
 import { TodayNotice } from "./TodayNotice";
 
 const ADVICE: Record<"push" | "normal" | "easy", string> = {
@@ -12,30 +14,15 @@ const ADVICE: Record<"push" | "normal" | "easy", string> = {
 };
 
 /** Logo, account button and greeting. */
-export function HomeHeader({ name, initial, date, onAccount }: { name?: string; initial: string; date: string; onAccount: () => void }) {
-  const t = useTheme();
+export function HomeHeader({ name, avatar, date, onAccount }: { name?: string; avatar: string; date: string; onAccount: () => void }) {
   const h = new Date().getHours();
   const greet = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Logo size={26} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Account"
-          onPress={onAccount}
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 22,
-            alignItems: "center",
-            justifyContent: "center",
-            borderWidth: 1,
-            borderColor: t.border,
-            backgroundColor: t.dark ? "rgba(34,34,33,0.8)" : "rgba(255,255,255,0.8)",
-          }}
-        >
-          <Text style={{ fontWeight: "600" }}>{initial}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Your profile and settings" onPress={onAccount}>
+          <Avatar name={avatar} size={44} />
         </Pressable>
       </View>
       <View>
@@ -84,12 +71,12 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
   return (
     <View style={{ gap: 16 }}>
       <View style={{ flexDirection: "row" }}>
-        <ScoreRing value={r?.score ?? null} label="Readiness" onPress={() => router.navigate("/insights")} />
+        <ScoreRing value={r?.score ?? null} label="Readiness" onPress={() => router.navigate(RECOVERY)} />
         <ScoreRing
           value={s?.sleepScore ?? null}
           display={s?.sleepScore == null && s?.sleepHours != null ? `${s.sleepHours}h` : undefined}
           label="Sleep"
-          onPress={() => router.navigate("/insights")}
+          onPress={() => router.navigate(RECOVERY)}
         />
         <ScoreRing value={fuelPct} display={fuelPct == null ? "–" : `${Math.round(fuelPct)}%`} label="Food" color={fuelColor} onPress={() => router.navigate("/food")} />
         <ScoreRing
@@ -97,15 +84,15 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
           display={steps == null ? "–" : steps >= 10000 ? `${Math.round(steps / 1000)}k` : `${(steps / 1000).toFixed(1)}k`}
           label="Steps"
           color={stepColor}
-          onPress={() => router.navigate(s?.source === "none" ? ("/account" as Href) : "/insights")}
+          onPress={() => router.navigate(s?.source === "none" ? ("/account" as Href) : RECOVERY)}
         />
-        <ScoreRing value={s?.battery ?? null} label="Battery" onPress={() => router.navigate("/insights")} />
+        <ScoreRing value={s?.battery ?? null} label="Battery" onPress={() => router.navigate(RECOVERY)} />
       </View>
 
       {s ? <TodayNotice today={d.date} scores={s} /> : null}
 
       <Card
-        onPress={() => router.navigate(r ? "/insights" : "/food")}
+        onPress={() => router.navigate(r ? RECOVERY : "/food")}
         accessibilityLabel={r ? `Readiness ${r.score} of 100, ${r.label}` : "Today's food"}
         style={{ borderRadius: 28, padding: 20, backgroundColor: t.dark ? "rgba(34,34,33,0.72)" : "rgba(255,255,255,0.78)" }}
       >

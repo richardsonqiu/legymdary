@@ -27,6 +27,7 @@ import { connectionMethods } from "./connections";
 import { trendMethods } from "./trends";
 import { socialMethods } from "./social";
 import { shareMethods } from "./share";
+import { weekMethods } from "./week";
 import {
   exercisesResponseSchema,
   logSetResponseSchema,
@@ -173,6 +174,7 @@ export function createApiClient(opts: ApiClientOptions) {
     ...trendMethods(request),
     ...socialMethods(request),
     ...shareMethods(request),
+    ...weekMethods(request),
     login: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/login", authResponseSchema, body),
     /** Creates an email + password account and returns a token, like login. */
     signUp: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/signup", authResponseSchema, body),

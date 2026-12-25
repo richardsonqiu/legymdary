@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { PageTransition } from "@/components/PageTransition";
+import { ProfileButton } from "@/components/profile/ProfileButton";
 import { PeopleIcon, SearchIcon } from "@/components/icons";
 import { Discover } from "@/components/social/Discover";
 import { Feed } from "@/components/social/Feed";
 import { JoinSocial } from "@/components/social/JoinSocial";
 import { buttonClass, EmptyState, inputClass, PageHeader } from "@/components/ui";
-import { getFeed, getMyProfile } from "@/lib/services/social";
+import { getFeedDays, getMyProfile } from "@/lib/services/social";
 import { requireUserId, userToday } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +18,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   const me = await getMyProfile(userId);
   if (!me.profile) return <JoinSocial />;
   const scope = sp.scope === "everyone" || sp.scope === "following" ? sp.scope : me.following ? "following" : "everyone";
-  const feed = await getFeed(userId, scope, today);
+  const feed = await getFeedDays(userId, scope, today);
   const fresh = me.following === 0;
   const sharing = me.profile.shared.includes("activities");
   return (
@@ -26,9 +27,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
         title="Social"
         subtitle={`${me.followers} follower${me.followers === 1 ? "" : "s"} · ${me.following} following`}
         action={
-          <Link href={`/social/u/${me.profile.handle}`} transitionTypes={["nav-forward"]} className={buttonClass("secondary", "sm")}>
-            My profile
-          </Link>
+          <ProfileButton name={me.profile.displayName} />
         }
       />
       {me.requests > 0 && (
@@ -55,7 +54,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
           </Link>
         </p>
       )}
-      {feed.items.length ? (
+      {feed.days.length ? (
         <Feed key={scope} first={feed} scope={scope} />
       ) : (
         <EmptyState

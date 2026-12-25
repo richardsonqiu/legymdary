@@ -55,6 +55,8 @@ function Routes() {
           <Stack.Screen name="recap" options={{ animation: "fade", gestureEnabled: false }} />
           <Stack.Screen name="share" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="account" />
+          <Stack.Screen name="goals" />
+          <Stack.Screen name="badges" />
           <Stack.Screen name="garmin" />
           <Stack.Screen name="health" />
         </Stack.Protected>

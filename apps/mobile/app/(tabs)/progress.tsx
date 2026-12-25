@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { deviceToday, usePrs, useRefreshAll } from "../../src/api/hooks";
 import { useBodyStats, useInsights, usePlan, useTrends } from "../../src/api/progress";
+import { Recovery } from "../../src/insights/Recovery";
 import { CalorieBalance } from "../../src/progress/CalorieBalance";
 import { DailyTargets, GoalDetails, GoalsSheet, HowItsGoing, PaceCard, StaleWeight, TargetModeCard } from "../../src/progress/Plan";
 import { BodyScans, EnergyBalanceCard, ProjectionChart } from "../../src/progress/Parity";
@@ -14,14 +15,15 @@ import { ExerciseProgress, GymVolume, WeekCompare, WeeklyTraining } from "../../
 import { BodyTrend, WeighInForm, WeighInList } from "../../src/progress/WeighIns";
 import { EmptyState, PhotoBanner, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, SubTabs } from "../../src/ui";
 
-type Tab = "body" | "goal" | "prs";
+type Tab = "body" | "recovery" | "goal" | "prs";
 const TABS: { value: Tab; label: string }[] = [
   { value: "body", label: "Body" },
+  { value: "recovery", label: "Recovery" },
   { value: "goal", label: "Goal" },
   { value: "prs", label: "PRs" },
 ];
 
-/** Progress, with the web's three sub-tabs. */
+/** Progress, with the web's four sub-tabs. */
 export default function Progress() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
@@ -49,6 +51,7 @@ export default function Progress() {
   const weights = stats.filter((x) => x.weight != null && x.date >= since).map((x) => ({ date: x.date, weight: x.weight as number }));
   const hasGym = !!charts && (charts.volume.some((w) => w.sets > 0) || charts.exercises.length > 0);
 
+  if (tab === "recovery") return <Recovery tabs={<SubTabs tabs={TABS} value={tab} onChange={setTab} />} />;
   return (
     <Screen
       header={
