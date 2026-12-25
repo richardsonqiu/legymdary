@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRefreshAll, useWorkout } from "../../../../src/api/hooks";
-import { WorkoutShare } from "../../../../src/train/WorkoutShare";
-import { WorkoutSummary } from "../../../../src/train/WorkoutSummary";
-import { WorkoutTools } from "../../../../src/train/WorkoutTools";
-import { Button, EmptyState, QueryBoundary, Screen } from "../../../../src/ui";
+import { useRefreshAll, useWorkout } from "../../../src/api/hooks";
+import { WorkoutShare } from "../../../src/train/WorkoutShare";
+import { WorkoutSummary } from "../../../src/train/WorkoutSummary";
+import { WorkoutTools } from "../../../src/train/WorkoutTools";
+import { Button, EmptyState, QueryBoundary, Screen } from "../../../src/ui";
 
 export default function WorkoutDetail() {
   const router = useRouter();

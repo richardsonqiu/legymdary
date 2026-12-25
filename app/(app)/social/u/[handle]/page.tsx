@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { PageTransition } from "@/components/PageTransition";
 import { LockIcon } from "@/components/icons";
 import { Avatar } from "@/components/social/Avatar";
-import { BackLink } from "@/components/social/BackLink";
+import { BackLink } from "@/components/BackLink";
 import { BadgeRow } from "@/components/badges/BadgeWall";
 import { DayCard } from "@/components/social/Feed";
 import { JoinSocial } from "@/components/social/JoinSocial";
@@ -32,7 +32,7 @@ export default async function PersonPage({ params }: { params: Promise<{ handle:
   const self = p.relation === "self";
   return (
     <PageTransition className="space-y-6">
-      <BackLink href={self ? "/profile" : "/social/people"} label={self ? "Profile" : "People"} />
+      <BackLink href={self ? "/profile" : "/social/people"} />
       <header className="flex items-start gap-4">
         <Avatar name={p.name} className="h-16 w-16 text-2xl" />
         <div className="min-w-0 flex-1">

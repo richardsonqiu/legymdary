@@ -1,5 +1,7 @@
 "use client";
 
+import { confirmAction } from "@/components/dialogs";
+import { BackCloses } from "@/components/back";
 import { useEffect, useState, useTransition } from "react";
 import { PlusIcon, SparkIcon, TrashIcon, XIcon } from "@/components/icons";
 import { AmountPicker } from "@/components/food/AmountPicker";
@@ -125,6 +127,13 @@ export function MealComposer({
   const eatenValues = validItems.map((i) => i.eaten ?? 1);
   const mealEaten = eatenValues.length && eatenValues.every((v) => v === eatenValues[0]) ? eatenValues[0] : null;
 
+  // Something typed, estimated or photographed? Ask before it is lost.
+  const changed = !!init.thumb || !!hint.trim() || JSON.stringify(items) !== JSON.stringify(init.items);
+  async function close() {
+    if (!saving && changed && !(await confirmAction(init.id ? "Leave without saving?" : "Discard this meal?", { message: "What you entered here is lost.", action: init.id ? "Leave" : "Discard" }))) return;
+    onClose();
+  }
+
   function save() {
     setSaveError(null);
     startSave(async () => {
@@ -155,6 +164,7 @@ export function MealComposer({
 
   return (
     <Portal>
+      <BackCloses onClose={close} />
       <div className="animate-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center">
         <div className="animate-sheet pb-safe flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-zinc-800 bg-zinc-950 sm:rounded-3xl">
           <div className="flex items-center justify-between border-b border-zinc-800/80 px-4 py-3">
@@ -162,7 +172,7 @@ export function MealComposer({
               {init.toMenu ? "New menu item" : init.id ? "Edit meal" : "Log meal"}
             </h2>
             <button
-              onClick={onClose}
+              onClick={close}
               className="flex h-9 w-9 items-center justify-center rounded-full text-zinc-400 hover:bg-zinc-800"
               aria-label="Close"
             >

@@ -2,7 +2,7 @@ import { formatPretty } from "@legymdary/shared";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageTransition } from "@/components/PageTransition";
-import { BackLink } from "@/components/social/BackLink";
+import { BackLink } from "@/components/BackLink";
 import { JoinSocial } from "@/components/social/JoinSocial";
 import { LikeButton } from "@/components/social/LikeButton";
 import { SharedWorkoutActions } from "@/components/social/SharedWorkoutActions";
@@ -27,7 +27,7 @@ export default async function SharedWorkoutPage({ params }: { params: Promise<{ 
   if (!w) notFound();
   return (
     <PageTransition className="space-y-5">
-      <BackLink href="/social/workouts" label="Workouts" />
+      <BackLink href="/social/workouts" />
       <header className="flex items-start justify-between gap-4">
         <h1 className="min-w-0 text-balance text-[28px] font-semibold leading-tight tracking-tight">{w.title}</h1>
         <LikeButton on={w.liked} count={w.likes} target={{ workoutId: w.id }} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { useKept } from "@/components/back";
 import { useState } from "react";
 import { ArrowDownIcon, ArrowUpIcon, CheckIcon, FlameIcon, ForkIcon, InfoIcon, PencilIcon, ScaleIcon, TargetIcon } from "@/components/icons";
 import { Card } from "@/components/ui";
@@ -23,7 +24,7 @@ export function CalorieBalance({
   planDaily: number | null;
   verdicts: Record<Period, string | null>;
 }) {
-  const [period, setPeriod] = useState<Period>("week");
+  const [period, setPeriod] = useKept<Period>("balance", "week");
   const [why, setWhy] = useState(false);
   const b = data[period];
   const deficit = b.balance < 0;

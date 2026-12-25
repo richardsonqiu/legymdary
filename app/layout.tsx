@@ -1,3 +1,4 @@
+import { BackWatcher } from "@/components/back";
 import { DialogHost } from "@/components/dialogs";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -69,6 +70,7 @@ export default function RootLayout({
       <body className="min-h-dvh">
         {children}
         <DialogHost />
+        <BackWatcher />
       </body>
     </html>
   );

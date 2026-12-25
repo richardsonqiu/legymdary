@@ -1,5 +1,6 @@
 "use client";
 
+import { BackButton, useGoBack } from "@/components/back";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -72,7 +73,7 @@ export function MealTimeEditor({ id, mealType, minutes, estimated }: { id: numbe
 }
 
 export function MealActions({ id, back, editHref }: { id: number; back: string; editHref: string }) {
-  const router = useRouter();
+  const goBack = useGoBack();
   const [pending, start] = useTransition();
   return (
     <div className="space-y-2 pt-2">
@@ -85,16 +86,16 @@ export function MealActions({ id, back, editHref }: { id: number; back: string; 
           if (!(await confirmAction("Delete this meal?", { action: "Delete" }))) return;
           start(async () => {
             await deleteMeal(id);
-            router.replace(back);
+            goBack(back);
           });
         }}
         className="press flex h-11 w-full items-center justify-center gap-2 text-sm font-medium text-rose-300 disabled:opacity-50"
       >
         <TrashIcon className="h-4 w-4" /> Delete
       </button>
-      <Link href={back} className={buttonClass("primary", "lg", "w-full")}>
+      <BackButton fallback={back} className={buttonClass("primary", "lg", "w-full")}>
         Done
-      </Link>
+      </BackButton>
     </div>
   );
 }

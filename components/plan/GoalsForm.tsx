@@ -5,8 +5,8 @@ import { useState, useTransition } from "react";
 import { Button, Card, Field, inputClass } from "@/components/ui";
 import { Select } from "@/components/pickers";
 import type { Goals } from "@/db/schema";
-import { saveGoals } from "@/lib/actions";
-import { ACTIVITY_LEVELS, type ActivityLevel } from "@legymdary/shared";
+import { logBodyStat, saveGoals } from "@/lib/actions";
+import { ACTIVITY_LEVELS, kg, todayStr, type ActivityLevel } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
 
 const str = (v: number | null | undefined) => (v != null ? String(v) : "");
@@ -23,6 +23,7 @@ export function GoalsForm({
   const [birthYear, setBirthYear] = useState(str(goals?.birthYear));
   const [heightCm, setHeightCm] = useState(str(goals?.heightCm));
   const [activity, setActivity] = useState<string>(goals?.activityLevel ?? "");
+  const [weight, setWeight] = useState("");
   const [targetWeight, setTargetWeight] = useState(str(goals?.targetWeight));
   const [targetBodyFat, setTargetBodyFat] = useState(str(goals?.targetBodyFat));
   const [calorieOverride, setCalorieOverride] = useState(str(goals?.calorieOverride));
@@ -32,6 +33,11 @@ export function GoalsForm({
   function submit() {
     setMsg(null);
     start(async () => {
+      if (weight.trim()) {
+        const w = await logBodyStat({ date: todayStr(), weight });
+        if (w.error) return setMsg({ ok: false, text: w.error });
+        setWeight("");
+      }
       const res = await saveGoals({
         sex: sex || null,
         birthYear: birthYear || null,
@@ -114,9 +120,16 @@ export function GoalsForm({
       <div>
         <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-500">Goal</p>
         <p className="mb-2 text-xs text-zinc-500">
-          Fill in one or both.{currentWeight != null ? ` You are ${currentWeight} kg now.` : ""}
+          Fill in a target weight, a body fat, or both.{currentWeight != null ? ` You are ${kg(currentWeight)} kg now.` : ""}
         </p>
         <div className="grid grid-cols-2 gap-3">
+          {currentWeight == null && (
+            <div className="col-span-2">
+              <Field label="Your weight now, kg">
+                <input value={weight} inputMode="decimal" placeholder="e.g. 65" onChange={(e) => setWeight(e.target.value)} className={inputClass} />
+              </Field>
+            </div>
+          )}
           <Field label="Target weight kg">
             <input
               value={targetWeight}

@@ -54,7 +54,7 @@ export function GoalRows({ week }: { week: WeekResponse }) {
 }
 
 /** Home's week: three goals, the challenge, the nearest badge and the way into a workout. */
-export function WeekCard({ week, active, onStart }: { week: WeekResponse; active?: { name: string; exerciseCount: number } | null; onStart: () => void }) {
+export function WeekCard({ week, active, onStart, simple }: { /** Nothing logged yet: only the goals and the way into a workout. */ simple?: boolean; week: WeekResponse; active?: { name: string; exerciseCount: number } | null; onStart: () => void }) {
   const t = useTheme();
   const tones = useTones();
   const router = useRouter();
@@ -71,10 +71,10 @@ export function WeekCard({ week, active, onStart }: { week: WeekResponse; active
           </Text>
         </View>
         <Button small title="Goals" variant="ghost" onPress={() => router.push("/goals" as Href)} />
-        <IconButton icon="share" label="Share your week" onPress={() => router.push(shareHref({ kind: "streaks" }))} />
+        {simple ? null : <IconButton icon="share" label="Share your week" onPress={() => router.push(shareHref({ kind: "streaks" }))} />}
       </View>
       <GoalRows week={week} />
-      {week.hasBudget ? null : (
+      {simple || week.hasBudget ? null : (
         <Pressable accessibilityRole="link" onPress={() => router.navigate({ pathname: "/progress", params: { tab: "goal" } } as unknown as Href)}>
           <Text variant="caption" style={{ color: t.muted2 }}>
             <Text variant="caption" style={{ textDecorationLine: "underline" }}>
@@ -84,6 +84,7 @@ export function WeekCard({ week, active, onStart }: { week: WeekResponse; active
           </Text>
         </Pressable>
       )}
+      {simple ? null : (
       <Pressable accessibilityRole="button" onPress={() => router.navigate(challengeHref)} style={line}>
         <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: c.hit ? t.accent : tones.track }}>
           {c.hit ? <Icon name="check" size={20} color={t.onAccent} /> : <Text style={{ fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{`${c.done}/${c.target}`}</Text>}
@@ -96,7 +97,8 @@ export function WeekCard({ week, active, onStart }: { week: WeekResponse; active
         </View>
         <Icon name="chevronRight" size={16} color={t.muted2} />
       </Pressable>
-      {next && week.next ? (
+      )}
+      {!simple && next && week.next ? (
         <Pressable accessibilityRole="button" onPress={() => router.push("/badges" as Href)} style={line}>
           <BadgeArt badge={next} earned={false} size={44} />
           <View style={{ flex: 1, gap: 6 }}>

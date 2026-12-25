@@ -1,5 +1,6 @@
 "use client";
 
+import { useGoBack } from "@/components/back";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useSyncExternalStore, useTransition } from "react";
@@ -112,6 +113,7 @@ export function FoodDiary({
   /** Garmin burn + activity bonus per date (null when Garmin isn't connected). */
   garminByDate?: Record<string, { burned: number | null; bonus: number }> | null;
 }) {
+  const goBack = useGoBack();
   const router = useRouter();
   const mounted = useMounted();
   const today = mounted ? todayStr() : null;
@@ -277,6 +279,7 @@ export function FoodDiary({
       {/* Day switcher */}
       <div className="flex items-center justify-between gap-2">
         <Link
+          replace
           href={`/food?date=${prev}`}
           className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800"
           aria-label="Previous day"
@@ -286,7 +289,7 @@ export function FoodDiary({
         <div className="text-center">
           <div className="text-sm font-medium">{isToday ? "Today" : formatPretty(date)}</div>
           {!isToday && (
-            <Link href="/food" className="text-xs text-zinc-500">
+            <Link replace href="/food" className="text-xs text-zinc-500">
               Back to today
             </Link>
           )}
@@ -295,6 +298,7 @@ export function FoodDiary({
           <span className="h-10 w-10" />
         ) : (
           <Link
+            replace
             href={next === today ? "/food" : `/food?date=${next}`}
             className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800"
             aria-label="Next day"
@@ -413,6 +417,7 @@ export function FoodDiary({
       </section>
 
       {/* My menu: meals you pinned or created, one tap to log */}
+      {(menu.length > 0 || recentMeals.length > 0) && (
       <section>
         <SectionTitle
           action={
@@ -476,6 +481,7 @@ export function FoodDiary({
           </p>
         )}
       </section>
+      )}
 
       {/* Eat again: instant re-log, no AI cost */}
       {recentMeals.length > 0 && (
@@ -611,12 +617,12 @@ export function FoodDiary({
           init={composer}
           onClose={() => {
             setComposer(null);
-            if (editId) router.replace(`/food?date=${date}`, { scroll: false });
+            if (editId) goBack(`/food?date=${date}`);
           }}
           onSaved={() => {
             setComposer(null);
-            if (editId) router.replace(`/food?date=${date}`, { scroll: false });
-            router.refresh();
+            if (editId) goBack(`/food?date=${date}`);
+            else router.refresh();
           }}
         />
       )}

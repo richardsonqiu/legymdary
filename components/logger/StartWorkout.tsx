@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { DumbbellIcon, TrashIcon } from "@/components/icons";
+import { ChevronDownIcon, DumbbellIcon, TrashIcon } from "@/components/icons";
 import {
   Button,
   Card,
@@ -110,48 +110,33 @@ export function StartWorkout({
         </section>
       )}
 
-      <Card className="space-y-4">
-        <Field label="Workout name">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Push Day"
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Date">
-          <DateField label="Date" value={date} onChange={setDate} />
-        </Field>
-        <Button
-          size="lg"
-          className="w-full"
-          onClick={startNew}
-          disabled={pending}
-        >
+      <section className="space-y-2">
+        <Button size="lg" variant={recommended ? "secondary" : "primary"} className="w-full" onClick={startNew} disabled={pending}>
           <DumbbellIcon className="h-5 w-5" />
-          {busy === "new" && pending ? "Starting…" : "Start workout"}
+          {busy === "new" && pending ? "Starting…" : recommended ? "Start an empty workout" : "Start workout"}
         </Button>
-      </Card>
-
-      {canDuplicate && (
-        <div className="space-y-2">
-          <Button
-            variant="secondary"
-            size="lg"
-            className="w-full"
-            onClick={dup}
-            disabled={pending}
-          >
-            {busy === "dup" && pending
-              ? "Duplicating…"
-              : "Duplicate last workout"}
+        {canDuplicate && (
+          <Button variant="secondary" size="lg" className="w-full" onClick={dup} disabled={pending}>
+            {busy === "dup" && pending ? "Copying…" : "Repeat last workout"}
           </Button>
-          <p className="text-center text-xs text-zinc-500">
-            Starts with the exercises from your last session.
-          </p>
-        </div>
-      )}
-
+        )}
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 text-sm text-zinc-400 [&::-webkit-details-marker]:hidden">
+            Name it or pick another date <ChevronDownIcon className="h-4 w-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <Card className="mt-1 space-y-4">
+            <Field label="Workout name">
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Push Day" className={inputClass} />
+            </Field>
+            <Field label="Date">
+              <DateField label="Date" value={date} onChange={setDate} />
+            </Field>
+            <Button size="lg" className="w-full" onClick={startNew} disabled={pending}>
+              Start workout
+            </Button>
+          </Card>
+        </details>
+      </section>
     </div>
   );
 }

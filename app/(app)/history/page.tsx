@@ -1,3 +1,4 @@
+import { KeptDetails } from "@/components/back";
 import { userToday } from "@/lib/session";
 import { ConsistencyCalendar } from "@/components/consistency/ConsistencyCalendar";
 import { PageTransition } from "@/components/PageTransition";
@@ -54,7 +55,7 @@ export default async function HistoryPage() {
               </Card>
             ))}
             {workouts.length > 5 && (
-              <details>
+              <KeptDetails name="older sessions">
                 <summary className="cursor-pointer rounded-xl border border-white/[0.07] px-4 py-3 text-center text-sm text-zinc-300">
                   Show {workouts.length - 5} older
                 </summary>
@@ -65,7 +66,7 @@ export default async function HistoryPage() {
                     </Card>
                   ))}
                 </div>
-              </details>
+              </KeptDetails>
             )}
           </div>
         </section>

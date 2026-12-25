@@ -1,7 +1,8 @@
 "use client";
 
+import { useKept } from "@/components/back";
 import { addDays, addMonths, endOfMonth, format, parseISO, startOfMonth, startOfWeek } from "date-fns";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Segmented } from "@/components/charts/common";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { Card } from "@/components/ui";
@@ -24,9 +25,9 @@ function tip(d: ConsistencyDay | undefined, date: string) {
 
 export function ConsistencyCalendar({ days }: { days: ConsistencyDay[] }) {
   const mounted = useSyncExternalStore(noop, () => true, () => false);
-  const [layer, setLayer] = useState<Layer>("both");
-  const [view, setView] = useState<View>("month");
-  const [month, setMonth] = useState<string | null>(null);
+  const [layer, setLayer] = useKept<Layer>("layer", "both");
+  const [view, setView] = useKept<View>("view", "month");
+  const [month, setMonth] = useKept<string | null>("month", null);
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const today = mounted ? todayStr() : null;

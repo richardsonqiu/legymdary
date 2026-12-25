@@ -1,5 +1,6 @@
 "use client";
 
+import { BackCloses } from "@/components/back";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
@@ -111,6 +112,7 @@ export function NudgePopup({ nudge }: { nudge: Nudge | null }) {
 
   return (
     <Portal>
+      <BackCloses onClose={close} />
       <div className="animate-backdrop fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center" onClick={close}>
         <div
           role="dialog"

@@ -13,10 +13,10 @@ import {
 } from "@/components/score/TodayScores";
 import { homeGuideInput } from "@/lib/services/home-guide";
 import { homeRecovery, recoverySources } from "@/lib/services/home-recovery";
-import { sceneFor, sceneStyle, addDaysStr, formatShort, kg, localDateMinutes, mealRegularity } from "@legymdary/shared";
+import { buildTodayGuide, isStarting, sceneFor, sceneStyle, addDaysStr, formatShort, kg, localDateMinutes, mealRegularity } from "@legymdary/shared";
 import { WorkoutSummary } from "@/components/WorkoutSummary";
-import { DumbbellIcon, ShareIcon, TrophyIcon, WatchIcon, CalendarIcon, ChevronRightIcon } from "@/components/icons";
-import { buttonClass, Card, EmptyState, SectionTitle } from "@/components/ui";
+import { ShareIcon, TrophyIcon, WatchIcon, CalendarIcon, ChevronRightIcon } from "@/components/icons";
+import { buttonClass, Card, SectionTitle } from "@/components/ui";
 import {
   getActiveWorkout,
   getDailyTotals,
@@ -123,6 +123,8 @@ export default async function DashboardPage() {
 
   // ---- Inputs for the plain-language "Today" guide ----
   const guide = homeGuideInput({ today: serverToday, energy, scans, totals: foodTotals, consistency: consistencyDays, slots, moveGoal: week.goals[0].target, goalWeek: await hasGoalWeek(await requireUserId()) });
+  const starting = isStarting(buildTodayGuide(guide, serverToday, 12).onboarding);
+  const fresh = week.badges.fresh.filter((id) => id !== "club-1");
   const garminSyncing = user?.id
     ? [scheduleGarminSync(user.id, energy.garmin), scheduleOuraSync(user.id, energy.oura)].some(Boolean)
     : false;
@@ -144,34 +146,16 @@ export default async function DashboardPage() {
 
       <TodayScores s={scores} />
 
-      <NewBadges key={week.badges.fresh.join()} ids={week.badges.fresh} />
+      {/* The welcome badge has its place in the first steps. */}
+      <NewBadges key={fresh.join()} ids={fresh} />
 
       <FirstSteps g={guide} />
 
       <WatchLinkCards prompts={watchPrompts} />
 
-      <WeekCard week={week} active={active ? { name: active.name, count: active.exerciseCount } : null} />
+      <WeekCard week={week} active={active ? { name: active.name, count: active.exerciseCount } : null} simple={starting} />
 
-      {!rhythm.calibrating && rhythm.score != null && <RhythmReadyCard label={rhythm.label} score={rhythm.score} action={rhythm.actions[0] ?? null} />}
-
-      <RecapBanner today={serverToday} days={consistencyDays} />
-
-      {card?.sleep && <SleepSummaryCard s={card.sleep} compact />}
-
-      {timeline && (
-        <section>
-          <SectionTitle
-            action={
-              <Link href="/timeline" transitionTypes={["nav-forward"]} className="text-xs text-zinc-400">
-                Full timeline →
-              </Link>
-            }
-          >
-            Today so far
-          </SectionTitle>
-          <Timeline data={timeline} limit={3} />
-        </section>
-      )}
+      {!starting && <TodayGuide g={guide} />}
 
       <NudgePopup nudge={nudgeFrom(energy, serverToday)} />
       {energy.review?.decision === "pending" && energy.review.suggested != null && (
@@ -190,26 +174,30 @@ export default async function DashboardPage() {
           <ChevronRightIcon className="h-4 w-4 text-sky-200/70" />
         </Link>
       )}
-      <TodayGuide g={guide} />
 
-      {!energy.wearable && (
-        <Link
-          href="/connect"
-          transitionTypes={["nav-forward"]}
-          className="flex items-center gap-3 rounded-2xl border border-dashed border-zinc-700 px-4 py-3 text-sm text-zinc-300 hover:bg-zinc-900/50"
-        >
-          <WatchIcon className="h-5 w-5 shrink-0 text-zinc-500" />
-          <span>
-            <b>Connect Garmin or Apple Watch</b>
-            <span className="block text-xs text-zinc-500">
-              See calories in vs out, recovery and your real maintenance
-              calories.
-            </span>
-          </span>
-        </Link>
+      {!rhythm.calibrating && rhythm.score != null && <RhythmReadyCard label={rhythm.label} score={rhythm.score} action={rhythm.actions[0] ?? null} />}
+
+      <RecapBanner today={serverToday} days={consistencyDays} />
+
+      {card?.sleep && <SleepSummaryCard s={card.sleep} compact />}
+
+      {!!timeline?.events.length && (
+        <section>
+          <SectionTitle
+            action={
+              <Link href="/timeline" transitionTypes={["nav-forward"]} className="text-xs text-zinc-400">
+                Full timeline →
+              </Link>
+            }
+          >
+            Today so far
+          </SectionTitle>
+          <Timeline data={timeline} limit={3} />
+        </section>
       )}
 
       {/* Last workout */}
+      {(latestActivity || lastFinished) && (
       <section>
         <SectionTitle
           action={
@@ -224,8 +212,7 @@ export default async function DashboardPage() {
         >
           Last workout
         </SectionTitle>
-        {latestActivity || lastFinished ? (
-          <div className="space-y-2">
+                  <div className="space-y-2">
             <Link href="/share?kind=latest" className={buttonClass("secondary", "md", "w-full")}>
               <ShareIcon className="h-5 w-5" /> Share as a story or post
             </Link>
@@ -245,14 +232,8 @@ export default async function DashboardPage() {
                 <GarminActivityList activities={latest} short />
               )}
           </div>
-        ) : (
-          <EmptyState
-            icon={<DumbbellIcon className="h-6 w-6" />}
-            title="No workouts yet"
-            description="Log a gym session in Workout, or connect Garmin to bring in runs, rides and more."
-          />
-        )}
       </section>
+      )}
 
       {/* PRs this week */}
       {prsThisWeek.length > 0 && (
@@ -301,6 +282,23 @@ export default async function DashboardPage() {
             ))}
           </ul>
         </section>
+      )}
+
+      {!energy.wearable && (
+        <Link
+          href="/connect"
+          transitionTypes={["nav-forward"]}
+          className="flex items-center gap-3 rounded-2xl border border-dashed border-zinc-700 px-4 py-3 text-sm text-zinc-300 hover:bg-zinc-900/50"
+        >
+          <WatchIcon className="h-5 w-5 shrink-0 text-zinc-500" />
+          <span>
+            <b>Connect Garmin or Apple Watch</b>
+            <span className="block text-xs text-zinc-500">
+              See calories in vs out, recovery and your real maintenance
+              calories.
+            </span>
+          </span>
+        </Link>
       )}
     </PageTransition>
   );

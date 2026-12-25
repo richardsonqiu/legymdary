@@ -1,3 +1,4 @@
+import { BackButton } from "@/components/back";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageTransition } from "@/components/PageTransition";
@@ -41,14 +42,11 @@ export default async function MealPage({ params }: { params: Promise<{ id: strin
           ["--banner-pos" as string]: "center",
         }}
       >
-        <Link
-          href={back}
-          transitionTypes={["nav-back"]}
-          aria-label="Back to Food"
+        <BackButton fallback={back} label="Back"
           className="press absolute left-4 top-[max(1rem,env(safe-area-inset-top))] flex h-10 w-10 items-center justify-center rounded-full bg-black/35 text-paper backdrop-blur"
         >
           <ChevronLeftIcon className="h-5 w-5" />
-        </Link>
+        </BackButton>
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-paper/75">
             {meal.mealType} · {formatPretty(meal.date)}

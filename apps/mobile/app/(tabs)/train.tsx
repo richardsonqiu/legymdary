@@ -1,14 +1,14 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { useActiveWorkout, useLastWorkouts, useRefreshAll, useTemplates } from "../../../src/api/hooks";
-import { ActiveWorkout } from "../../../src/train/ActiveWorkout";
-import { Exercises } from "../../../src/train/Exercises";
-import { History } from "../../../src/train/History";
-import { RestTimer } from "../../../src/train/RestTimer";
-import { StartWorkout } from "../../../src/train/StartWorkout";
-import { WatchLinkCards } from "../../../src/train/WatchLinkCards";
-import { PhotoBanner, QueryBoundary, Screen, SubTabs } from "../../../src/ui";
+import { useActiveWorkout, useLastWorkouts, useRefreshAll, useTemplates } from "../../src/api/hooks";
+import { ActiveWorkout } from "../../src/train/ActiveWorkout";
+import { Exercises } from "../../src/train/Exercises";
+import { History } from "../../src/train/History";
+import { RestTimer } from "../../src/train/RestTimer";
+import { StartWorkout } from "../../src/train/StartWorkout";
+import { WatchLinkCards } from "../../src/train/WatchLinkCards";
+import { PhotoBanner, QueryBoundary, Screen, SubTabs } from "../../src/ui";
 
 type Tab = "workout" | "history" | "exercises";
 const TABS: { value: Tab; label: string }[] = [

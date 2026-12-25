@@ -66,10 +66,16 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
       ? "Shows after your watch syncs a night of sleep."
       : s?.source === "apple_upload"
         ? "Upload a fresh Apple Health export to see last night."
-        : `Connect Garmin, or sync ${Platform.OS === "ios" ? "Apple Health" : "Health Connect"}, to see your recovery here.`;
+        : null;
+
+  // Rings and the big card only once there is something to put in them.
+  const synced = d.wearable || (!!s && s.source !== "none");
+  const rings = synced || !!r || s?.sleepScore != null || steps != null;
+  const big = synced || !!r || target != null;
 
   return (
     <View style={{ gap: 16 }}>
+      {rings ? (
       <View style={{ flexDirection: "row" }}>
         <ScoreRing value={r?.score ?? null} label="Readiness" onPress={() => router.navigate(RECOVERY)} />
         <ScoreRing
@@ -88,9 +94,11 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
         />
         <ScoreRing value={s?.battery ?? null} label="Battery" onPress={() => router.navigate(RECOVERY)} />
       </View>
+      ) : null}
 
       {s ? <TodayNotice today={d.date} scores={s} /> : null}
 
+      {big ? (
       <Card
         onPress={() => router.navigate(r ? RECOVERY : "/food")}
         accessibilityLabel={r ? `Readiness ${r.score} of 100, ${r.label}` : "Today's food"}
@@ -125,6 +133,7 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
           </View>
         ) : null}
       </Card>
+      ) : null}
     </View>
   );
 }

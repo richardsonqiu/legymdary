@@ -23,6 +23,8 @@ export function MealRhythm({ date }: { date: string }) {
   const d = q.data;
   // An older server answers 404: show the diary without this card, like the web does when there is no data.
   if (!d) return null;
+  // Nothing timed in the last two weeks: nothing to show yet.
+  if (!d.day.length && !d.week.length && !d.regularity.days) return null;
   const reg = d.regularity;
   const day = d.day.filter((m) => m.calories >= 15).sort((a, b) => a.minutes - b.minutes);
   return (

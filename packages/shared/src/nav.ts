@@ -51,7 +51,7 @@ export const NAV: NavGroup[] = [
       { href: "/stats", label: "Body" },
       { href: "/insights", label: "Recovery" },
       { href: "/plan", label: "Goal" },
-      { href: "/prs", label: "PRs" },
+      { href: "/prs", label: "Records" },
     ],
   },
 ];

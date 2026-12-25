@@ -60,6 +60,16 @@ export default async function InsightsPage({
   const noNight = !card.readiness && !card.sleep && !((card.lastNight.sleepHours ?? 0) > 0);
   const garminSyncing = [scheduleGarminSync(userId, garmin), scheduleOuraSync(userId, oura)].some(Boolean);
 
+  // Nothing measures sleep yet: only the way to connect something.
+  if (noNight && !sources.length && card.coverage.sleepDays === 0) {
+    return (
+      <PageTransition className="space-y-6">
+        <PageHeader title="Recovery" eyebrow="Insights" subtitle="Sleep and training vs your usual" image="sleep" />
+        <NoNightCard date={date} today={today} lastNight={day.lastNight} todaySynced={day.todaySynced} sources={sources} />
+      </PageTransition>
+    );
+  }
+
   return (
     <PageTransition className="space-y-6">
       {garminSyncing && <AutoRefresh />}
@@ -82,6 +92,7 @@ export default async function InsightsPage({
 
       <div className="flex items-center justify-between gap-2">
         <Link
+          replace
           href={`/insights?date=${addDaysStr(date, -1)}`}
           className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800"
           aria-label="Previous day"
@@ -91,7 +102,7 @@ export default async function InsightsPage({
         <div className="text-center">
           <div className="text-sm font-medium">{formatPretty(date)}</div>
           {!isLatest && (
-            <Link href="/insights" className="text-xs text-zinc-500">
+            <Link replace href="/insights" className="text-xs text-zinc-500">
               {latest === today ? "Back to today" : "Back to latest"}
             </Link>
           )}
@@ -100,7 +111,8 @@ export default async function InsightsPage({
           <span className="h-10 w-10" />
         ) : (
           <Link
-            href={`/insights?date=${addDaysStr(date, 1)}`}
+            replace
+          href={`/insights?date=${addDaysStr(date, 1)}`}
             className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800"
             aria-label="Next day"
           >
@@ -130,15 +142,17 @@ export default async function InsightsPage({
         </section>
       )}
 
-      <section>
-        <SectionTitle>Coach&apos;s brief</SectionTitle>
-        <AiBrief
-          key={date}
-          date={date}
-          aiReady={!!process.env.ANTHROPIC_API_KEY}
-          initial={stored ? { ...stored, createdAt: stored.createdAt.toISOString() } : null}
-        />
-      </section>
+      {!!process.env.ANTHROPIC_API_KEY && (
+        <section>
+          <SectionTitle>Coach&apos;s brief</SectionTitle>
+          <AiBrief
+            key={date}
+            date={date}
+            aiReady
+            initial={stored ? { ...stored, createdAt: stored.createdAt.toISOString() } : null}
+          />
+        </section>
+      )}
 
       {!noNight && (
         <section>

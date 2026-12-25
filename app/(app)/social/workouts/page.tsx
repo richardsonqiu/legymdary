@@ -30,7 +30,7 @@ export default async function SharedWorkoutsPage({ searchParams }: { searchParam
       <SearchBox q={q} placeholder="Search workouts, exercises or muscles" keep={sort === "new" ? { sort } : {}} />
       <nav aria-label="Order" className="flex gap-5 border-b border-zinc-800 text-sm font-medium">
         {(["popular", "new"] as const).map((s) => (
-          <Link key={s} href={href(s)} aria-current={s === sort ? "page" : undefined} className={cn("-mb-px border-b-2 pb-2.5", s === sort ? "border-teal-300 text-zinc-50" : "border-transparent text-zinc-500")}>
+          <Link key={s} replace scroll={false} href={href(s)} aria-current={s === sort ? "page" : undefined} className={cn("-mb-px border-b-2 pb-2.5", s === sort ? "border-teal-300 text-zinc-50" : "border-transparent text-zinc-500")}>
             {s === "popular" ? "Most thumbs up" : "Newest"}
           </Link>
         ))}

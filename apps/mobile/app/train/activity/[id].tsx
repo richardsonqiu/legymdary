@@ -1,11 +1,11 @@
 import { formatPretty, type ActivityDetail } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
-import { useActivity, useLastWorkouts, useMutation, useRefreshAll } from "../../../../src/api/hooks";
-import { useSocialActions } from "../../../../src/api/social";
-import { appHref } from "../../../../src/home/links";
-import { shareHref } from "../../../../src/share/links";
-import { useTheme } from "../../../../src/theme";
+import { useActivity, useLastWorkouts, useMutation, useRefreshAll } from "../../../src/api/hooks";
+import { useSocialActions } from "../../../src/api/social";
+import { appHref } from "../../../src/home/links";
+import { shareHref } from "../../../src/share/links";
+import { useTheme } from "../../../src/theme";
 import {
   Bar,
   Button,
@@ -16,7 +16,7 @@ import {
   Section,
   Text,
   useTones,
-} from "../../../../src/ui";
+} from "../../../src/ui";
 
 /** The same five zones and words as the web activity page (lib/garmin/activity.ts ZONES). */
 const ZONES = [
@@ -139,7 +139,7 @@ function Exercises({ id }: { id: string }) {
       {linked?.finished ? (
         <Button small title={`Exercises: ${linked.name}`} variant="secondary" onPress={open} />
       ) : (
-        <Button small title={linked ? "Continue logging" : "Add exercises"} variant="secondary" loading={isBusy("log")} onPress={() => void run("log", () => act.logActivity(id)).then((r) => r && router.navigate(appHref("/log")))} />
+        <Button small title={linked ? "Continue logging" : "Add exercises"} variant="secondary" loading={isBusy("log")} onPress={() => void run("log", () => act.logActivity(id)).then((r) => r && router.dismissTo(appHref("/log")))} />
       )}
     </View>
   );

@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { BackCloses } from "@/components/back";
+import { useEffect, useState } from "react";
 import { XIcon } from "@/components/icons";
 import { Portal } from "@/components/Portal";
 import { cn } from "@/lib/utils";
 
-const KEY = "oneup.mealIntro.v1";
 const SLIDES = [
   {
     image: "salmon",
@@ -29,40 +29,21 @@ const SLIDES = [
   },
 ];
 
-const listeners = new Set<() => void>();
-const subscribe = (fn: () => void) => {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-};
-function seen() {
-  try {
-    return localStorage.getItem(KEY) === "1";
-  } catch {
-    return true;
-  }
-}
-
-/** Four short slides about meal insights. Shows once, then from the info button. */
+/** Four short slides about meal insights. Opened from the info button. */
 export function MealIntro({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const alreadySeen = useSyncExternalStore(subscribe, seen, () => true);
   const [i, setI] = useState(0);
-  const show = open || !alreadySeen;
 
   useEffect(() => {
-    if (!show) return;
+    if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [show]);
+  }, [open]);
 
-  if (!show) return null;
+  if (!open) return null;
   const close = () => {
-    try {
-      localStorage.setItem(KEY, "1");
-    } catch {}
-    listeners.forEach((l) => l());
     setI(0);
     onClose();
   };
@@ -71,6 +52,7 @@ export function MealIntro({ open, onClose }: { open: boolean; onClose: () => voi
 
   return (
     <Portal>
+      <BackCloses onClose={close} />
       <div role="dialog" aria-modal="true" aria-label="Meal insights" className="animate-fade-in fixed inset-0 z-[60] flex flex-col bg-zinc-950">
         <div className="pb-safe mx-auto flex w-full max-w-2xl flex-1 flex-col px-6 pt-[max(1rem,env(safe-area-inset-top))]">
           <button onClick={close} aria-label="Close" className="press -ml-2 mt-2 flex h-10 w-10 items-center justify-center rounded-full text-zinc-300 hover:bg-white/10">

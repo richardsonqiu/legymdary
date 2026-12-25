@@ -2,15 +2,15 @@ import type { FeedDay, FeedScope, Person, PersonAction, WorkoutSort } from "@leg
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { useMutation } from "../../../src/api/hooks";
-import { useFeed, useMyProfile, usePeopleList, usePeopleSearch, useSharedWorkouts, useSocialActions } from "../../../src/api/social";
-import { useAuth } from "../../../src/auth";
-import { ShareLatest } from "../../../src/share/ShareLatest";
-import { InviteCard } from "../../../src/social/InviteCard";
-import { Avatar, DayCard, PersonRow, SharedWorkoutCard, useSettled } from "../../../src/social/parts";
-import { useTheme } from "../../../src/theme";
-import { Challenge } from "../../../src/week/Challenge";
-import { Button, Card, EmptyState, Icon, PhotoBanner, QueryBoundary, Screen, Section, Segmented, SkeletonRows, SubTabs, Text, TextField } from "../../../src/ui";
+import { useMutation } from "../../src/api/hooks";
+import { useFeed, useMyProfile, usePeopleList, usePeopleSearch, useSharedWorkouts, useSocialActions } from "../../src/api/social";
+import { useAuth } from "../../src/auth";
+import { ShareLatest } from "../../src/share/ShareLatest";
+import { InviteCard } from "../../src/social/InviteCard";
+import { Avatar, DayCard, PersonRow, SharedWorkoutCard, useSettled } from "../../src/social/parts";
+import { useTheme } from "../../src/theme";
+import { Challenge } from "../../src/week/Challenge";
+import { Button, Card, EmptyState, Icon, PhotoBanner, QueryBoundary, Screen, Section, Segmented, SkeletonRows, SubTabs, Text, TextField } from "../../src/ui";
 
 type Tab = "feed" | "challenge" | "workouts" | "people";
 const TABS: { value: Tab; label: string }[] = [

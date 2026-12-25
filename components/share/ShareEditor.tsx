@@ -1,5 +1,6 @@
 "use client";
 
+import { useGoBack } from "@/components/back";
 import {
   DEFAULT_DESIGN,
   IMAGE_SHAPES,
@@ -125,6 +126,7 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [pictures, setPictures] = useState<Pictures>({});
   const [ready, setReady] = useState(false);
+  const goBack = useGoBack();
   const [tab, setTab] = useState<Tab>("Stats");
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -293,7 +295,7 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
             </button>
           ))}
         </div>
-        <button type="button" aria-label="Close" onClick={() => (history.length > 1 ? router.back() : router.push("/dashboard"))} className="press flex h-10 w-10 items-center justify-center rounded-full bg-zinc-800/60">
+        <button type="button" aria-label="Close" onClick={() => goBack("/dashboard")} className="press flex h-10 w-10 items-center justify-center rounded-full bg-zinc-800/60">
           <XIcon className="h-5 w-5" />
         </button>
       </header>

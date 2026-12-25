@@ -60,6 +60,16 @@ function Routes() {
           <Stack.Screen name="badges" />
           <Stack.Screen name="garmin" />
           <Stack.Screen name="health" />
+          {/* Detail pages lie over the tabs, so back always returns to the page and tab they were opened from. */}
+          <Stack.Screen name="food/add" options={{ presentation: "modal" }} />
+          <Stack.Screen name="food/meal/[id]" />
+          <Stack.Screen name="food/edit/[id]" />
+          <Stack.Screen name="food/learn/[key]" />
+          <Stack.Screen name="train/workout/[id]" />
+          <Stack.Screen name="train/activity/[id]" />
+          <Stack.Screen name="social/profile" />
+          <Stack.Screen name="social/user/[handle]" />
+          <Stack.Screen name="social/workout/[id]" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />

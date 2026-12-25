@@ -1,5 +1,6 @@
 "use client";
 
+import { BackCloses } from "@/components/back";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -322,6 +323,7 @@ function AddScanSheet({ mode, onClose, onSaved }: { mode: "upload" | "manual"; o
 
   return (
     <Portal>
+      <BackCloses onClose={onClose} />
       <div className="animate-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center">
         <div className="animate-sheet pb-safe flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-zinc-800 bg-zinc-950 sm:rounded-3xl">
           <div className="flex items-center justify-between border-b border-zinc-800/80 px-4 py-3">

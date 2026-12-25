@@ -1,11 +1,11 @@
 import { NUTRIENTS, NUTRIENT_INFO, type NutrientInfo, type NutrientKey } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
-import { useApi } from "../../../../src/api/hooks";
-import { LevelBar, LevelWord } from "../../../../src/food/QualityParts";
-import { qualityOf } from "../../../../src/food/MealCard";
-import { useTheme } from "../../../../src/theme";
-import { Button, Card, Collapsible, EmptyState, Screen, Section, Text, type PhotoName } from "../../../../src/ui";
+import { useApi } from "../../../src/api/hooks";
+import { LevelBar, LevelWord } from "../../../src/food/QualityParts";
+import { qualityOf } from "../../../src/food/MealCard";
+import { useTheme } from "../../../src/theme";
+import { Button, Card, Collapsible, EmptyState, Screen, Section, Text, type PhotoName } from "../../../src/ui";
 
 const LEVELS = [
   { key: "low", position: 0.17 },

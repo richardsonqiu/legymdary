@@ -2,7 +2,7 @@ import { addDaysStr } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { deviceToday, usePrs, useRefreshAll } from "../../src/api/hooks";
+import { deviceToday, useRecentMeals, usePrs, useRefreshAll } from "../../src/api/hooks";
 import { useBodyStats, useInsights, usePlan, useTrends } from "../../src/api/progress";
 import { Recovery } from "../../src/insights/Recovery";
 import { CalorieBalance } from "../../src/progress/CalorieBalance";
@@ -13,14 +13,14 @@ import { RecapTiles } from "../../src/progress/RecapTiles";
 import { BurnBonusCard, RelockCard, ReviewCard } from "../../src/progress/Review";
 import { ExerciseProgress, GymVolume, WeekCompare, WeeklyTraining } from "../../src/progress/Training";
 import { BodyTrend, WeighInForm, WeighInList } from "../../src/progress/WeighIns";
-import { EmptyState, PhotoBanner, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, SubTabs } from "../../src/ui";
+import { Button, EmptyState, PhotoBanner, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, SubTabs, Text } from "../../src/ui";
 
 type Tab = "body" | "recovery" | "goal" | "prs";
 const TABS: { value: Tab; label: string }[] = [
   { value: "body", label: "Body" },
   { value: "recovery", label: "Recovery" },
   { value: "goal", label: "Goal" },
-  { value: "prs", label: "PRs" },
+  { value: "prs", label: "Records" },
 ];
 
 /** Progress, with the web's four sub-tabs. */
@@ -41,6 +41,7 @@ export default function Progress() {
   const trends = useTrends();
   const insights = useInsights(null);
   const prs = usePrs();
+  const meals = useRecentMeals();
   const all = useRefreshAll([body, plan, trends, insights, prs]);
   const [editing, setEditing] = useState(false);
   const stats = body.data?.bodyStats ?? [];
@@ -50,6 +51,10 @@ export default function Progress() {
   const since = addDaysStr(today, -90);
   const weights = stats.filter((x) => x.weight != null && x.date >= since).map((x) => ({ date: x.date, weight: x.weight as number }));
   const hasGym = !!charts && (charts.volume.some((w) => w.sets > 0) || charts.exercises.length > 0);
+
+  // Each chart waits until it has something to draw.
+  const any =
+    stats.length > 0 || !!meals.data?.meals.length || (!!charts && (hasGym || charts.training.weeks.some((w) => w.gymSessions + w.garminSessions > 0)));
 
   if (tab === "recovery") return <Recovery tabs={<SubTabs tabs={TABS} value={tab} onChange={setTab} />} />;
   return (
@@ -72,9 +77,12 @@ export default function Progress() {
       {tab === "body" ? (
         <>
           {body.hasData ? <StaleBanner error={body.error} onRetry={() => void body.refresh()} /> : null}
+          {any ? (
           <Section title="Recaps">
             <RecapTiles />
           </Section>
+          ) : null}
+          {any || trends.loading || trends.error ? (
           <Section title="Calorie balance">
             {trends.loading ? (
               <SkeletonRows count={1} height={160} />
@@ -84,9 +92,11 @@ export default function Progress() {
               </QueryBoundary>
             )}
           </Section>
+          ) : null}
           <Section title="Log body stats">
             <WeighInForm latest={latest} today={today} />
           </Section>
+          {stats.length || body.loading || body.error ? (
           <Section title="Body measurements">
             {body.loading ? (
               <SkeletonRows count={2} height={120} />
@@ -96,8 +106,9 @@ export default function Progress() {
               </QueryBoundary>
             )}
           </Section>
+          ) : null}
           {/* The Calorie balance section above shows the loading and error states for all of these. */}
-          {charts ? (
+          {charts && any ? (
             <>
               <Section title="This week vs last week">
                 <WeekCompare data={charts.checkin} />
@@ -120,6 +131,7 @@ export default function Progress() {
           <Section title="Body scans">
             <BodyScans />
           </Section>
+          {stats.length || body.loading || body.error ? (
           <Section title="Weigh-ins">
             {body.loading ? (
               <SkeletonRows count={3} />
@@ -129,13 +141,26 @@ export default function Progress() {
               </QueryBoundary>
             )}
           </Section>
+          ) : null}
+          {!any && charts ? (
+            <Text variant="caption" tone="muted" style={{ textAlign: "center" }}>
+              Charts for your weight, food and training appear here as you log.
+            </Text>
+          ) : null}
         </>
       ) : tab === "goal" ? (
         plan.loading ? (
           <SkeletonRows count={2} height={120} />
         ) : (
           <QueryBoundary loading={false} error={plan.error} hasData={plan.hasData} onRetry={() => void plan.refresh()}>
-            {plan.data ? (
+            {plan.data && plan.data.plan.calorieTarget == null ? (
+              // Nothing to plan with yet: just the way to start.
+              <>
+                <DailyTargets data={plan.data} today={today} />
+                <Button title="Fill in my details" onPress={() => setEditing(true)} />
+                {editing ? <GoalsSheet visible goals={plan.data.goals} weight={plan.data.weight} onClose={() => setEditing(false)} /> : null}
+              </>
+            ) : plan.data ? (
               <>
                 <StaleWeight weightDate={latest?.date ?? null} today={today} onPress={() => setTab("body")} />
                 <Section title="Daily targets">
@@ -173,7 +198,7 @@ export default function Progress() {
                 <Section title="Your goal and details">
                   <GoalDetails onEdit={() => setEditing(true)} />
                 </Section>
-                {editing ? <GoalsSheet visible goals={plan.data.goals} onClose={() => setEditing(false)} /> : null}
+                {editing ? <GoalsSheet visible goals={plan.data.goals} weight={plan.data.weight} onClose={() => setEditing(false)} /> : null}
               </>
             ) : null}
           </QueryBoundary>

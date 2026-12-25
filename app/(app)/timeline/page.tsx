@@ -40,11 +40,12 @@ export default async function TimelinePage({ searchParams }: { searchParams: Pro
       </div>
 
       <div className="flex items-center justify-between">
-        <Link href={`/timeline?date=${addDaysStr(date, -1)}`} aria-label="Previous day" className="press rounded-full p-2 text-zinc-400 hover:bg-white/10">
+        <Link replace href={`/timeline?date=${addDaysStr(date, -1)}`} aria-label="Previous day" className="press rounded-full p-2 text-zinc-400 hover:bg-white/10">
           <ChevronLeftIcon className="h-5 w-5" />
         </Link>
         <span className="text-sm font-medium">{isToday ? "Today" : formatPretty(date)}</span>
         <Link
+          replace
           href={isToday ? "#" : `/timeline?date=${addDaysStr(date, 1)}`}
           aria-label="Next day"
           aria-disabled={isToday}

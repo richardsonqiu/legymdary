@@ -93,13 +93,15 @@ export default async function FoodPage({
         macroSplitNote={plan.macroBasis === "percent"}
         editId={typeof sp.edit === "string" && /^\d{1,9}$/.test(sp.edit) ? Number(sp.edit) : null}
       />
-      <MealRhythm
-        date={center}
-        today={serverToday}
-        meals={timed.filter((m) => m.date === center)}
-        week={timed.filter((m) => m.date >= addDaysStr(center, -6))}
-        regularity={regularity}
-      />
+      {timed.length > 0 && (
+        <MealRhythm
+          date={center}
+          today={serverToday}
+          meals={timed.filter((m) => m.date === center)}
+          week={timed.filter((m) => m.date >= addDaysStr(center, -6))}
+          regularity={regularity}
+        />
+      )}
     </PageTransition>
   );
 }

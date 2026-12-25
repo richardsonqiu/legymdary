@@ -1,9 +1,10 @@
+import { BackLink } from "@/components/BackLink";
 import { formatPretty } from "@legymdary/shared";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageTransition } from "@/components/PageTransition";
 import { GarminAttribution } from "@/components/garmin/GarminAttribution";
-import { ArrowLeftIcon, ShareIcon } from "@/components/icons";
+import { ShareIcon } from "@/components/icons";
 import { buttonClass, Card, SectionTitle } from "@/components/ui";
 import { getActivityView, trainingEffectWords, ZONES } from "@/lib/garmin/activity";
 import { requireUserId } from "@/lib/session";
@@ -69,13 +70,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
   return (
     <PageTransition className="space-y-6">
       <header className="space-y-1">
-        <Link
-          href="/history"
-          transitionTypes={["nav-back"]}
-          className="-ml-2 inline-flex h-9 items-center gap-1 rounded-lg px-2 text-sm text-zinc-400 hover:bg-zinc-800"
-        >
-          <ArrowLeftIcon className="h-4 w-4" /> History
-        </Link>
+        <BackLink href="/history" />
         <h1 className="text-2xl font-semibold tracking-tight">{a.name}</h1>
         <p className="text-sm text-zinc-400">
           {a.typeLabel}

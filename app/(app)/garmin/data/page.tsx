@@ -1,9 +1,8 @@
-import Link from "next/link";
+import { BackLink } from "@/components/BackLink";
 import { redirect } from "next/navigation";
 import { PageTransition } from "@/components/PageTransition";
 import { GarminDataExplorer } from "@/components/garmin/GarminDataExplorer";
 import { GarminAttribution } from "@/components/garmin/GarminAttribution";
-import { ArrowLeftIcon } from "@/components/icons";
 import { PageHeader } from "@/components/ui";
 import { db } from "@/db";
 import { garminConnections } from "@/db/schema";
@@ -29,13 +28,7 @@ export default async function GarminDataPage() {
         title="Garmin data"
         subtitle="Import, inspect and export everything"
         action={
-          <Link
-            href="/garmin"
-            transitionTypes={["nav-back"]}
-            className="flex h-9 items-center gap-1 rounded-lg px-2 text-sm text-zinc-400 hover:bg-zinc-800"
-          >
-            <ArrowLeftIcon className="h-4 w-4" /> Garmin
-          </Link>
+          <BackLink href="/garmin" />
         }
       />
       <GarminDataExplorer initial={status} historyDays={conn.historyDays} />

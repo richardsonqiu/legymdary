@@ -153,13 +153,15 @@ export function buildTodayGuide(g: TodayGuideInput, today: string, hour: number)
     { text: "Join the One Up Club", href: "/profile/badges", done: true },
     { text: "Log your first workout", href: "/log", done: g.hasWorkout },
     { text: "Log your first meal", href: "/food", done: g.hasMeal },
-    { text: "Set your calorie goal", href: "/plan", done: g.hasGoal },
-    { text: "Add your weight or an InBody scan", href: "/stats", done: g.weight != null || g.hasScan },
+    { text: "Set your weight and goal", href: "/plan", done: g.hasGoal && (g.weight != null || g.hasScan) },
     { text: "Hit your first weekly goal", href: "/profile/goals", done: g.hasGoalWeek },
   ];
 
   return { onboarding, now, target, actions: actions.slice(0, 5) };
 }
+
+/** Nothing logged yet: no workout and no meal. Home then shows the first steps and little else. */
+export const isStarting = (steps: GuideStep[]) => !steps.some((s) => s.done && (s.href === "/log" || s.href === "/food"));
 
 /** The year recap opens on 1 December. Until then the newest is last year's; `next` is the one still closed. */
 export function recapYear(today: string): { year: number; next: number | null } {

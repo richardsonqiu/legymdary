@@ -1,5 +1,6 @@
 "use client";
 
+import { BackCloses } from "@/components/back";
 import { useCallback, useEffect, useState } from "react";
 import { ExerciseAnimation } from "@/components/exercise/ExerciseAnimation";
 import { CheckIcon, InfoIcon, PlayIcon, XIcon } from "@/components/icons";
@@ -56,19 +57,17 @@ export function ExerciseGuideSheet({ name, muscleGroup, onClose }: { name: strin
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
     };
-  }, [onClose]);
+  }, []);
 
   if (!guide) return null;
   const pattern = PATTERNS[guide.pattern] as Pattern;
 
   return (
     <Portal>
+      <BackCloses onClose={onClose} />
       <div className="animate-backdrop fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center" onClick={onClose}>
         <div
           role="dialog"

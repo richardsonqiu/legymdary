@@ -46,7 +46,7 @@ export function GoalRows({ week }: { week: WeekResponse }) {
 }
 
 /** Home's week: three goals, the challenge, the nearest badge and the way into a workout. */
-export function WeekCard({ week, active }: { week: WeekResponse; active: { name: string; count: number } | null }) {
+export function WeekCard({ week, active, simple }: { week: WeekResponse; active: { name: string; count: number } | null; /** Nothing logged yet: only the goals and the way into a workout. */ simple?: boolean }) {
   const hits = week.goals.filter((g) => g.hit).length;
   const next = week.next ? badgeById(week.next.id) : null;
   const c = week.challenge;
@@ -63,14 +63,16 @@ export function WeekCard({ week, active }: { week: WeekResponse; active: { name:
           <Link href="/profile/goals" transitionTypes={["nav-forward"]} className={buttonClass("ghost", "sm")}>
             Goals
           </Link>
+          {!simple && (
           <Link href="/share?kind=streaks" aria-label="Share your week" className={buttonClass("ghost", "sm", "px-2.5")}>
             <ShareIcon className="h-4 w-4" />
           </Link>
+          )}
         </div>
       </div>
 
       <GoalRows week={week} />
-      {!week.hasBudget && (
+      {!simple && !week.hasBudget && (
         <p className="text-xs text-zinc-500">
           <Link href="/plan" className="underline">
             Set a calorie goal
@@ -79,6 +81,7 @@ export function WeekCard({ week, active }: { week: WeekResponse; active: { name:
         </p>
       )}
 
+      {!simple && (
       <div className="divide-y divide-zinc-800/70 border-t border-zinc-800/70">
         <Link href="/social/challenge" transitionTypes={["nav-forward"]} className="press flex items-center gap-3 py-3">
           <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums", c.hit ? "bg-citron text-carbon" : "bg-zinc-800 text-zinc-200")}>
@@ -107,6 +110,7 @@ export function WeekCard({ week, active }: { week: WeekResponse; active: { name:
           </Link>
         )}
       </div>
+      )}
 
       <Link href="/log" transitionTypes={["nav-forward"]} className={buttonClass("primary", "lg", "w-full")}>
         <DumbbellIcon className="h-5 w-5" />

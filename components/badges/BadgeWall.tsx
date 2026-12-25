@@ -1,5 +1,6 @@
 "use client";
 
+import { BackCloses } from "@/components/back";
 import { BADGE_FAMILIES, BADGES, badgeById, formatPretty, type Badge, type BadgesResponse } from "@legymdary/shared";
 import Link from "next/link";
 import { useState } from "react";
@@ -57,8 +58,9 @@ export function BadgeWall({ data }: { data: BadgesResponse }) {
 export function BadgeSheet({ badge: b, on, have, onClose, share = true }: { badge: Badge; /** The day it was earned; null = not yet; left out = earned, day unknown. */ on?: string | null; have?: number; onClose: () => void; share?: boolean }) {
   return (
     <Portal>
+      <BackCloses onClose={onClose} />
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center" onClick={onClose}>
-        <div role="dialog" aria-modal="true" aria-label={b.title} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.key === "Escape" && onClose()} className="animate-celebrate relative w-full max-w-sm rounded-t-3xl bg-zinc-900 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center sm:rounded-3xl">
+        <div role="dialog" aria-modal="true" aria-label={b.title} onClick={(e) => e.stopPropagation()} className="animate-celebrate relative w-full max-w-sm rounded-t-3xl bg-zinc-900 p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center sm:rounded-3xl">
           <button type="button" autoFocus onClick={onClose} aria-label="Close" className="press absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-zinc-800/60">
             <XIcon className="h-5 w-5" />
           </button>

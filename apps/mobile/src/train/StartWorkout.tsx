@@ -24,6 +24,7 @@ export function StartWorkout({ history, templates }: { history: ReturnType<typeo
   };
   const [name, setName] = useState("Workout");
   const [date, setDate] = useState(deviceToday);
+  const [named, setNamed] = useState(false);
   // Keyed under workouts, so finishing a session or changing the days refreshes the plan.
   const rec = useApi("workout:recommended", (api) => api.recommendedWorkout());
   const setDays = (n: number) => void runMutation("days", () => actions.setTrainingDays(n));
@@ -37,6 +38,10 @@ export function StartWorkout({ history, templates }: { history: ReturnType<typeo
   // One start at a time: a second would fail ("finish the workout in progress") or start twice.
   const starting = ["rec", "new", "repeat", ...(templates.data?.templates ?? []).map((t) => `t${t.id}`)].some(isBusy);
   const templateList = templates.data?.templates ?? [];
+
+  const hasRec = (rec.data?.recommendation.exercises.length ?? 0) > 0;
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const startNew = () => void run("new", () => actions.createWorkout(name.trim() || "Workout", date));
 
   return (
     <>
@@ -74,20 +79,18 @@ export function StartWorkout({ history, templates }: { history: ReturnType<typeo
         </Section>
       ) : null}
 
-      <Card style={{ gap: 14 }}>
-        <TextField label="Workout name" value={name} onChangeText={setName} placeholder="e.g. Push Day" maxLength={200} />
-        <TextField label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={10} />
-        <Button title="Start workout" loading={isBusy("new")} disabled={starting || !/^\d{4}-\d{2}-\d{2}$/.test(date)} onPress={() => void run("new", () => actions.createWorkout(name.trim() || "Workout", date))} />
-      </Card>
-
-      {hasLast ? (
-        <View style={{ gap: 8 }}>
-          <Button title="Duplicate last workout" variant="secondary" loading={isBusy("repeat")} disabled={starting} onPress={() => void run("repeat", () => actions.repeatLast())} />
-          <Text variant="caption" tone="muted" style={{ textAlign: "center" }}>
-            Starts with the exercises from your last session.
-          </Text>
-        </View>
-      ) : null}
+      <View style={{ gap: 8 }}>
+        <Button title={hasRec ? "Start an empty workout" : "Start workout"} variant={hasRec ? "secondary" : "primary"} loading={isBusy("new")} disabled={starting || !validDate} onPress={startNew} />
+        {hasLast ? <Button title="Repeat last workout" variant="secondary" loading={isBusy("repeat")} disabled={starting} onPress={() => void run("repeat", () => actions.repeatLast())} /> : null}
+        <Button title="Name it or pick another date" variant="ghost" onPress={() => setNamed(!named)} />
+        {named ? (
+          <Card style={{ gap: 14 }}>
+            <TextField label="Workout name" value={name} onChangeText={setName} placeholder="e.g. Push Day" maxLength={200} />
+            <TextField label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={10} />
+            <Button title="Start workout" loading={isBusy("new")} disabled={starting || !validDate} onPress={startNew} />
+          </Card>
+        ) : null}
+      </View>
     </>
   );
 }

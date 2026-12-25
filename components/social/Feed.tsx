@@ -1,5 +1,6 @@
 "use client";
 
+import { useKept } from "@/components/back";
 import { feedLines, formatPretty, kg, type FeedDay, type FeedDaysResponse, type FeedItem, type FeedScope } from "@legymdary/shared";
 import Link from "next/link";
 import { useState } from "react";
@@ -135,7 +136,7 @@ export function DayCard({ day, linkOwner = true }: { day: FeedDay; linkOwner?: b
 }
 
 export function Feed({ first, scope }: { first: FeedDaysResponse; scope: FeedScope }) {
-  const [more, setMore] = useState<FeedDaysResponse | null>(null);
+  const [more, setMore] = useKept<FeedDaysResponse | null>(`older ${scope}`, null);
   const { act, pending, error } = useAct();
   const next = more ? more.next : first.next;
   const id = (d: FeedDay) => `${d.owner.handle}/${d.key}`;
