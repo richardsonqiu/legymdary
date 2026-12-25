@@ -1,4 +1,5 @@
 import type { ShareNode } from "./layout";
+import { SPORT_ART, type ArtShape } from "./sport-art";
 
 /**
  * A scene for every kind of workout: a pool for a swim, a court with paddle and
@@ -1204,8 +1205,34 @@ export function sportOf(type: string | null | undefined, name?: string | null): 
   return "other";
 }
 
+const light = (c: string) => [0.299, 0.587, 0.114].reduce((n, w, i) => n + (w * parseInt(c.slice(1 + i * 2, 3 + i * 2), 16)) / 255, 0);
+/** Each colour becomes the one as light as it between the given ones, so an illustration stays readable in any colour set. */
+function tinted(colors: string[]): (c: string) => string {
+  const ramp = [...colors].sort((a, b) => light(a) - light(b));
+  const [low, high] = [light(ramp[0]), light(ramp[ramp.length - 1])];
+  return (c) => {
+    const want = low + light(c) * (high - low);
+    const i = Math.max(1, ramp.findIndex((x) => light(x) >= want - 1e-6));
+    const [a, b] = [ramp[i - 1], ramp[i]];
+    const t = Math.max(0, Math.min(1, (want - light(a)) / Math.max(0.001, light(b) - light(a))));
+    return `#${[1, 3, 5].map((k) => Math.round(parseInt(a.slice(k, k + 2), 16) * (1 - t) + parseInt(b.slice(k, k + 2), 16) * t).toString(16).padStart(2, "0")).join("")}`;
+  };
+}
+/** An illustration in a space of W by H: the place stretches to fill it, the person only gets smaller. */
+function artScene(art: ArtShape[], W: number, H: number, tint: ((c: string) => string) | null): ShareNode[] {
+  const color = (c: string) => (tint ? tint(c) : c);
+  const [kx, ky] = [W / 1080, (H + 40) / 1110];
+  const k = Math.min(kx, ky);
+  return art.map((s) => {
+    const sx = s.place ? kx : k;
+    const d = s.d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, x, y) => `${r1(W / 2 + (Number(x) - 540) * sx)} ${r1(Number(y) * (s.place ? ky : k) + (s.place ? 0 : (ky - k) * 555))}`);
+    return { t: "path", d, fill: s.fill ? color(s.fill) : "none", x: 0, y: 0, scale: 1, ...(s.stroke ? { stroke: color(s.stroke), sw: r1((s.sw ?? 1) * (s.place ? (kx + k) / 2 : k)) } : {}), ...(s.flat ? { flat: true } : {}), ...(s.opacity != null ? { opacity: s.opacity } : {}) };
+  });
+}
+
 /** Ground and prop for a space of W by H at the top of the picture. With a photo there, only a smaller prop in its corner. */
-export function sportScene(key: SportKey, c: SportColors, W: number, H: number, photo: boolean): ShareNode[] {
+export function sportScene(key: SportKey, c: SportColors, W: number, H: number, photo: boolean, tint: string[] | null = null): ShareNode[] {
+  if (!photo && SPORT_ART[key]) return artScene(SPORT_ART[key], W, H, tint && tinted(tint));
   const out: ShareNode[] = [];
   const g = pen(out, (x, y) => [x, y], 1);
   const size = photo ? Math.min(W * 0.3, H * 0.4) : Math.min(W * 0.66, H * 0.74);

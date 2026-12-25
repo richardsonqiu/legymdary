@@ -75,7 +75,8 @@ export function paintShare(ctx: CanvasRenderingContext2D, layout: { w: number; h
         if (n.stroke) {
           ctx.strokeStyle = n.stroke;
           ctx.lineWidth = n.sw ?? 1;
-          ctx.lineCap = ctx.lineJoin = "round";
+          ctx.lineCap = n.flat ? "butt" : "round";
+          ctx.lineJoin = "round";
           ctx.stroke(new Path2D(n.d));
         }
         break;
