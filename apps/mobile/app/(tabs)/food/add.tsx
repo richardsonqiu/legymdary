@@ -17,8 +17,7 @@ import { useAuth, deviceTimeZone } from "../../../src/auth";
 import { BandBadge, MEAL_LABEL } from "../../../src/food/MealCard";
 import { MealForm } from "../../../src/food/MealForm";
 import { pickMealPhoto, type MealPhoto } from "../../../src/food/photo";
-import { Alert } from "react-native";
-import { Button, Screen, Segmented, Text, TextField } from "../../../src/ui";
+import { Button, notify, Screen, Segmented, Text, TextField } from "../../../src/ui";
 
 const num = (s: string) => {
   const n = Number(s.replace(",", "."));
@@ -49,7 +48,7 @@ export default function AddMeal() {
       const p = await pickMealPhoto(source);
       if (p) setPhoto(p);
     } catch (e) {
-      Alert.alert("Couldn't do that", errorMessage(e));
+      notify("Couldn't do that", errorMessage(e));
     }
   };
 
@@ -68,7 +67,7 @@ export default function AddMeal() {
     const a = await run("analyze", () => api.analyzeMeal({ image: photo?.analysis ?? null, hint: hint.trim() || null }));
     if (!a) return;
     if (!a.isFood || a.items.length === 0) {
-      Alert.alert("No food found", a.notes || "Try another photo or describe the meal.");
+      notify("No food found", a.notes || "Try another photo or describe the meal.");
       return;
     }
     setAnalysis(a);

@@ -3,25 +3,11 @@
 import { SHARE_STATS, suggestHandle, type MyProfileResponse, type ShareStat } from "@legymdary/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Card, Field, inputClass, SectionTitle } from "@/components/ui";
+import { Button, Card, Field, inputClass, SectionTitle, Toggle } from "@/components/ui";
+import { confirmAction } from "@/components/dialogs";
 import { forgetInvite, invitedBy } from "@/lib/invite";
 import { leaveSocialAction, saveProfileAction } from "@/lib/social-actions";
-import { cn } from "@/lib/utils";
 import { useAct } from "./useAct";
-
-function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-4 py-3 text-left">
-      <span className="min-w-0">
-        <span className="block text-sm font-medium">{label}</span>
-        <span className="block text-xs text-zinc-500">{hint}</span>
-      </span>
-      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-citron" : "bg-zinc-700")}>
-        <span className={cn("absolute top-1 h-5 w-5 rounded-full transition-[left]", on ? "left-6 bg-carbon" : "left-1 bg-zinc-300")} />
-      </span>
-    </button>
-  );
-}
 
 /** Sets up or edits your Social profile: who you are, who may see you and which stats. Every stat starts off. */
 export function ProfileForm({ me }: { me: MyProfileResponse }) {
@@ -106,10 +92,9 @@ export function ProfileForm({ me }: { me: MyProfileResponse }) {
           type="button"
           className="block w-full text-center text-xs text-zinc-500 underline"
           disabled={pending}
-          onClick={() =>
-            confirm("Leave Social? Your profile, followers, thumbs up and published workouts are removed. Your training and food data stay.") &&
-            act(leaveSocialAction, () => router.push("/dashboard"))
-          }
+          onClick={async () => {
+            if (await confirmAction("Leave Social?", { message: "Your profile, followers, thumbs up and published workouts are removed. Your training and food data stay.", action: "Leave" })) act(leaveSocialAction, () => router.push("/dashboard"));
+          }}
         >
           Leave Social
         </button>

@@ -168,6 +168,21 @@ export function Field({
   );
 }
 
+/** An on/off row. */
+export function Toggle({ on, onChange, label, hint, disabled }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-4 py-3 text-left disabled:opacity-50">
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{label}</span>
+        <span className="block text-xs text-zinc-500">{hint}</span>
+      </span>
+      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", on ? "bg-citron" : "bg-zinc-700")}>
+        <span className={cn("absolute top-1 h-5 w-5 rounded-full transition-[left]", on ? "left-6 bg-carbon" : "left-1 bg-zinc-300")} />
+      </span>
+    </button>
+  );
+}
+
 export function Tag({
   children,
   className,

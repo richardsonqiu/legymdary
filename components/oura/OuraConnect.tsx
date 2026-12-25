@@ -5,7 +5,7 @@ import { formatDistanceToNow } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { RefreshIcon, RingIcon } from "@/components/icons";
-import { Button, Card } from "@/components/ui";
+import { Button, Card, Toggle } from "@/components/ui";
 import { disconnectOura, syncOuraNow } from "@/lib/actions";
 import type { OuraStatus } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -140,10 +140,7 @@ export function OuraConnect({
         </div>
         {confirming && (
           <div className="space-y-2 rounded-xl border border-zinc-700 p-3 text-sm">
-            <label className="flex items-start gap-2 text-zinc-300">
-              <input type="checkbox" checked={deleteData} onChange={(e) => setDeleteData(e.target.checked)} className="mt-1" />
-              Also remove the Oura data already imported (sleep, readiness, workouts)
-            </label>
+            <Toggle label="Remove imported data too" hint="Sleep, readiness and workouts that came from Oura" on={deleteData} onChange={setDeleteData} />
             <Button className="w-full" onClick={disconnect} disabled={pending}>
               {deleteData ? "Disconnect and remove data" : "Disconnect, keep data"}
             </Button>

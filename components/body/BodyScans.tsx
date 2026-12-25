@@ -9,6 +9,8 @@ import { Explain } from "@/components/Explain";
 import { BodyFigure } from "@/components/body/BodyFigure";
 import { Portal } from "@/components/Portal";
 import { Button, Card, inputClass } from "@/components/ui";
+import { DateField } from "@/components/pickers";
+import { confirmAction } from "@/components/dialogs";
 import type { BodyScan } from "@/db/schema";
 import { deleteBodyScan, extractBodyScansAction, saveBodyScans } from "@/lib/actions";
 import type { ExtractedScan } from "@/lib/body-scan-ai";
@@ -166,8 +168,8 @@ export function BodyScans({ scans, targetBodyFat }: { scans: BodyScan[]; targetB
                   <button
                     aria-label="Delete scan"
                     disabled={pending}
-                    onClick={() => {
-                      if (!confirm(`Delete the ${formatMedium(s.date)} scan?`)) return;
+                    onClick={async () => {
+                      if (!(await confirmAction(`Delete the ${formatMedium(s.date)} scan?`, { action: "Delete" }))) return;
                       start(async () => {
                         await deleteBodyScan(s.id);
                         router.refresh();
@@ -347,7 +349,7 @@ function AddScanSheet({ mode, onClose, onSaved }: { mode: "upload" | "manual"; o
             {scans.map((s, i) => (
               <div key={i} className="animate-item-in space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3">
                 <div className="flex items-center gap-2">
-                  <input type="date" value={s.date} onChange={(e) => patch(i, "date", e.target.value)} className={cn(inputClass, "h-10 text-sm")} />
+                  <DateField label="Scan date" value={s.date} onChange={(d) => patch(i, "date", d)} className="h-10 text-sm" />
                   <button
                     aria-label="Remove scan"
                     onClick={() => setScans((p) => p.filter((_, k) => k !== i))}

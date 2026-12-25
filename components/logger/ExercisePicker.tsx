@@ -5,11 +5,9 @@ import { Portal } from "@/components/Portal";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { CheckIcon, PlusIcon, SearchIcon, XIcon } from "@/components/icons";
 import { Button, Field, inputClass, Tag } from "@/components/ui";
+import { Select } from "@/components/pickers";
 import type { Exercise } from "@/db/schema";
 import { cn } from "@/lib/utils";
-
-const selectClass =
-  "h-12 w-full rounded-xl border border-zinc-700 bg-zinc-950/60 px-3 text-base text-zinc-100 outline-none focus:border-zinc-500";
 
 export function ExercisePicker({
   exercises,
@@ -242,30 +240,10 @@ function CreateExerciseForm({
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Muscle group">
-          <select
-            value={muscleGroup}
-            onChange={(e) => setMuscleGroup(e.target.value)}
-            className={selectClass}
-          >
-            {MUSCLE_GROUPS.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
+          <Select label="Muscle group" value={muscleGroup} onChange={setMuscleGroup} options={MUSCLE_GROUPS.map((m) => ({ value: m as string, label: m }))} />
         </Field>
         <Field label="Equipment">
-          <select
-            value={equipment}
-            onChange={(e) => setEquipment(e.target.value)}
-            className={selectClass}
-          >
-            {EQUIPMENT.map((eq) => (
-              <option key={eq} value={eq}>
-                {eq}
-              </option>
-            ))}
-          </select>
+          <Select label="Equipment" value={equipment} onChange={setEquipment} options={EQUIPMENT.map((x) => ({ value: x as string, label: x }))} />
         </Field>
       </div>
       {error && <p className="text-sm text-zinc-300">{error}</p>}

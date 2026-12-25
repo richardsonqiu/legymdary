@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { PeopleIcon, ShareIcon } from "@/components/icons";
 import { Button, buttonClass, Field, inputClass } from "@/components/ui";
+import { confirmAction } from "@/components/dialogs";
 import { publishWorkoutAction, watchLinkAction } from "@/lib/social-actions";
 import { useAct } from "./useAct";
 
@@ -30,7 +31,9 @@ export function WorkoutActions({ workoutId, name, linked }: { workoutId: number;
           </Button>
         )}
         {linked && (
-          <button type="button" disabled={pending} className="ml-auto h-9 text-xs text-zinc-500 underline" onClick={() => confirm("Separate this workout from its watch activity?") && act(() => watchLinkAction({ action: "unlink", workoutId }))}>
+          <button type="button" disabled={pending} className="ml-auto h-9 text-xs text-zinc-500 underline" onClick={async () => {
+              if (await confirmAction("Separate this workout from its watch activity?", { action: "Separate", danger: false })) act(() => watchLinkAction({ action: "unlink", workoutId }));
+            }}>
             Unlink watch
           </button>
         )}

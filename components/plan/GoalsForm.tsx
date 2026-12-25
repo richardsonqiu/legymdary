@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button, Card, Field, inputClass } from "@/components/ui";
+import { Select } from "@/components/pickers";
 import type { Goals } from "@/db/schema";
 import { saveGoals } from "@/lib/actions";
 import { ACTIVITY_LEVELS, type ActivityLevel } from "@legymdary/shared";
@@ -54,15 +55,17 @@ export function GoalsForm({
         <p className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">About you</p>
         <div className="grid grid-cols-3 gap-3">
           <Field label="Sex">
-            <select
+            <Select
+              label="Sex"
               value={sex}
-              onChange={(e) => setSex(e.target.value)}
-              className={cn(inputClass, "px-2.5")}
-            >
-              <option value="">Choose</option>
-              <option value="male">Male</option>
-              <option value="female">Female</option>
-            </select>
+              onChange={setSex}
+              className="px-2.5"
+              options={[
+                { value: "male", label: "Male" },
+                { value: "female", label: "Female" },
+                { value: "", label: "Not set" },
+              ]}
+            />
           </Field>
           <Field label="Born">
             <input

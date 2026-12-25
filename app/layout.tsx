@@ -1,3 +1,4 @@
+import { DialogHost } from "@/components/dialogs";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -65,7 +66,10 @@ export default function RootLayout({
         {/* Skip the opening splash if it already played this session. */}
         <script dangerouslySetInnerHTML={{ __html: `try{if(sessionStorage.getItem("oneup.booted")==="1")document.documentElement.dataset.booted="1"}catch(e){}` }} />
       </head>
-      <body className="min-h-dvh">{children}</body>
+      <body className="min-h-dvh">
+        {children}
+        <DialogHost />
+      </body>
     </html>
   );
 }

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button, Card, Field, inputClass } from "@/components/ui";
+import { DateField } from "@/components/pickers";
 import type { BodyStat } from "@/db/schema";
 import { logBodyStat } from "@/lib/actions";
 import { kg, todayStr } from "@legymdary/shared";
@@ -45,12 +46,7 @@ export function BodyStatForm({ latest }: { latest: BodyStat | null }) {
   return (
     <Card className="space-y-4">
       <Field label="Date">
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className={inputClass}
-        />
+        <DateField label="Date" value={date} onChange={setDate} />
       </Field>
       <div className="grid grid-cols-3 gap-3">
         <Field label="Weight kg">

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { WatchIcon } from "@/components/icons";
 import { Button, Card } from "@/components/ui";
+import { confirmAction } from "@/components/dialogs";
 import { finishAppleHealthImport, importAppleHealthBatch, removeAppleHealthData } from "@/lib/actions";
 import { createAppleHealthParser, batchesOf, type AhSummary, formatPretty } from "@legymdary/shared";
 import { ExportFileError, openExport } from "@/lib/apple-health/read-file";
@@ -124,8 +125,8 @@ export function AppleHealthImport({ status, garminConnected }: { status: AppleHe
     router.refresh();
   }
 
-  function remove() {
-    if (!confirm("Delete all data imported from Apple Health? Your food log, workouts and any Garmin data stay.")) return;
+  async function remove() {
+    if (!(await confirmAction("Delete Apple Health data?", { message: "Everything imported from Apple Health is removed. Your food log, workouts and any Garmin data stay.", action: "Delete" }))) return;
     start(async () => {
       await removeAppleHealthData();
       setPhase({ kind: "done", text: "Apple Health data removed." });

@@ -11,7 +11,6 @@ import {
   TEXT_COLORS,
   TEXT_SIZE,
   arrange,
-  designFor,
   formatShort,
   layoutShareCard,
   lookOf,
@@ -20,7 +19,6 @@ import {
   SPORTS,
   SPORT_KEYS,
   type SharePreset,
-  type SportKey,
   newImage,
   newText,
   shareOptions,
@@ -40,6 +38,7 @@ import { useRouter } from "next/navigation";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { CameraIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, ShareIcon, TrashIcon, XIcon } from "@/components/icons";
 import { Button, Field, inputClass } from "@/components/ui";
+import { Select } from "@/components/pickers";
 import { loadShareFonts, paintShare } from "@/lib/share-canvas";
 import { cn } from "@/lib/utils";
 import { StickerLayer } from "./StickerLayer";
@@ -95,7 +94,7 @@ function Slider({ label, value, min, max, onChange }: { label: string; value: nu
   return (
     <label className="grid grid-cols-[4rem_1fr] items-center gap-3 text-sm text-zinc-300">
       {label}
-      <input type="range" min={min} max={max} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-10 w-full accent-[var(--color-citron)]" />
+      <input type="range" min={min} max={max} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} className="amount-range w-full" style={{ ["--fill" as string]: `${((value - min) / (max - min)) * 100}%` }} />
     </label>
   );
 }
@@ -376,39 +375,26 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
           {tab === "Stats" && (
             <div className="space-y-3">
               {recent.length > 1 && (
-                <select
-                  aria-label="Workout"
-                  className={inputClass}
+                <Select
+                  label="Workout"
                   value={id ?? ""}
-                  onChange={(e) => {
-                    const w = recent.find((x) => x.id === e.target.value);
+                  onChange={(to) => {
+                    const w = recent.find((x) => x.id === to);
                     if (w) router.replace(`/share?kind=${w.kind}&id=${encodeURIComponent(w.id)}`);
                   }}
-                >
-                  {!recent.some((w) => w.id === id) && <option value={id ?? ""}>This workout</option>}
-                  {recent.map((w) => (
-                    <option key={`${w.kind}${w.id}`} value={w.id}>
-                      {formatShort(w.date)}: {w.title}, {w.sub}
-                    </option>
-                  ))}
-                </select>
+                  options={[...(recent.some((w) => w.id === id) ? [] : [{ value: id ?? "", label: "This workout" }]), ...recent.map((w) => ({ value: w.id, label: w.title, hint: `${formatShort(w.date)} · ${w.sub}` }))]}
+                />
               )}
               {cards.length > 1 && (
-                <select
-                  aria-label="Picture of"
-                  className={inputClass}
+                <Select
+                  label="Picture of"
                   value={card.id}
-                  onChange={(e) => {
-                    setCard(cards.find((x) => x.id === e.target.value)!);
+                  onChange={(to) => {
+                    setCard(cards.find((x) => x.id === to)!);
                     set({ title: null, caption: null, show: null });
                   }}
-                >
-                  {cards.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.eyebrow}: {c.title}
-                    </option>
-                  ))}
-                </select>
+                  options={cards.map((c) => ({ value: c.id, label: c.title, hint: c.eyebrow }))}
+                />
               )}
               <ul className="divide-y divide-zinc-800/70">
                 {options.map((o) => {
@@ -480,13 +466,7 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
             <div className="space-y-4">
               {design.template === "sport" && (
                 <div className="flex gap-2">
-                  <select aria-label="Sport" className={inputClass} value={sportFor(card, kept.sport)} onChange={(e) => set({ sport: e.target.value as SportKey })}>
-                    {SPORT_KEYS.map((k) => (
-                      <option key={k} value={k}>
-                        {SPORTS[k].label}
-                      </option>
-                    ))}
-                  </select>
+                  <Select label="Sport" value={sportFor(card, kept.sport)} onChange={(sport) => set({ sport })} options={SPORT_KEYS.map((k) => ({ value: k, label: SPORTS[k].label }))} />
                   <Chip on={design.sportColors} onClick={() => setTweak({ ...tweak, sportColors: true })}>
                     Sport colours
                   </Chip>

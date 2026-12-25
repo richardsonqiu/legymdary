@@ -2,7 +2,8 @@
 
 import { COUNTRIES, flag } from "@legymdary/shared";
 import { useState } from "react";
-import { Button, Card, Field, inputClass } from "@/components/ui";
+import { Button, Card, Field } from "@/components/ui";
+import { Select } from "@/components/pickers";
 import { joinChallengeAction } from "@/lib/social-actions";
 import { useAct } from "./useAct";
 
@@ -13,22 +14,16 @@ export function JoinBoard({ joined, country, suggested }: { joined: boolean; cou
   const save = (on: boolean, code = c) => act(() => joinChallengeAction({ on, country: code || null }));
   const pick = (
     <Field label="Country (optional)">
-      <select
-        className={inputClass}
+      <Select
+        label="Country"
         value={c}
         disabled={pending}
-        onChange={(e) => {
-          setC(e.target.value);
-          if (joined) save(true, e.target.value);
+        onChange={(code) => {
+          setC(code);
+          if (joined) save(true, code);
         }}
-      >
-        <option value="">Not on a country board</option>
-        {COUNTRIES.map((x) => (
-          <option key={x.code} value={x.code}>
-            {flag(x.code)} {x.name}
-          </option>
-        ))}
-      </select>
+        options={[{ value: "", label: "Not on a country board" }, ...COUNTRIES.map((x) => ({ value: x.code as string, label: `${flag(x.code)} ${x.name}` }))]}
+      />
     </Field>
   );
   if (joined)

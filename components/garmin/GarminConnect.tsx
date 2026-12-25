@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { GarminAttribution } from "@/components/garmin/GarminAttribution";
 import { RefreshIcon, WatchIcon } from "@/components/icons";
-import { Button, Card, Field, inputClass } from "@/components/ui";
+import { Button, Card, Field, inputClass, Toggle } from "@/components/ui";
+import { choose } from "@/components/dialogs";
 import {
   connectGarmin,
   disconnectGarmin,
@@ -66,13 +67,18 @@ export function GarminConnect({ status }: { status: GarminStatus | null }) {
     });
   }
 
-  function disconnect() {
-    if (!confirm("Disconnect Garmin? Your stored key will be deleted.")) return;
-    const wipe = confirm(
-      "Also delete the Garmin data already imported (daily stats, activities, scale weigh-ins)?",
+  async function disconnect() {
+    const how = await choose(
+      "Disconnect Garmin?",
+      [
+        { value: "keep", label: "Disconnect, keep data" },
+        { value: "wipe", label: "Disconnect and delete data", danger: true },
+      ],
+      "Your stored key will be deleted. You can also delete the Garmin data already imported (daily stats, activities, scale weigh-ins).",
     );
+    if (!how) return;
     start(async () => {
-      await disconnectGarmin(wipe);
+      await disconnectGarmin(how === "wipe");
       setMsg({ ok: true, text: "Disconnected." });
       router.refresh();
     });
@@ -126,23 +132,15 @@ export function GarminConnect({ status }: { status: GarminStatus | null }) {
             </Button>
           </div>
 
-          <label className="flex items-start gap-3 rounded-xl border border-zinc-800 bg-zinc-950/40 p-3">
-            <input
-              type="checkbox"
-              checked={status.adjustForActivity}
-              onChange={(e) => toggleAdjust(e.target.checked)}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 px-3">
+            <Toggle
+              label="Eat back extra activity"
+              hint='On days you burn more than usual, add half of the extra to that day’s calorie target (max +600 kcal). Only when your daily target is set to "Adapts to my burn" on the Goal page; a Steady target keeps the extra as deficit.'
+              on={status.adjustForActivity}
               disabled={pending}
-              className="mt-0.5 h-5 w-5 accent-emerald-400"
+              onChange={toggleAdjust}
             />
-            <span className="text-sm">
-              <span className="font-medium">Eat back extra activity</span>
-              <span className="block text-xs text-zinc-500">
-                On days you burn more than usual, add half of the extra to that day&apos;s
-                calorie target (max +600 kcal). Only when your daily target is set to
-                &quot;Adapts to my burn&quot; on the Goal page; a Steady target keeps the extra as deficit.
-              </span>
-            </span>
-          </label>
+          </div>
 
           <button
             onClick={disconnect}

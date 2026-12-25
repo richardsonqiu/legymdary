@@ -1,13 +1,13 @@
 import type { GarminStatusDto, SyncSummaryDto } from "@legymdary/shared";
 import { useState } from "react";
-import { Alert, Linking, Pressable, Switch, View } from "react-native";
+import { Linking, Pressable, Switch, View } from "react-native";
 import { ago, BackRow, Muted } from "../src/account/ui";
 import { useConnections } from "../src/api/account";
 import { invalidate, useMutation, useRefreshAll } from "../src/api/hooks";
 import { API_URL, useAuth } from "../src/auth";
 import { useTheme } from "../src/theme";
 import { Activities } from "../src/train/Activities";
-import { Button, Card, Icon, QueryBoundary, Screen, SkeletonRows, Text, TextField, useTones } from "../src/ui";
+import { Button, Card, choose, Icon, QueryBoundary, Screen, SkeletonRows, Text, TextField, useTones } from "../src/ui";
 
 const KEY_PAGE = "https://connect.garmin.com/app/settings/personalApiToken";
 
@@ -84,12 +84,17 @@ function GarminConnect({ status }: { status: GarminStatusDto | null }) {
       },
       "Couldn't disconnect",
     );
-  const disconnect = () =>
-    Alert.alert("Disconnect Garmin?", "Your stored key will be deleted. You can also delete the Garmin data already imported (daily stats, activities, scale weigh-ins).", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Disconnect, keep data", onPress: () => remove(false) },
-      { text: "Disconnect and delete data", style: "destructive", onPress: () => remove(true) },
-    ]);
+  const disconnect = async () => {
+    const how = await choose({
+      title: "Disconnect Garmin?",
+      message: "Your stored key will be deleted. You can also delete the Garmin data already imported (daily stats, activities, scale weigh-ins).",
+      actions: [
+        { value: "keep", label: "Disconnect, keep data" },
+        { value: "wipe", label: "Disconnect and delete data", destructive: true },
+      ],
+    });
+    if (how) void remove(how === "wipe");
+  };
 
   const setAdjust = (on: boolean) =>
     void run("adjust", async () => {
