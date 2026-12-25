@@ -63,7 +63,7 @@ export default async function OuraPage({ searchParams }: { searchParams: Promise
       {status && ouraActs.length > 0 && (
         <section>
           <SectionTitle>Recent Oura workouts</SectionTitle>
-          <GarminActivityList activities={ouraActs.slice(0, 15)} />
+          <GarminActivityList activities={ouraActs} />
         </section>
       )}
     </PageTransition>

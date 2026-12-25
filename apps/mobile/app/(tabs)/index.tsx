@@ -1,4 +1,4 @@
-import { formatPretty, formatShortSafe, kg } from "@legymdary/shared";
+import { formatPretty, formatShortSafe, groupActivities, kg } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { Platform, Pressable, View } from "react-native";
 import { deviceToday, useActiveWorkout, useActivities, useApi, useLastWorkouts, useRefreshAll, useTimeline, useToday } from "../../src/api/hooks";
@@ -15,7 +15,7 @@ import { shareHref } from "../../src/share/links";
 import { NewBadges } from "../../src/badges/parts";
 import { useTheme } from "../../src/theme";
 import { TimelineList } from "../../src/timeline/TimelineList";
-import { ActivityRow } from "../../src/train/Activities";
+import { ActivityGroupRow } from "../../src/train/Activities";
 import { WatchLinkCards } from "../../src/train/WatchLinkCards";
 import { WeekCard } from "../../src/week/WeekCard";
 import { WorkoutSummary } from "../../src/train/WorkoutSummary";
@@ -48,7 +48,7 @@ export default function Home() {
   const date = d?.date ?? deviceToday();
   const first = user?.name?.split(" ")[0];
   const lastWorkout = last.data?.workouts.find((w) => w.finished);
-  const activity = activities.data?.activities[0];
+  const activity = groupActivities(activities.data?.activities ?? [])[0];
   const prs = home.data?.weekPrs ?? [];
   // Newest first: a watch activity and the last gym session, as on the web.
   const activityFirst = !!activity && (!lastWorkout || activity.date >= lastWorkout.date);
@@ -107,13 +107,13 @@ export default function Home() {
 
       <Section title="Last workout" action="History →" onAction={() => router.navigate({ pathname: "/train", params: { tab: "history" } } as unknown as Href)}>
         {lastWorkout || activity ? <Button title="Share as a story or post" variant="secondary" icon={<Icon name="share" size={18} color={t.text} />} onPress={() => router.push(shareHref({ kind: "latest" }))} /> : null}
-        {activityFirst ? <ActivityRow a={activity} /> : null}
+        {activityFirst ? <ActivityGroupRow g={activity} /> : null}
         {lastWorkout ? (
           <Card>
             <WorkoutSummary workout={lastWorkout} />
           </Card>
         ) : null}
-        {activity && !activityFirst ? <ActivityRow a={activity} /> : null}
+        {activity && !activityFirst ? <ActivityGroupRow g={activity} /> : null}
         {!lastWorkout && !activity ? (
           last.loading ? (
             <SkeletonRows count={1} />
