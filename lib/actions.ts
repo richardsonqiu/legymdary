@@ -1,16 +1,14 @@
 "use server";
 
 import { cleanPrefs } from "@legymdary/shared";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
   bodyScans,
   bodyStats,
-  garminActivities,
   garminConnections,
   garminDatasets,
-  workouts,
   sheetImports,
   ouraConnections,
 } from "@/db/schema";
@@ -40,7 +38,8 @@ import * as garminSvc from "@/lib/services/garmin";
 import * as insightsSvc from "@/lib/services/insights";
 import * as planSvc from "@/lib/services/plan";
 import * as workoutsSvc from "@/lib/services/workouts";
-import { DAY, HOUR, IMAGE_DATA_URL_RE, clip, numOrNull, safeDate, RateLimitError } from "@/lib/services/util";
+import { startWorkoutForActivity as startForActivity } from "@/lib/services/watch-link";
+import { DAY, HOUR, IMAGE_DATA_URL_RE, clip, numOrNull, safeDate, RateLimitError, UserError } from "@/lib/services/util";
 import type { MealInput } from "@/lib/services/food";
 
 function revalidateAll() {
@@ -58,6 +57,7 @@ function revalidateAll() {
     "/insights",
     "/connect",
     "/oura",
+    "/social",
   ]) {
     revalidatePath(p);
   }
@@ -111,48 +111,14 @@ export async function finishWorkout(workoutId: number): Promise<void> {
  */
 export async function startWorkoutForActivity(activityId: string): Promise<{ id: number } | { error: string }> {
   const userId = await requireUserId();
-  if (!/^[\w-]{1,40}$/.test(activityId)) return { error: "Activity not found." };
-  const [act] = await db
-    .select()
-    .from(garminActivities)
-    .where(and(eq(garminActivities.userId, userId), eq(garminActivities.activityId, activityId)))
-    .limit(1);
-  if (!act) return { error: "Activity not found." };
-  const [open] = await db
-    .select({ id: workouts.id, linked: workouts.garminActivityId })
-    .from(workouts)
-    .where(and(eq(workouts.userId, userId), isNull(workouts.finishedAt)))
-    .limit(1);
-  const [linked] = await db
-    .select({ id: workouts.id })
-    .from(workouts)
-    .where(and(eq(workouts.userId, userId), eq(workouts.garminActivityId, activityId)))
-    .limit(1);
-  if (open && open.id !== linked?.id) {
-    // A session already running with nothing linked: attach it to this activity.
-    if (!open.linked && !linked) {
-      await db.update(workouts).set({ garminActivityId: activityId }).where(eq(workouts.id, open.id));
-      revalidateAll();
-      return { id: open.id };
-    }
-    return { error: "Finish or discard the workout in progress first." };
-  }
-  if (linked) {
-    await db.update(workouts).set({ finishedAt: null }).where(eq(workouts.id, linked.id));
+  try {
+    const r = await startForActivity(userId, activityId);
     revalidateAll();
-    return { id: linked.id };
+    return r;
+  } catch (e) {
+    if (e instanceof UserError) return { error: e.message };
+    throw e;
   }
-  const [w] = await db
-    .insert(workouts)
-    .values({
-      userId,
-      name: act.name.slice(0, 80) || "Workout",
-      date: act.date,
-      garminActivityId: activityId,
-    })
-    .returning({ id: workouts.id });
-  revalidateAll();
-  return { id: w.id };
 }
 
 export async function discardWorkout(workoutId: number): Promise<void> {

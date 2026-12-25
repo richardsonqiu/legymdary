@@ -1,3 +1,4 @@
+import { recapYear } from "@legymdary/shared";
 import { RecapStory } from "@/components/recap/RecapStory";
 import { getMealNames } from "@/lib/queries";
 import { buildRecap, recapRange, type RecapPeriod } from "@/lib/recap";
@@ -14,16 +15,16 @@ export default async function RecapPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const sp = await searchParams;
-  const period: RecapPeriod = sp.p === "month" || sp.p === "year" ? sp.p : "week";
+  const period: RecapPeriod = sp.p === "year" ? "year" : "month";
   const anchor = typeof sp.d === "string" && DATE_RE.test(sp.d) ? sp.d : null;
   const [userId, today] = await Promise.all([requireUserId(), userToday()]);
   const range = recapRange(period, today, anchor);
   const names = await getMealNames(range.from, range.to);
   const recap = await buildRecap(userId, range, today, names);
+  const { year, next } = recapYear(today);
   const links = [
-    { label: "Last week", href: "/recap?p=week", on: period === "week" && !anchor },
     { label: "Last month", href: "/recap?p=month", on: period === "month" && !anchor },
-    { label: "This year", href: "/recap?p=year", on: period === "year" && !anchor },
+    { label: `Your ${year}`, href: "/recap?p=year", on: period === "year" && !anchor },
   ];
-  return <RecapStory key={`${period}-${range.from}`} recap={recap} links={links} />;
+  return <RecapStory key={`${period}-${range.from}`} recap={recap} links={links} nextYear={next} />;
 }

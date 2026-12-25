@@ -7,7 +7,7 @@ import { Text } from "./Text";
 
 type TabBarProps = BottomTabBarProps;
 
-const ICONS: Record<string, IconName> = { index: "home", train: "train", food: "food", progress: "progress", insights: "insights" };
+const ICONS: Record<string, IconName> = { index: "home", train: "train", food: "food", social: "people", progress: "progress", insights: "insights" };
 
 /** Bottom nav like the web: line icons, the active one on a Citron pill. */
 export function TabBar({ state, descriptors, navigateToTab }: TabBarProps) {

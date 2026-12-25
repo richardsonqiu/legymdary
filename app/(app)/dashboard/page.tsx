@@ -35,6 +35,8 @@ import { scheduleOuraSync } from "@/lib/oura/background";
 import { NudgePopup } from "@/components/nudge/NudgePopup";
 import { RhythmReadyCard } from "@/components/meal/RhythmReadyCard";
 import { Timeline } from "@/components/timeline/Timeline";
+import { WatchLinkCards } from "@/components/WatchLinkCards";
+import { getWatchLinkPrompts } from "@/lib/services/watch-link";
 import { getTimeline } from "@/lib/services/timeline";
 import { nudgeFrom } from "@/lib/nudge-data";
 import { getSessionUser, userTimeZone, userToday } from "@/lib/session";
@@ -83,7 +85,9 @@ export default async function DashboardPage() {
   const { card, todaySynced } = user?.id
     ? await homeRecovery(user.id, energy, serverToday)
     : { card: null, todaySynced: false };
-  const timeline = user?.id ? await getTimeline(user.id, serverToday, serverToday, { card }) : null;
+  const [timeline, watchPrompts] = user?.id
+    ? await Promise.all([getTimeline(user.id, serverToday, serverToday, { card }), getWatchLinkPrompts(user.id, serverToday)])
+    : [null, []];
   const todayGarmin =
     energy.garminDays.find((d) => d.date === serverToday) ?? null;
   const todayFood = foodTotals.find((d) => d.date === serverToday);
@@ -131,6 +135,8 @@ export default async function DashboardPage() {
       </header>
 
       <TodayScores s={scores} />
+
+      <WatchLinkCards prompts={watchPrompts} />
 
       {!rhythm.calibrating && rhythm.score != null && <RhythmReadyCard label={rhythm.label} score={rhythm.score} action={rhythm.actions[0] ?? null} />}
 

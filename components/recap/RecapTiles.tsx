@@ -1,17 +1,16 @@
 import Link from "next/link";
-import { recapBanner, type ConsistencyDay } from "@legymdary/shared";
+import { recapBanner, recapYear, yearRecapBanner, type ConsistencyDay } from "@legymdary/shared";
 
-const TILES = [
-  { p: "week", title: "Last week", sub: "Your week in review", bg: "#f2683c", fg: "#1b1410" },
-  { p: "month", title: "Last month", sub: "The month in numbers", bg: "#27237a", fg: "#f1efff" },
-  { p: "year", title: "This year", sub: "Your year so far", bg: "#1f3a2b", fg: "#eef5d8" },
-] as const;
-
-/** Entry tiles for the recap stories. */
-export function RecapTiles() {
+/** Entry tiles for the recap stories. The year's opens on 1 December. */
+export function RecapTiles({ today }: { today: string }) {
+  const { year, next } = recapYear(today);
+  const tiles = [
+    { p: "month", title: "Last month", sub: "The month in numbers", bg: "#27237a", fg: "#f1efff" },
+    { p: "year", title: `Your ${year}`, sub: next ? `${next} opens 1 December` : "The whole year, open now", bg: "#1f3a2b", fg: "#eef5d8" },
+  ];
   return (
-    <div className="grid grid-cols-3 gap-2">
-      {TILES.map((t) => (
+    <div className="grid grid-cols-2 gap-2">
+      {tiles.map((t) => (
         <Link
           key={t.p}
           href={`/recap?p=${t.p}`}
@@ -28,20 +27,25 @@ export function RecapTiles() {
   );
 }
 
-/** Home banner: shown early in a new week or month, when the last one's recap is fresh. */
+/** Home banner: the year in December and early January, the month in the first week of the next. */
 export function RecapBanner({ today, days }: { today: string; days: ConsistencyDay[] }) {
-  const banner = recapBanner(today, days);
-  if (!banner) return null;
-  const month = banner.period === "month";
+  const month = recapBanner(today, days);
+  const year = yearRecapBanner(today, days);
+  if (!month && !year) return null;
   return (
-    <Link
-      href={`/recap?p=${banner.period}`}
-      className="press flex items-center justify-between gap-3 overflow-hidden rounded-2xl px-4 py-3.5"
-      style={{ background: month ? "#27237a" : "#f2683c", color: month ? "#f1efff" : "#1b1410" }}
-    >
+    <div className="space-y-2">
+      {year && <Banner href="/recap?p=year" label={year.label} bg="#1f3a2b" fg="#eef5d8" />}
+      {month && <Banner href="/recap?p=month" label={month.label} bg="#27237a" fg="#f1efff" />}
+    </div>
+  );
+}
+
+function Banner({ href, label, bg, fg }: { href: string; label: string; bg: string; fg: string }) {
+  return (
+    <Link href={href} className="press flex items-center justify-between gap-3 overflow-hidden rounded-2xl px-4 py-3.5" style={{ background: bg, color: fg }}>
       <span>
         <span className="block text-[10px] font-black tracking-[0.18em]">REWIND.</span>
-        <span className="recap-serif block text-xl font-bold leading-tight">{banner.label}</span>
+        <span className="recap-serif block text-xl font-bold leading-tight">{label}</span>
       </span>
       <span className="text-2xl">→</span>
     </Link>

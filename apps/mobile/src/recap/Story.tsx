@@ -1,9 +1,11 @@
 import type { RecapResponse } from "@legymdary/shared";
+import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, ScrollView, Share, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Text as SvgText } from "react-native-svg";
+import { shareHref } from "../share/links";
 import { Icon, Logo, Text } from "../ui";
 import { Copy, In, Kicker, Serif, THEMES, type Theme } from "./parts";
 import { buildSlides, topNumbers, type Slide } from "./slides";
@@ -32,7 +34,7 @@ function useStill() {
 }
 
 /** The full-screen frame every state of the recap sits in: colour, big background word, brand row. */
-export function Frame({ theme, ghost, onClose, top, children }: { theme: Theme; ghost?: string; onClose: () => void; top?: ReactNode; children: ReactNode }) {
+export function Frame({ theme, ghost, onClose, onShare, top, children }: { theme: Theme; ghost?: string; onClose: () => void; onShare?: () => void; top?: ReactNode; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   return (
@@ -53,21 +55,29 @@ export function Frame({ theme, ghost, onClose, top, children }: { theme: Theme; 
         <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 11, fontWeight: "700", letterSpacing: 2, color: theme.fg }}>
           REWIND<Text style={{ fontSize: 11, fontWeight: "700", color: theme.accent }}>.</Text>
         </Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {onShare ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Share this slide as an image" onPress={onShare} hitSlop={8} style={{ height: 32, borderRadius: 16, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, backgroundColor: `${theme.fg}22` }}>
+              <Icon name="share" size={14} color={theme.fg} />
+              <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 13, fontWeight: "700", color: theme.fg }}>
+                Share as image
+              </Text>
+            </Pressable>
+          ) : null}
         <Pressable accessibilityRole="button" accessibilityLabel="Close recap" onPress={onClose} hitSlop={10} style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: `${theme.fg}22` }}>
           <Icon name="x" size={16} color={theme.fg} />
         </Pressable>
+        </View>
       </View>
       {children}
     </View>
   );
 }
 
-function Outro({ recap, links, still }: { recap: RecapResponse; links: PeriodLink[]; still: boolean }) {
+function Outro({ recap, links, still, onShare }: { recap: RecapResponse; links: PeriodLink[]; still: boolean; onShare: () => void }) {
   const t = THEMES.orange;
   const top = topNumbers(recap);
-  const { noun, label } = recap.range;
-  const share = () =>
-    void Share.share({ message: `My ${noun} on One Up (${label}): ${top.map((x) => `${x.v} ${x.l}`).join(", ")}.` }).catch(() => {});
+  const { noun } = recap.range;
   const pill = { minHeight: 40, borderRadius: 20, paddingHorizontal: 16, justifyContent: "center" } as const;
   return (
     <>
@@ -97,7 +107,7 @@ function Outro({ recap, links, still }: { recap: RecapResponse; links: PeriodLin
       <In order={2} still={still}>
         <View style={{ marginTop: 32, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {recap.hasData ? (
-            <Pressable accessibilityRole="button" onPress={share} style={[pill, { backgroundColor: t.fg }]}>
+            <Pressable accessibilityRole="button" onPress={onShare} style={[pill, { backgroundColor: t.fg }]}>
               <Copy size={14} bold color={t.bg}>
                 Share
               </Copy>
@@ -112,6 +122,13 @@ function Outro({ recap, links, still }: { recap: RecapResponse; links: PeriodLin
           ))}
         </View>
       </In>
+      {recap.nextYear ? (
+        <In order={3} still={still}>
+          <Copy bold color={t.muted} style={{ marginTop: 24, maxWidth: 310 }}>
+            Your {recap.nextYear} opens on 1 December: every month side by side, streaks, strength gains, top meals and more. Keep logging.
+          </Copy>
+        </In>
+      ) : null}
     </>
   );
 }
@@ -121,6 +138,7 @@ function Outro({ recap, links, still }: { recap: RecapResponse; links: PeriodLin
  * go on and the left to go back, hold to pause.
  */
 export function Story({ recap, links, onClose }: { recap: RecapResponse; links: PeriodLink[]; onClose: () => void }) {
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const still = useStill();
   const slides = useMemo<Slide[]>(
@@ -138,7 +156,16 @@ export function Story({ recap, links, onClose }: { recap: RecapResponse; links: 
   const at = useRef(0);
   const index = Math.min(i, last);
   const s = slides[index];
-  const paused = held || away;
+  // The share editor opened on top: hold the slide until it closes.
+  const [covered, setCovered] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setCovered(false);
+      return () => setCovered(true);
+    }, []),
+  );
+  const paused = held || away || covered;
+  const share = () => router.push(shareHref({ kind: "recap", p: recap.range.period === "year" ? "year" : "month", card: s.key === "intro" || s.key === "outro" ? "summary" : s.key }));
 
   // Past either end nothing happens: restarting the bar without a new slide would leave it empty.
   const go = useCallback(
@@ -178,7 +205,7 @@ export function Story({ recap, links, onClose }: { recap: RecapResponse; links: 
   }, [index, last, still, paused, progress, go]);
 
   const segments = (
-    <View style={{ flexDirection: "row", gap: 4, paddingHorizontal: 12 }}>
+    <View style={{ flexDirection: "row", gap: slides.length > 16 ? 2 : 4, paddingHorizontal: 12 }}>
       {slides.map((sl, k) => (
         <View key={sl.key} style={{ flex: 1, height: 3, borderRadius: 2, overflow: "hidden", backgroundColor: `${s.theme.fg}33` }}>
           {k < index ? <View style={{ flex: 1, backgroundColor: s.theme.fg }} /> : null}
@@ -189,7 +216,7 @@ export function Story({ recap, links, onClose }: { recap: RecapResponse; links: 
   );
 
   return (
-    <Frame theme={s.theme} ghost={s.ghost} onClose={onClose} top={segments}>
+    <Frame theme={s.theme} ghost={s.ghost} onClose={onClose} onShare={recap.hasData && s.key !== "outro" ? share : undefined} top={segments}>
       {/* Scrolls only if a slide is taller than a small screen. */}
       <ScrollView key={s.key} alwaysBounceVertical={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
         <Pressable
@@ -201,7 +228,7 @@ export function Story({ recap, links, onClose }: { recap: RecapResponse; links: 
           onPress={(e) => go(e.nativeEvent.pageX < width * 0.3 ? -1 : 1)}
           style={{ flexGrow: 1, justifyContent: "center", paddingHorizontal: 24, paddingVertical: 24 }}
         >
-          {s.key === "outro" ? <Outro recap={recap} links={links} still={still} /> : s.body(still)}
+          {s.key === "outro" ? <Outro recap={recap} links={links} still={still} onShare={share} /> : s.body(still)}
         </Pressable>
       </ScrollView>
       <View

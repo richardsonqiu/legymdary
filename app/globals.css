@@ -576,3 +576,11 @@ html.landing-snap { scroll-snap-type: y proximity; }
   .fx-frame, .fx-photo, .fx-fade, .fx-card, .fx-pop { transform: none !important; opacity: 1 !important; }
   .fx-draw { stroke-dashoffset: 0 !important; }
 }
+
+/* Rows that scroll sideways without a bar (share editor). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

@@ -2,6 +2,8 @@ import { PageTransition } from "@/components/PageTransition";
 import { StartWorkout } from "@/components/logger/StartWorkout";
 import { WorkoutEditor } from "@/components/logger/WorkoutEditor";
 import { RecommendedWorkout } from "@/components/logger/RecommendedWorkout";
+import { WatchLinkCards } from "@/components/WatchLinkCards";
+import { getWatchLinkPrompts } from "@/lib/services/watch-link";
 import { getRecommendation } from "@/lib/training/history";
 import { requireUserId, userToday } from "@/lib/session";
 import {
@@ -46,9 +48,11 @@ export default async function LogPage() {
 
   void exercisesP.catch(() => {});
   const userId = await requireUserId();
-  const [dates, templates, rec] = await Promise.all([datesP, templatesP, getRecommendation(userId, await userToday())]);
+  const today = await userToday();
+  const [dates, templates, rec, prompts] = await Promise.all([datesP, templatesP, getRecommendation(userId, today), getWatchLinkPrompts(userId, today)]);
   return (
-    <PageTransition className="">
+    <PageTransition className="space-y-5">
+      <WatchLinkCards prompts={prompts} />
       <StartWorkout
         canDuplicate={dates.length > 0}
         templates={templates}

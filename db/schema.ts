@@ -587,6 +587,8 @@ export const garminActivities = sqliteTable(
      * (see lib/sources.ts). Kept so changing the preference brings it back.
      */
     excluded: integer("excluded", { mode: "boolean" }).notNull().default(false),
+    /** Set when the user said "not now" to "which workout was this?" (lib/services/watch-link.ts). */
+    linkDismissedAt: integer("link_dismissed_at", { mode: "timestamp_ms" }),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" })
       .notNull()
       .$defaultFn(() => new Date()),
@@ -784,6 +786,177 @@ export const dailyReports = sqliteTable(
   (t) => [uniqueIndex("daily_reports_user_date_unique").on(t.userId, t.date)],
 );
 
+/* ------------------------------------------------------------------ */
+/* Social: profiles, follows, thumbs up, shared workouts               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A user's public face. No row = not on Social at all: they can't be found,
+ * followed or seen. `shared` is a JSON array of the stats they chose to show
+ * (SHARE_STATS in @legymdary/shared); it starts empty, so sharing is opt-in.
+ */
+export const profiles = sqliteTable(
+  "profiles",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Lowercase letters, numbers and _ . */
+    handle: text("handle").notNull(),
+    displayName: text("display_name").notNull(),
+    bio: text("bio"),
+    /** Followers need approval, and only they see activities and stats. */
+    isPrivate: integer("is_private", { mode: "boolean" }).notNull().default(false),
+    shared: text("shared").notNull().default("[]"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [uniqueIndex("profiles_handle_unique").on(t.handle)],
+);
+
+export const follows = sqliteTable(
+  "follows",
+  {
+    followerId: text("follower_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    followeeId: text("followee_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** "accepted", or "pending" until a private account approves it. */
+    status: text("status").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index("follows_followee_idx").on(t.followeeId, t.status)],
+);
+
+/** Neither side sees the other anywhere on Social. */
+export const blocks = sqliteTable(
+  "blocks",
+  {
+    blockerId: text("blocker_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockedId: text("blocked_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [primaryKey({ columns: [t.blockerId, t.blockedId] }), index("blocks_blocked_idx").on(t.blockedId)],
+);
+
+/**
+ * Thumbs up on a feed item. The feed is read live from workouts and
+ * garmin_activities, so an item is named by its owner and a key:
+ * "w:<workout id>" or "a:<activity id>".
+ */
+export const feedLikes = sqliteTable(
+  "feed_likes",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    itemKey: text("item_key").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.ownerId, t.itemKey] }), index("feed_likes_item_idx").on(t.ownerId, t.itemKey)],
+);
+
+/** Single activities the owner keeps off the feed. */
+export const feedHidden = sqliteTable(
+  "feed_hidden",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    itemKey: text("item_key").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemKey] })],
+);
+
+/** A workout published to the library for everyone to try. Exercises are a snapshot, without weights. */
+export const sharedWorkouts = sqliteTable(
+  "shared_workouts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The logged workout it came from; publishing that one again updates this row. */
+    sourceWorkoutId: integer("source_workout_id"),
+    title: text("title").notNull(),
+    description: text("description"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [
+    index("shared_workouts_created_idx").on(t.createdAt),
+    uniqueIndex("shared_workouts_user_source_unique").on(t.userId, t.sourceWorkoutId),
+  ],
+);
+
+export const sharedWorkoutExercises = sqliteTable(
+  "shared_workout_exercises",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    sharedWorkoutId: integer("shared_workout_id")
+      .notNull()
+      .references(() => sharedWorkouts.id, { onDelete: "cascade" }),
+    /** The built-in exercise; null for the author's own custom one (matched by name when used). */
+    exerciseId: integer("exercise_id").references(() => exercises.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    muscleGroup: text("muscle_group").notNull(),
+    equipment: text("equipment").notNull(),
+    position: integer("position").notNull().default(0),
+    sets: integer("sets").notNull(),
+    /** "8" or "8–12". */
+    reps: text("reps").notNull(),
+  },
+  (t) => [index("shared_workout_exercises_workout_idx").on(t.sharedWorkoutId)],
+);
+
+export const sharedWorkoutLikes = sqliteTable(
+  "shared_workout_likes",
+  {
+    sharedWorkoutId: integer("shared_workout_id")
+      .notNull()
+      .references(() => sharedWorkouts.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [primaryKey({ columns: [t.sharedWorkoutId, t.userId] })],
+);
+
+/** "Report" on a profile or a shared workout, for the app owner to look at. */
+export const reports = sqliteTable("reports", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  reporterId: text("reporter_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** "profile" (targetId = user id) or "workout" (targetId = shared workout id). */
+  kind: text("kind").notNull(),
+  targetId: text("target_id").notNull(),
+  reason: text("reason"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 export const workoutsRelations = relations(workouts, ({ many }) => ({
   workoutExercises: many(workoutExercises),
 }));
@@ -834,3 +1007,4 @@ export type GarminDaily = typeof garminDaily.$inferSelect;
 export type GarminActivity = typeof garminActivities.$inferSelect;
 export type GarminConnection = typeof garminConnections.$inferSelect;
 export type BodyScan = typeof bodyScans.$inferSelect;
+export type Profile = typeof profiles.$inferSelect;

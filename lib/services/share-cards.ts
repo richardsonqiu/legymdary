@@ -1,0 +1,192 @@
+import { isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, type ShareCard, type ShareCardsResponse } from "@legymdary/shared";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
+import { db } from "@/db";
+import { garminActivities, profiles, workouts } from "@/db/schema";
+import { getMealNames, prsFor } from "@/lib/queries";
+import { buildRecap, recapRange, type Recap, type RecapPeriod } from "@/lib/recap";
+import { card, hm, shortDay } from "@/lib/recap-extras";
+import { calorieConsistency, streaksFor } from "./social";
+import { UserError } from "./util";
+
+/** The words and numbers for share images (packages/shared/src/share/layout.ts draws them). Always the user's own data. */
+
+const nf = (n: number) => Math.round(n).toLocaleString("en-US");
+const cap = (s: string) => s.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const longDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+export async function shareCards(userId: string, q: { kind: string; id: string | null; period: RecapPeriod }, today: string): Promise<ShareCardsResponse> {
+  const [cards, [p]] = await Promise.all([
+    q.kind === "streaks" ? streakCards(userId, today) : q.kind === "recap" ? recapShareCards(userId, q.period, today) : q.kind === "workout" ? workoutCards(userId, Number(q.id)) : q.kind === "activity" ? activityCards(userId, q.id ?? "") : null,
+    db.select({ handle: profiles.handle }).from(profiles).where(eq(profiles.userId, userId)).limit(1),
+  ]);
+  if (!cards) throw new UserError("Nothing to share here.");
+  return { cards, handle: p?.handle ?? null };
+}
+
+async function streakCards(userId: string, today: string): Promise<ShareCard[]> {
+  const [st, cc] = await Promise.all([streaksFor(userId, today), calorieConsistency(userId, today)]);
+  const by = new Map(st.days.map((d) => [d.date, d]));
+  const grid = Array.from({ length: 30 }, (_, i) => by.get(addDaysStr(today, i - 29))).map((d) => (isActiveDay(d) ? 2 : 0) + (isLoggedDay(d) ? 1 : 0));
+  const active = grid.filter((v) => v >= 2).length;
+  const kcalDays = Array.from({ length: 7 }, (_, i) => by.get(addDaysStr(today, i - 7)));
+  const week = kcalDays.map((d, i) => ({
+    label: new Date(`${addDaysStr(today, i - 7)}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
+    value: d && isFullyLogged({ date: d.date, calories: d.kcal, count: d.meals, skipped: d.skipped }) ? Math.round(d.kcal) : 0,
+  }));
+  const out = [
+    card({
+      id: "training",
+      palette: "carbon",
+      eyebrow: "Training streak",
+      title: "Still going",
+      hero: { value: nf(st.week.current), unit: st.week.current === 1 ? "week" : "weeks", label: "in a row, 3 or more active days" },
+      stats: [
+        { value: nf(active), label: "active days in 30" },
+        { value: nf(st.week.longest), label: "weeks, longest streak" },
+      ],
+      grid,
+    }),
+    card({
+      id: "food",
+      palette: "forest",
+      eyebrow: "Food streak",
+      title: "Every day written down",
+      hero: { value: nf(st.food.current), unit: st.food.current === 1 ? "day" : "days", label: "in a row with food logged" },
+      stats: [
+        { value: `${cc.logged} of ${cc.days}`, label: "days logged" },
+        { value: nf(st.food.longest), label: "days, longest streak" },
+      ],
+      grid,
+    }),
+  ];
+  if (cc.pct != null)
+    out.push(
+      card({
+        id: "calories",
+        palette: "ember",
+        eyebrow: "Calorie consistency",
+        title: "Eating to plan",
+        hero: { value: `${cc.pct}`, unit: "%", label: "of days within 10% of my target" },
+        stats: [
+          { value: nf(cc.onTarget), label: "days on target" },
+          { value: nf(cc.judged), label: "days fully logged" },
+        ],
+        bars: week.filter((b) => b.value > 0).length >= 3 ? week : null,
+        barsLabel: "Calories, last 7 days",
+      }),
+    );
+  return out;
+}
+
+async function workoutCards(userId: string, id: number): Promise<ShareCard[] | null> {
+  if (!Number.isInteger(id)) return null;
+  const w = await db.query.workouts.findFirst({
+    where: and(eq(workouts.id, id), eq(workouts.userId, userId), isNotNull(workouts.finishedAt)),
+    with: { workoutExercises: { orderBy: (f, ops) => ops.asc(f.position), with: { exercise: true, sets: { orderBy: (f) => asc(f.position) } } } },
+  });
+  if (!w) return null;
+  const [[act], prs] = await Promise.all([
+    w.garminActivityId ? db.select().from(garminActivities).where(and(eq(garminActivities.userId, userId), eq(garminActivities.activityId, w.garminActivityId))).limit(1) : [],
+    prsFor(userId),
+  ]);
+  const ex = w.workoutExercises.flatMap((we) => {
+    const s = we.sets.filter((x) => !x.isWarmup);
+    if (!s.length) return [];
+    const top = [...s].sort((a, b) => b.weight - a.weight || b.reps - a.reps)[0];
+    return [{ id: we.exerciseId, name: we.exercise.name, sets: s.length, volume: s.reduce((n, x) => n + x.reps * x.weight, 0), best: top.weight > 0 ? `${kg(top.weight)} kg × ${top.reps}` : `${s.length} × ${top.reps}` }];
+  });
+  if (!ex.length) return null;
+  const sets = ex.reduce((n, e) => n + e.sets, 0);
+  const volume = ex.reduce((n, e) => n + e.volume, 0);
+  const typed = (w.finishedAt!.getTime() - w.createdAt.getTime()) / 60_000;
+  const minutes = act?.durationSec ? act.durationSec / 60 : typed >= 10 && typed <= 240 ? typed : null;
+  const stats = [
+    ...(minutes ? [{ value: hm(minutes), label: "training" }] : []),
+    { value: nf(sets), label: sets === 1 ? "set" : "sets" },
+    ...(act?.calories ? [{ value: nf(act.calories), label: "kcal" }] : []),
+  ];
+  const list = ex.map((e) => ({ label: e.name, value: e.best }));
+  const eyebrow = longDay(w.date);
+  const out = [
+    volume > 0
+      ? card({ id: "volume", palette: "carbon", eyebrow, title: w.name, hero: { value: nf(volume), unit: "kg", label: `${w.name}: total lifted` }, stats, list })
+      : card({ id: "volume", palette: "carbon", eyebrow, title: w.name, stats, list }),
+    card({ id: "exercises", palette: "citron", eyebrow, title: w.name, stats: [...stats, ...(volume > 0 ? [{ value: `${nf(volume)} kg`, label: "lifted" }] : [])], list }),
+  ];
+  const pr = prs.filter((p) => p.date === w.date && ex.some((e) => e.id === p.exerciseId)).sort((a, b) => b.e1rm - a.e1rm)[0];
+  if (pr) out.push(card({ id: "pr", palette: "sun", eyebrow: "New personal record", title: pr.exerciseName, hero: pr.weight > 0 ? { value: kg(pr.weight), unit: `kg × ${pr.reps}`, label: pr.exerciseName } : { value: `${pr.reps}`, unit: "reps", label: pr.exerciseName }, stats, line: `Set on ${eyebrow}.` }));
+  return out;
+}
+
+async function activityCards(userId: string, id: string): Promise<ShareCard[] | null> {
+  const [a] = await db.select().from(garminActivities).where(and(eq(garminActivities.userId, userId), eq(garminActivities.activityId, id))).limit(1);
+  if (!a) return null;
+  const min = (a.durationSec ?? 0) / 60;
+  const km = (a.distanceM ?? 0) / 1000;
+  const foot = /run|walk|hik/i.test(a.type ?? "");
+  const pace = km >= 0.5 && min > 0 ? min / km : null;
+  const time = min ? [{ value: hm(min), label: "moving" }] : [];
+  const rest = [
+    ...(pace ? [foot ? { value: `${Math.floor(Math.round(pace * 60) / 60)}:${String(Math.round(pace * 60) % 60).padStart(2, "0")}`, label: "min per km" } : { value: `${Math.round((60 / pace) * 10) / 10}`, label: "km/h" }] : []),
+    ...(a.calories ? [{ value: nf(a.calories), label: "kcal" }] : []),
+  ];
+  const eyebrow = `${cap(a.type ?? "Workout")} · ${shortDay(a.date)}`;
+  const hero = km >= 0.5 ? { value: `${Math.round(km * 100) / 100}`, unit: "km", label: a.name } : min ? { value: hm(min), unit: "", label: a.name } : null;
+  return [
+    card({ id: "main", palette: "carbon", eyebrow, title: a.name, hero, stats: km >= 0.5 ? [...time, ...rest] : rest }),
+    card({ id: "title", palette: "ember", eyebrow, title: a.name, stats: [...(km >= 0.5 ? [{ value: `${Math.round(km * 100) / 100} km`, label: "distance" }] : []), ...time, ...rest] }),
+  ];
+}
+
+async function recapShareCards(userId: string, period: RecapPeriod, today: string): Promise<ShareCard[] | null> {
+  const range = recapRange(period, today);
+  const r = await buildRecap(userId, range, today, await getMealNames(range.from, range.to));
+  return r.hasData ? recapCards(r) : null;
+}
+
+/** The recap as cards: a summary, then one per story slide with the same id as the slide. */
+export function recapCards(r: Recap): ShareCard[] {
+  const { training: t, food, sleep, steps, prs, weight, range } = r;
+  const what = range.period === "year" ? range.label : `${range.label} ${range.from.slice(0, 4)}`;
+  const facts = [
+    t.activeDays ? { value: nf(t.activeDays), label: "active days" } : null,
+    t.minutes ? { value: hm(t.minutes), label: "training" } : null,
+    t.volumeKg ? { value: `${nf(t.volumeKg)} kg`, label: "lifted" } : null,
+    prs.count ? { value: nf(prs.count), label: prs.count === 1 ? "personal record" : "personal records" } : null,
+    food.daysLogged ? { value: nf(food.daysLogged), label: "days of food logged" } : null,
+    sleep.avgHours != null ? { value: `${sleep.avgHours} h`, label: "sleep a night" } : null,
+    steps.total ? { value: nf(steps.total), label: "steps" } : null,
+  ].filter((x): x is { value: string; label: string } => !!x);
+  const grid = t.grid.map((g) => g.v);
+  const out: ShareCard[] = [
+    card({
+      id: "summary",
+      palette: "carbon",
+      eyebrow: "Rewind",
+      title: range.partial ? `My ${what} so far` : `My ${what}`,
+      hero: t.activeDays ? { value: nf(t.activeDays), unit: "days", label: `My ${what}, on the move` } : null,
+      stats: facts.slice(t.activeDays ? 1 : 0).slice(0, 4),
+      grid,
+    }),
+  ];
+  if (t.activeDays || t.minutes)
+    out.push(card({ id: "moved", palette: "ember", eyebrow: `Moving in ${range.label}`, title: hm(t.minutes), hero: { value: hm(t.minutes), unit: "", label: "of training" }, stats: [{ value: nf(t.activeDays), label: "active days" }, { value: nf(t.sessions), label: "sessions" }, ...(t.kcal ? [{ value: nf(t.kcal), label: "kcal" }] : [])], grid }));
+  if (t.types[0])
+    out.push(card({ id: "top", palette: "paper", eyebrow: "My number one", title: t.types[0].name, hero: { value: `${t.types[0].pct}`, unit: "%", label: `${t.types[0].name}, most of my training` }, list: t.types.map((x) => ({ label: x.name, value: hm(x.minutes) })) }));
+  if (t.longest && t.longest.minutes >= 15) out.push(card({ id: "longest", palette: "forest", eyebrow: "Longest session", title: t.longest.name, hero: { value: hm(t.longest.minutes), unit: "", label: t.longest.name }, line: longDay(t.longest.date) }));
+  if (prs.best)
+    out.push(card({ id: "prs", palette: "sun", eyebrow: "Personal records", title: prs.best.name, hero: { value: nf(prs.count), unit: prs.count === 1 ? "record" : "records", label: `Best: ${prs.best.name}` }, stats: [{ value: `${kg(prs.best.weight)} kg × ${prs.best.reps}`, label: longDay(prs.best.date) }] }));
+  if (t.bestRhythm) {
+    const top = Math.max(...t.rhythm.map((x) => x.minutes));
+    out.push(card({ id: "rhythm", palette: "indigo", eyebrow: "My rhythm", title: range.period === "year" ? `${t.bestRhythm} was the big one` : `${t.bestRhythm} is for moving`, bars: t.rhythm.map((x) => ({ label: x.label, value: x.minutes })), barsLabel: range.period === "year" ? "Training minutes a month" : "Training minutes by weekday", stats: [{ value: nf(t.activeDays), label: "active days" }, { value: hm(top), label: range.period === "year" ? `in ${t.bestRhythm}` : `on ${t.bestRhythm}s` }] }));
+  }
+  if (food.daysLogged)
+    out.push(card({ id: "food", palette: "lagoon", eyebrow: "Food logged", title: `${food.daysLogged} of ${t.days} days`, hero: { value: nf(food.daysLogged), unit: `of ${t.days} days`, label: "with food logged" }, stats: [{ value: nf(food.meals), label: "meals" }, ...(food.avgProtein != null ? [{ value: `${food.avgProtein} g`, label: "protein a day" }] : [])] }));
+  if (food.goTo) out.push(card({ id: "goto", palette: "paper", eyebrow: "My go-to meal", title: food.goTo.name, hero: { value: nf(food.goTo.count), unit: "times", label: food.goTo.name } }));
+  if (sleep.avgHours != null)
+    out.push(card({ id: "sleep", palette: "night", eyebrow: "My nights", title: `${sleep.avgHours} h a night`, hero: { value: `${sleep.avgHours}`, unit: "hours", label: "of sleep a night" }, stats: [...(sleep.avgScore != null ? [{ value: `${sleep.avgScore}`, label: "average score" }] : []), { value: nf(sleep.nights), label: "nights tracked" }] }));
+  if (steps.total) out.push(card({ id: "steps", palette: "citron", eyebrow: "On foot", title: `${nf(steps.total)} steps`, hero: { value: nf(steps.total), unit: "", label: "steps" }, stats: [...(steps.avgPerDay != null ? [{ value: nf(steps.avgPerDay), label: "a day" }] : []), ...(steps.best ? [{ value: nf(steps.best.steps), label: `best day, ${shortDay(steps.best.date)}` }] : [])] }));
+  if (weight.change != null)
+    out.push(card({ id: "weight", palette: "carbon", eyebrow: "Body weight", title: `${weight.start} to ${weight.end} kg`, hero: { value: `${weight.change > 0 ? "+" : weight.change < 0 ? "−" : ""}${Math.abs(weight.change)}`, unit: "kg", label: `from ${weight.start} to ${weight.end} kg` } }));
+  return [...out, ...r.extras];
+}

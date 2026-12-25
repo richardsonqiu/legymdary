@@ -334,3 +334,28 @@ export const BedIcon = (p: IconProps) => (
     <path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5M7 11.5a1.5 1.5 0 1 0 0-.01" />
   </Base>
 );
+
+export const PeopleIcon = (p: IconProps) => (
+  <Base {...p}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c.4-3.7 3-5.8 6.5-5.8s6.1 2.1 6.5 5.800M15.5 4.900a3.5 3.5 0 0 1 0 6.300M18 14.800c2 .8 3.2 2.6 3.5 5.2" />
+  </Base>
+);
+
+export const ThumbIcon = ({ filled, ...p }: IconProps & { filled?: boolean }) => (
+  <Base {...p} fill={filled ? "currentColor" : "none"}>
+    <path d="M7.5 10.5 11.3 3.200c1.5 0 2.5 1.1 2.5 2.500V9h4.700a2 2 0 0 1 2 2.300l-1.1 7a2 2 0 0 1-2 1.700H7.500v-9.500ZM7.5 20H4.500a1 1 0 0 1-1-1v-7.500a1 1 0 0 1 1-1h3" />
+  </Base>
+);
+
+export const MoreIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />
+  </Base>
+);
+
+export const LinkIcon = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.700l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.700l1-1" />
+  </Base>
+);

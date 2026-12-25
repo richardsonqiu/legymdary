@@ -13,6 +13,7 @@ import { ConsistencyCard } from "../../src/progress/Consistency";
 import { useTheme } from "../../src/theme";
 import { TimelineList } from "../../src/timeline/TimelineList";
 import { ActivityRow } from "../../src/train/Activities";
+import { WatchLinkCards } from "../../src/train/WatchLinkCards";
 import { WorkoutSummary } from "../../src/train/WorkoutSummary";
 import { Card, EmptyState, Icon, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, type PhotoName } from "../../src/ui";
 
@@ -57,10 +58,13 @@ export default function Home() {
         {d ? <HomeScoresView d={d} /> : null}
       </QueryBoundary>
 
+      <WatchLinkCards />
+
       {rhythm.data && !rhythm.data.regularity.calibrating && rhythm.data.regularity.score != null ? (
         <RhythmReadyCard label={rhythm.data.regularity.label} score={rhythm.data.regularity.score} action={rhythm.data.regularity.actions[0] ?? null} />
       ) : null}
 
+      {home.data?.yearRecap ? <RecapBanner recap={{ period: "year", label: home.data.yearRecap.label }} /> : null}
       {home.data?.recap ? <RecapBanner recap={home.data.recap} /> : null}
 
       {insights.data?.sleepSummary ? <SleepCard s={insights.data.sleepSummary} /> : null}

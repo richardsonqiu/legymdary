@@ -1,7 +1,10 @@
 import { formatPretty, type ActivityDetail } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { View } from "react-native";
-import { useActivity, useRefreshAll } from "../../../../src/api/hooks";
+import { useActivity, useLastWorkouts, useMutation, useRefreshAll } from "../../../../src/api/hooks";
+import { useSocialActions } from "../../../../src/api/social";
+import { appHref } from "../../../../src/home/links";
+import { shareHref } from "../../../../src/share/links";
 import { useTheme } from "../../../../src/theme";
 import {
   Bar,
@@ -122,6 +125,26 @@ function Row({
   );
 }
 
+/** The workout logged for this activity, or a way to log what was done. */
+function Exercises({ id }: { id: string }) {
+  const router = useRouter();
+  const act = useSocialActions();
+  const { run, isBusy } = useMutation();
+  const workouts = useLastWorkouts(60);
+  const linked = workouts.data?.workouts.find((w) => w.garminActivityId === id);
+  const open = () => router.push({ pathname: "/train/workout/[id]", params: { id: String(linked?.id) } });
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      <Button small title="Share image" onPress={() => router.push(shareHref({ kind: "activity", id }))} />
+      {linked?.finished ? (
+        <Button small title={`Exercises: ${linked.name}`} variant="secondary" onPress={open} />
+      ) : (
+        <Button small title={linked ? "Continue logging" : "Add exercises"} variant="secondary" loading={isBusy("log")} onPress={() => void run("log", () => act.logActivity(id)).then((r) => r && router.navigate(appHref("/log")))} />
+      )}
+    </View>
+  );
+}
+
 function Detail({ a }: { a: ActivityDetail }) {
   const tones = useTones();
   const zoneColors = [
@@ -195,6 +218,8 @@ function Detail({ a }: { a: ActivityDetail }) {
           <Big label="Training load" value={String(Math.round(a.load))} />
         ) : null}
       </View>
+
+      <Exercises id={a.id} />
 
       {a.aerobicWords || a.anaerobicWords ? (
         <Section title="What this did for you">

@@ -1,25 +1,26 @@
 /**
- * Data for the week / month / year recap stories. One pass over the analysis
+ * Data for the month and year recap stories. One pass over the analysis
  * rows (Garmin + food + gym + body) for the period and the one before it,
  * turned into plain numbers and short sentences. No AI call.
  */
-import { addDays, addMonths, endOfMonth, format, parseISO, startOfMonth, startOfWeek } from "date-fns";
+import { addMonths, endOfMonth, format, parseISO, startOfMonth } from "date-fns";
 import { extractDays, type DayRow } from "@/lib/analysis/extract";
 import { getAllPRs } from "@/lib/queries";
-import { isFullyLogged } from "@legymdary/shared";
+import { recapExtras } from "@/lib/recap-extras";
+import { isFullyLogged, recapYear, type ShareCard } from "@legymdary/shared";
 
-export type RecapPeriod = "week" | "month" | "year";
+export type RecapPeriod = "month" | "year";
 
 export type RecapRange = {
   period: RecapPeriod;
   from: string;
   to: string;
-  /** Range of the same length just before, for "vs last week" lines. */
+  /** Range of the same length just before, for "vs last month" lines. */
   prevFrom: string;
   prevTo: string;
-  /** "9 to 15 Nov", "October", "2026" */
+  /** "October", "2026" */
   label: string;
-  /** "week", "month", "year" in a sentence. */
+  /** "month" or "year" in a sentence. */
   noun: string;
   /** The period is still running (data to date only). */
   partial: boolean;
@@ -27,25 +28,9 @@ export type RecapRange = {
 
 const ds = (d: Date) => format(d, "yyyy-MM-dd");
 
-/** The range for a recap. Default: last full week, last full month, this year so far. */
+/** The range for a recap. Default: the last full month, or the newest year that is open (each opens on 1 December). */
 export function recapRange(period: RecapPeriod, today: string, anchor?: string | null): RecapRange {
   const t = parseISO(today);
-  if (period === "week") {
-    const start = anchor ? startOfWeek(parseISO(anchor), { weekStartsOn: 1 }) : addDays(startOfWeek(t, { weekStartsOn: 1 }), -7);
-    const end = addDays(start, 6);
-    const prevStart = addDays(start, -7);
-    const sameMonth = format(start, "MMM") === format(end, "MMM");
-    return {
-      period,
-      from: ds(start),
-      to: ds(end),
-      prevFrom: ds(prevStart),
-      prevTo: ds(addDays(prevStart, 6)),
-      label: sameMonth ? `${format(start, "d")} to ${format(end, "d MMM")}` : `${format(start, "d MMM")} to ${format(end, "d MMM")}`,
-      noun: "week",
-      partial: ds(end) >= today,
-    };
-  }
   if (period === "month") {
     const start = anchor ? startOfMonth(parseISO(anchor)) : startOfMonth(addMonths(t, -1));
     const end = endOfMonth(start);
@@ -61,7 +46,8 @@ export function recapRange(period: RecapPeriod, today: string, anchor?: string |
       partial: ds(end) >= today,
     };
   }
-  const year = anchor ? parseISO(anchor).getFullYear() : t.getFullYear();
+  const open = recapYear(today).year;
+  const year = anchor ? Math.min(open, parseISO(anchor).getFullYear()) : open;
   return {
     period,
     from: `${year}-01-01`,
@@ -117,6 +103,8 @@ export type Recap = {
   steps: { total: number; avgPerDay: number | null; best: { date: string; steps: number } | null };
   battery: { avgWake: number | null };
   weight: { start: number | null; end: number | null; change: number | null };
+  /** Trends: a few for a month, many for a year. */
+  extras: ShareCard[];
 };
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -206,7 +194,7 @@ export async function buildRecap(userId: string, range: RecapRange, today: strin
   const activeDays = rows.filter(isActive).length;
   const hasData = activeDays > 0 || logged.length > 0 || slept.length > 0 || stepDays.length > 0;
 
-  return {
+  const base: Omit<Recap, "extras"> = {
     range,
     hasData,
     training: {
@@ -261,4 +249,5 @@ export async function buildRecap(userId: string, range: RecapRange, today: strin
       change: weighed.length >= 2 ? r1(weighed[weighed.length - 1].weight! - weighed[0].weight!) : null,
     },
   };
+  return { ...base, extras: hasData ? await recapExtras({ userId, range, to, rows, prev, mealNames, base }) : [] };
 }

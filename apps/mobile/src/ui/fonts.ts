@@ -12,6 +12,16 @@ export const GEIST_FONTS = {
   "Geist-Bold": require("../../assets/fonts/Geist-Bold.ttf"),
 };
 
+/**
+ * Typefaces for share images (Anton, Playfair Display, Space Mono; SIL Open Font License).
+ * Each name is the font's own PostScript name: iOS looks fonts up by that inside an <Svg>.
+ */
+export const SHARE_FACES = {
+  "Anton-Regular": require("../../assets/fonts/Anton-Regular.ttf"),
+  "PlayfairDisplay-Black": require("../../assets/fonts/PlayfairDisplay-Black.ttf"),
+  "SpaceMono-Bold": require("../../assets/fonts/SpaceMono-Bold.ttf"),
+};
+
 /** The Geist family for a font weight (400 / 500 / 600 / 700+). */
 export function geistFor(weight: TextStyle["fontWeight"]): string {
   const w = weight === "bold" ? 700 : weight === "normal" || weight == null ? 400 : Number(weight);

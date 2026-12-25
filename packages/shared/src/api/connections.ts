@@ -56,6 +56,8 @@ export const homeResponseSchema = z.object({
     actions: z.array(z.object({ key: z.string(), text: z.string(), href: z.string(), done: z.boolean() })),
   }),
   recap: z.object({ period: z.enum(["week", "month"]), label: z.string() }).nullable(),
+  /** The year recap, in December and early January. */
+  yearRecap: z.object({ label: z.string() }).nullable().optional().catch(undefined),
   weekPrs: z.array(z.object({ exerciseId: z.number(), exerciseName: z.string(), weight: z.number(), reps: z.number(), date: z.string(), e1rm: z.number() })),
 });
 export type HomeResponse = z.infer<typeof homeResponseSchema>;

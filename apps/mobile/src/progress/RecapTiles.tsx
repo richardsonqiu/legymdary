@@ -1,20 +1,21 @@
+import { recapYear } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { Pressable, View } from "react-native";
+import { deviceToday } from "../api/hooks";
 import { SERIF } from "../home/RecapBanner";
 import { Text } from "../ui";
 
-const TILES = [
-  { p: "week", title: "Last week", sub: "Your week in review", bg: "#f2683c", fg: "#1b1410" },
-  { p: "month", title: "Last month", sub: "The month in numbers", bg: "#27237a", fg: "#f1efff" },
-  { p: "year", title: "This year", sub: "Your year so far", bg: "#1f3a2b", fg: "#eef5d8" },
-] as const;
-
-/** The web's three REWIND tiles. */
+/** The web's two REWIND tiles. The year's opens on 1 December. */
 export function RecapTiles() {
   const router = useRouter();
+  const { year, next } = recapYear(deviceToday());
+  const tiles = [
+    { p: "month", title: "Last month", sub: "The month in numbers", bg: "#27237a", fg: "#f1efff" },
+    { p: "year", title: `Your ${year}`, sub: next ? `${next} opens 1 December` : "The whole year, open now", bg: "#1f3a2b", fg: "#eef5d8" },
+  ];
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
-      {TILES.map((x) => (
+      {tiles.map((x) => (
         <Pressable
           key={x.p}
           accessibilityRole="button"

@@ -1,4 +1,5 @@
 import type { WorkoutDetail } from "@/lib/queries";
+import { WorkoutActions } from "@/components/social/WorkoutActions";
 import { Tag } from "@/components/ui";
 import { formatPretty, kg } from "@legymdary/shared";
 
@@ -71,6 +72,7 @@ export function WorkoutSummary({
           ))}
         </ul>
       )}
+      {workout.finished && workout.totalSets > 0 && <WorkoutActions workoutId={workout.id} name={workout.name} linked={!!workout.garminActivityId} />}
     </div>
   );
 }

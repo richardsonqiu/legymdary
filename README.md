@@ -22,8 +22,8 @@ your phone at the gym. Every account gets its own private diary.
 - **Look** — night-blue theme with soft gradient "sky" backgrounds, translucent
   cards, a row of score rings on Home (Readiness, Sleep, Food, Steps, Week) and a
   large readiness gauge with a plain-language verdict.
-- **Navigation**: 5 tabs. **Home** · **Train** (Workout, History, Exercises) ·
-  **Food** · **Progress** (Body, Goal, PRs) · **Insights**. Data sources live
+- **Navigation**: 6 tabs. **Home** · **Train** (Workout, History, Exercises) ·
+  **Food** · **Social** (Feed, Workouts, People) · **Progress** (Body, Goal, PRs) · **Insights**. Data sources live
   in one place, **Connections** (`/connect`: All, Garmin, Apple, File), reached
   from Home's account menu, the Sources button on Insights, History and the
   Today guide. It also holds InBody, spreadsheet import and CSV export.
@@ -55,9 +55,19 @@ your phone at the gym. Every account gets its own private diary.
   rep. Low readiness makes it a lighter day (one set fewer). *Start* opens it in the logger with targets,
   set-progress dots, a session clock and a finish summary (`lib/training/program.ts`).
 - **Watch + logger**: on a Garmin (or Oura / Apple) strength activity, *Add exercises* opens a workout linked
-  to it, during or after the session; the activity then shows "Your exercises". A workout logged in the app
-  links itself to that day's strength activity when you finish, and linked pairs count as one session in the
-  calendar, weekly stats and recaps.
+  to it, during or after the session; the activity then shows "Your exercises". A workout logged live in the
+  app links itself only when exactly one watch activity overlaps it in time. Otherwise Home and Train ask after
+  the sync: "Was this your Push Day?", or "What did you do?" when nothing was logged (`lib/services/watch-link.ts`).
+  Linked pairs count as one session in the calendar, weekly stats, recaps and the Social feed.
+- **Social**: follow people, see a feed of their activities, thumbs up. Every stat (activities, streaks, calorie
+  consistency, average calories, PRs, steps, sleep) is off until its owner turns it on; accounts can be private,
+  single activities hidden, people blocked or reported (`reports` table, for the owner to review). Finished
+  workouts can be published to a searchable library ranked by thumbs up, then started or saved as a template;
+  weights are never published (`lib/services/social.ts`, `npm run test:social`).
+- **Share images**: workouts, activities, streaks and every recap slide as a picture for Stories / Reels
+  (1080 × 1920), the feed (1080 × 1350) or a square, with templates, typefaces, colours, your own words and a
+  photo that stays on the device. One layout (`packages/shared/src/share/layout.ts`) is painted on a canvas on the
+  web (`/share`) and in an SVG on the phone.
 - **How we got your number** (Goal page, linked from Food): the calorie target step by step with your own
   numbers: body (weight, body fat, lean mass), BMR with the equation used (Katch-McArdle with body fat, else
   Mifflin-St Jeor), daily burn (measured from food and weight trend, your watch's average, or BMR × activity
@@ -78,9 +88,10 @@ your phone at the gym. Every account gets its own private diary.
   on-target streak. ⚠ *Heads up* when 3 of your last 5 logged days missed the target (over when losing,
   under when gaining) and activity was low, at most every 3 days. Rules in `lib/nudges.ts`.
 - **My menu**: tap Add to pick from meals you have eaten before (or create a new one). Tapping a menu item or an Eat again meal asks to confirm and lets you choose the meal slot.
-- **Recaps**: week, month and year stories (Progress → Recaps, or the Home banner
-  early in a week or month): time moving, your top activity, longest session,
-  records, rhythm, food logging, go-to meal, sleep, steps and weight, with share.
+- **Recaps**: month and year stories (Progress → Recaps, or the Home banner). The month has your training,
+  records, food, sleep, steps and weight; the year adds about twice as many slides (every month compared, streaks,
+  strength gains, volume, muscles, top meals and more, `lib/recap-extras.ts`) and opens on 1 December. Each slide
+  shares as an image.
 - **Consistency calendar** (Train → History) — Week, Month or GitHub-style Year
   grid. Each day is split: top half = exercise (green), bottom half = food
   logged (blue); filter Both / Exercise / Food.

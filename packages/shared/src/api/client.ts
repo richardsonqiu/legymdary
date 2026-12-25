@@ -25,6 +25,8 @@ import { coachMethods } from "./coach-client";
 import { parityMethods } from "./parity";
 import { connectionMethods } from "./connections";
 import { trendMethods } from "./trends";
+import { socialMethods } from "./social";
+import { shareMethods } from "./share";
 import {
   exercisesResponseSchema,
   logSetResponseSchema,
@@ -169,6 +171,8 @@ export function createApiClient(opts: ApiClientOptions) {
     ...parityMethods(request),
     ...connectionMethods(request),
     ...trendMethods(request),
+    ...socialMethods(request),
+    ...shareMethods(request),
     login: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/login", authResponseSchema, body),
     /** Creates an email + password account and returns a token, like login. */
     signUp: (body: LoginRequest): Promise<AuthResponse> => request("POST", "/api/v1/auth/signup", authResponseSchema, body),

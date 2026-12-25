@@ -1,0 +1,229 @@
+import type { FeedItem, FeedScope, Person, PersonAction, WorkoutSort } from "@legymdary/shared";
+import { useRouter, type Href } from "expo-router";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
+import { useMutation } from "../../../src/api/hooks";
+import { useFeed, useMyProfile, usePeopleList, usePeopleSearch, useSharedWorkouts } from "../../../src/api/social";
+import { useAuth } from "../../../src/auth";
+import { FeedCard, PersonRow, SharedWorkoutCard, useSettled, userHref } from "../../../src/social/parts";
+import { useTheme } from "../../../src/theme";
+import { Button, Card, EmptyState, PhotoBanner, QueryBoundary, Screen, Section, Segmented, SkeletonRows, SubTabs, Text, TextField } from "../../../src/ui";
+
+type Tab = "feed" | "workouts" | "people";
+const TABS: { value: Tab; label: string }[] = [
+  { value: "feed", label: "Feed" },
+  { value: "workouts", label: "Workouts" },
+  { value: "people", label: "People" },
+];
+const PROFILE = "/social/profile" as Href;
+const itemKey = (i: FeedItem) => `${i.owner.handle}/${i.key}`;
+
+/** Social, with the web's three sub-tabs. */
+export default function Social() {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>("feed");
+  const me = useMyProfile();
+  const joined = !!me.data?.profile;
+  return (
+    <Screen
+      onRefresh={() => void me.refresh()}
+      refreshing={me.refreshing}
+      header={
+        <View style={{ gap: 20 }}>
+          <SubTabs tabs={TABS} value={tab} onChange={setTab} />
+          {joined || !me.data ? null : <PhotoBanner photo="shadows" eyebrow="Train together" title="Social" subtitle="Follow friends, trade workouts" />}
+        </View>
+      }
+    >
+      <QueryBoundary loading={me.loading} error={me.error} hasData={me.hasData} onRetry={() => void me.refresh()}>
+        {!joined ? (
+          <Card>
+            {[
+              ["See what friends are doing.", "Their workouts, runs and rides in one feed."],
+              ["Find workouts that work.", "Browse the ones with the most thumbs up and start them in a tap."],
+              ["Show only what you choose.", "Every stat is off until you turn it on."],
+            ].map(([a, b]) => (
+              <Text key={a} tone="muted" style={{ fontSize: 14, lineHeight: 20 }}>
+                <Text style={{ fontSize: 14, fontWeight: "600" }}>{a}</Text> {b}
+              </Text>
+            ))}
+            <Button title="Set up my profile" onPress={() => router.push(PROFILE)} />
+          </Card>
+        ) : tab === "feed" ? (
+          <Feed onPeople={() => setTab("people")} />
+        ) : tab === "workouts" ? (
+          <Library />
+        ) : (
+          <People />
+        )}
+      </QueryBoundary>
+    </Screen>
+  );
+}
+
+function Feed({ onPeople }: { onPeople: () => void }) {
+  const router = useRouter();
+  const t = useTheme();
+  const me = useMyProfile().data;
+  const [scope, setScope] = useState<FeedScope>("following");
+  const handle = me?.profile?.handle;
+  return (
+    <>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Text variant="display" accessibilityRole="header">
+            Social
+          </Text>
+          <Text tone="muted" style={{ fontSize: 14 }}>
+            {me?.followers} follower{me?.followers === 1 ? "" : "s"} · {me?.following} following
+          </Text>
+        </View>
+        {handle ? <Button small title="My profile" variant="secondary" onPress={() => router.push(userHref(handle))} /> : null}
+      </View>
+      <Segmented
+        options={[
+          { value: "following", label: "Following" },
+          { value: "everyone", label: "Everyone" },
+        ]}
+        value={scope}
+        onChange={setScope}
+      />
+      {me?.requests ? (
+        <Card onPress={onPeople} style={{ backgroundColor: t.accent, borderColor: t.accent }}>
+          <Text style={{ color: t.onAccent, fontWeight: "600" }}>
+            {me.requests} follow request{me.requests === 1 ? "" : "s"} →
+          </Text>
+        </Card>
+      ) : null}
+      {me && !me.profile?.shared.includes("activities") ? (
+        <Pressable accessibilityRole="link" onPress={() => router.push(PROFILE)}>
+          <Text tone="muted" style={{ fontSize: 14 }}>
+            Your own workouts stay off the feed. <Text style={{ fontSize: 14, textDecorationLine: "underline" }}>Choose what you share</Text>
+          </Text>
+        </Pressable>
+      ) : null}
+      <FeedList key={scope} scope={scope} />
+    </>
+  );
+}
+
+function FeedList({ scope }: { scope: FeedScope }) {
+  const router = useRouter();
+  const { api } = useAuth();
+  const q = useFeed(scope);
+  const { run, isBusy } = useMutation();
+  const [older, setOlder] = useState<{ items: FeedItem[]; next: string | null } | null>(null);
+  const first = q.data?.items ?? [];
+  const seen = new Set(first.map(itemKey));
+  const next = older ? older.next : (q.data?.next ?? null);
+  return (
+    <QueryBoundary loading={q.loading} error={q.error} hasData={q.hasData} onRetry={() => void q.refresh()}>
+      {first.length === 0 ? (
+        <EmptyState
+          icon="people"
+          title={scope === "following" ? "No activities yet" : "Nobody has shared an activity this month"}
+          description={scope === "following" ? "Follow people and their workouts, runs and rides from the last 30 days show here." : "Turn on activities in your profile and be the first."}
+          action={scope === "everyone" ? <Button small title="Edit profile" onPress={() => router.push(PROFILE)} /> : undefined}
+        />
+      ) : null}
+      {[...first, ...(older?.items ?? []).filter((i) => !seen.has(itemKey(i)))].map((i) => (
+        <FeedCard key={itemKey(i)} item={i} />
+      ))}
+      {next ? (
+        <Button
+          title="Show older"
+          variant="secondary"
+          loading={isBusy("older")}
+          onPress={() => void run("older", () => api.feed(scope, next)).then((r) => r && setOlder({ items: [...(older?.items ?? []), ...r.items], next: r.next }))}
+        />
+      ) : null}
+    </QueryBoundary>
+  );
+}
+
+function Library() {
+  const [text, setText] = useState("");
+  const [sort, setSort] = useState<WorkoutSort>("popular");
+  const search = useSettled(text.trim());
+  const q = useSharedWorkouts(search, sort);
+  const list = q.data?.workouts ?? [];
+  return (
+    <>
+      <TextField accessibilityLabel="Search workouts" value={text} onChangeText={setText} placeholder="Search workouts, exercises or muscles" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" maxLength={60} />
+      <Segmented
+        options={[
+          { value: "popular", label: "Most thumbs up" },
+          { value: "new", label: "Newest" },
+        ]}
+        value={sort}
+        onChange={setSort}
+      />
+      <QueryBoundary loading={q.loading} error={q.error} hasData={q.hasData} onRetry={() => void q.refresh()}>
+        {list.length === 0 ? (
+          <EmptyState icon="train" title={search ? `Nothing matches "${search}"` : "No workouts published yet"} description={search ? "Try an exercise or a muscle." : "Open one of your finished workouts and tap Publish."} />
+        ) : (
+          list.map((w, i) => <SharedWorkoutCard key={w.id} w={w} rank={sort === "popular" && !search ? i + 1 : undefined} />)
+        )}
+      </QueryBoundary>
+    </>
+  );
+}
+
+function List({ title, people, actions }: { title: string; people?: Person[]; actions?: { label: string; action: PersonAction }[] }) {
+  if (!people?.length) return null;
+  return (
+    <Section title={title}>
+      <Card style={{ gap: 0, paddingVertical: 6 }}>
+        {people.map((p) => (
+          <PersonRow key={p.handle} person={p} actions={actions} />
+        ))}
+      </Card>
+    </Section>
+  );
+}
+
+function People() {
+  const [text, setText] = useState("");
+  const search = useSettled(text.trim());
+  const found = usePeopleSearch(search);
+  const requests = usePeopleList("requests").data?.people;
+  const following = usePeopleList("following").data?.people;
+  const followers = usePeopleList("followers").data?.people;
+  const blocked = usePeopleList("blocked").data?.people;
+  const people = (found.data?.people ?? []).filter((p) => search || p.relation === "none");
+  return (
+    <>
+      <TextField accessibilityLabel="Search people" value={text} onChangeText={setText} placeholder="Search by name or handle" autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" maxLength={40} />
+      {search ? null : (
+        <List
+          title="Follow requests"
+          people={requests}
+          actions={[
+            { label: "Accept", action: "accept" },
+            { label: "Decline", action: "decline" },
+          ]}
+        />
+      )}
+      {found.loading ? (
+        <SkeletonRows />
+      ) : found.error && !found.hasData ? (
+        <QueryBoundary loading={false} error={found.error} hasData={false} onRetry={() => void found.refresh()}>
+          {null}
+        </QueryBoundary>
+      ) : people.length ? (
+        <List title={search ? "Results" : "People to follow"} people={people} />
+      ) : search ? (
+        <Text tone="muted" style={{ fontSize: 14 }}>
+          Nobody matches "{search}". People show here once they join Social.
+        </Text>
+      ) : null}
+      {search ? null : (
+        <>
+          <List title="Following" people={following} />
+          <List title="Followers" people={followers} />
+          <List title="Blocked" people={blocked} actions={[{ label: "Unblock", action: "unblock" }]} />
+        </>
+      )}
+    </>
+  );
+}

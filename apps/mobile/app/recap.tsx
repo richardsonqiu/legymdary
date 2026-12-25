@@ -6,18 +6,17 @@ import { useApi } from "../src/api/hooks";
 import { Copy, THEMES } from "../src/recap/parts";
 import { Frame, Story } from "../src/recap/Story";
 
-type Period = "week" | "month" | "year";
+type Period = "month" | "year";
 const PERIODS: { value: Period; label: string }[] = [
-  { value: "week", label: "Last week" },
   { value: "month", label: "Last month" },
-  { value: "year", label: "This year" },
+  { value: "year", label: "The year" },
 ];
 
-/** Last week, last month or this year as a story, like the web's /recap. */
+/** Last month or the year as a story, like the web's /recap. */
 export default function Recap() {
   const router = useRouter();
   const { p } = useLocalSearchParams<{ p?: string }>();
-  const [period, setPeriod] = useState<Period>(p === "month" || p === "year" ? p : "week");
+  const [period, setPeriod] = useState<Period>(p === "year" ? p : "month");
   const q = useApi(`recap:${period}`, (api) => api.recap(period));
   const close = () => (router.canGoBack() ? router.back() : router.replace("/progress" as Href));
   const t = THEMES.ink;
