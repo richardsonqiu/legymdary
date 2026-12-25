@@ -19,7 +19,7 @@ export type ShareNode =
   | { t: "rect"; x: number; y: number; w: number; h: number; r?: number; fill: string; opacity?: number; turn?: Turn }
   | { t: "fade"; x: number; y: number; w: number; h: number; color: string; from: number; to: number }
   | { t: "circle"; cx: number; cy: number; r: number; fill?: string; stroke?: string; sw?: number; opacity?: number }
-  | { t: "path"; d: string; fill: string; stroke?: string; /** In the path's own units. */ sw?: number; opacity?: number; x: number; y: number; scale: number }
+  | { t: "path"; d: string; fill: string; stroke?: string; /** In the path's own units. */ sw?: number; /** Line ends cut straight, not round. */ flat?: boolean; opacity?: number; x: number; y: number; scale: number }
   | { t: "text"; x: number; y: number; size: number; font: ShareFont; fill: string; text: string; opacity?: number; turn?: Turn }
   /** A picture cropped to a (rounded) box; ix…ih place the whole of it. `src` is the id of one of your images; without it, the background photo. */
   | { t: "photo"; x: number; y: number; w: number; h: number; r: number; ix: number; iy: number; iw: number; ih: number; src?: string; turn?: Turn };
@@ -808,7 +808,7 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
     );
     const y0 = end - block.h;
     const edge = y0 - 84;
-    return done([...(d.photo ? photoIn(d, 0, 0, W, edge + 60, 0) : []), ...sportScene(key, c0, W, edge, !!d.photo), ...sportEdge(sport.edge, c0, W, H, edge), ...block.draw(PAD, y0), ...footer(d, type, ink, PAD, inner, bottom)]);
+    return done([...(d.photo ? photoIn(d, 0, 0, W, edge + 60, 0) : []), ...sportScene(key, c0, W, edge, !!d.photo, d.sportColors ? null : [p.bg, p.accent, p.fg]), ...sportEdge(sport.edge, c0, W, H, edge), ...block.draw(PAD, y0), ...footer(d, type, ink, PAD, inner, bottom)]);
   }
 
   if (d.template === "bento") {

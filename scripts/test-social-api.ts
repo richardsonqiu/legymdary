@@ -466,6 +466,14 @@ async function main() {
     assert.equal(shared.sportOf("other", "Pickleball with Sam"), "pickleball");
     assert.equal(shared.sportOf("Pickup skills"), "other");
     assert.equal(new Set(shared.SPORT_KEYS.map((k) => shared.SPORTS[k].label)).size, shared.SPORT_KEYS.length);
+    // The illustrations belong to a sport, and other colours leave none of their own behind.
+    for (const [key, art] of Object.entries(shared.SPORT_ART)) {
+      assert.ok(shared.isSport(key) && art.length > 20 && art[0].place, key);
+      const own = shared.sportScene(key, shared.SPORTS[key].c, 1080, 1000, false);
+      const tinted = shared.sportScene(key, shared.SPORTS[key].c, 1080, 1000, false, ["#0a0a0a", "#8a8a8a", "#f0f0f0"]);
+      assert.equal(own.length, tinted.length);
+      for (const n of tinted) if (n.t === "path" && n.fill !== "none") assert.ok(/^#(..)\1\1$/.test(n.fill), `${key}: ${n.fill}`);
+    }
     for (const sport of shared.SPORT_KEYS)
       for (const format of Object.keys(shared.SHARE_FORMATS) as (keyof typeof shared.SHARE_FORMATS)[]) {
         const l = shared.layoutShareCard({ ...workout[0], sport }, { ...shared.DEFAULT_DESIGN, ...shared.lookOf(shared.presetsFor({ ...workout[0], sport })[0], workout[0]), format });

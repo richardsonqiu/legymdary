@@ -58,5 +58,6 @@ export * from "./recovery-message";
 export * from "./api/parity";
 export * from "./share/layout";
 export * from "./share/sports";
+export * from "./share/sport-art";
 export * from "./share/gesture";
 export * from "./activity-groups";

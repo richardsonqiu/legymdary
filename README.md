@@ -111,6 +111,8 @@ your phone at the gym. Every account gets its own private diary.
 - **Sport designs**: a shared workout starts on a design drawn for its kind (a pool, a pickleball court, a running
   track), with a medal for anything unknown. `packages/shared/src/share/sports.ts` holds each sport's words to match,
   colours and drawing; the Style tab can switch sport or use another colour set.
+  The most common sports have full illustrations: add an SVG to `scripts/brand/sport-art`, then run
+  `node scripts/gen-sport-art.mjs`.
 - **Share images**: up to six of your own images on a design, plus a background photo. Drag to move, pull a
   corner or pinch to resize, turn two fingers to tilt (`packages/shared/src/share/gesture.ts`). Each design keeps its
   own placement and first puts images where they cover the least (`arrange`). *Make a story* on Social, Home and after a
