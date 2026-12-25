@@ -12,6 +12,8 @@ export function appHref(web: string): Href {
     "/log": { pathname: "/train", params: { tab: "workout" } },
     "/insights": RECOVERY,
     "/connect": "/account",
+    "/profile/badges": "/badges",
+    "/profile/goals": "/goals",
   };
   return (to[web] ?? "/") as Href;
 }

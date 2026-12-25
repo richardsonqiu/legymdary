@@ -163,6 +163,8 @@ async function tally(userId: string, h: WeekHistory, today: string): Promise<Rec
   const days = (rows: { date: string; n: number }[]) => rows.map((r): [string, number] => [r.date, Number(r.n)]);
   const each = (rows: { at: Date | null }[]) => rows.map((r): [string, number] => [ymd(r.at), 1]);
   return {
+    // Everyone, on the first day we work out their badges. People from before the badge get it now.
+    club: [[today, 1]],
     move: weeks((w) => w.hit.move),
     food: weeks((w) => w.hit.food),
     balance: weeks((w) => w.hit.balance),
@@ -263,6 +265,9 @@ export async function getWeek(userId: string, today: string): Promise<WeekRespon
     joined: !!p?.inChallenge,
   };
 }
+
+/** Has any weekly goal ever been hit? From the stored badges. */
+export const hasGoalWeek = async (userId: string) => (await db.$count(badges, and(eq(badges.userId, userId), inArray(badges.badgeId, GOALS.map((g) => `${g.key}-1`))))) > 0;
 
 export const hasWeekGoals = async (userId: string) => (await db.$count(weekGoals, eq(weekGoals.userId, userId))) > 0;
 

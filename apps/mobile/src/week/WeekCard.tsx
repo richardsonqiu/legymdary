@@ -71,7 +71,7 @@ export function WeekCard({ week, active, onStart }: { week: WeekResponse; active
           </Text>
         </View>
         <Button small title="Goals" variant="ghost" onPress={() => router.push("/goals" as Href)} />
-        {week.points > 0 ? <IconButton icon="share" label="Share your week" onPress={() => router.push(shareHref({ kind: "streaks" }))} /> : null}
+        <IconButton icon="share" label="Share your week" onPress={() => router.push(shareHref({ kind: "streaks" }))} />
       </View>
       <GoalRows week={week} />
       {week.hasBudget ? null : (

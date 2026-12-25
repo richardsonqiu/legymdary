@@ -1,5 +1,8 @@
 import {
   DEFAULT_DESIGN,
+  IMAGE_SHAPES,
+  IMAGE_SIZE,
+  MAX_IMAGES,
   SHARE_FORMATS,
   SHARE_PALETTES,
   SHARE_PRESETS,
@@ -8,11 +11,14 @@ import {
   TEXT_SIZE,
   designFor,
   layoutShareCard,
+  newImage,
   newText,
   shareOptions,
+  type ImageShape,
   type ShareCard,
   type ShareDesign,
   type ShareFormat,
+  type ShareImage,
   type ShareKind,
   type SharePalette,
   type ShareText,
@@ -24,7 +30,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { KeyboardAvoidingView, PanResponder, PixelRatio, Platform, Pressable, type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, View, useWindowDimensions } from "react-native";
+import { Image, KeyboardAvoidingView, PanResponder, PixelRatio, Platform, Pressable, type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type Svg from "react-native-svg";
 import { useApi, useMutation } from "../src/api/hooks";
@@ -33,12 +39,12 @@ import { Slider } from "../src/share/Slider";
 import { useTheme } from "../src/theme";
 import { Button, EmptyState, Icon, IconButton, QueryBoundary, SubTabs, Text, TextField } from "../src/ui";
 
-type Tab = "stats" | "text" | "style" | "photo";
+type Tab = "stats" | "text" | "style" | "images";
 const TABS: { value: Tab; label: string }[] = [
   { value: "stats", label: "Stats" },
   { value: "text", label: "Text" },
   { value: "style", label: "Style" },
-  { value: "photo", label: "Photo" },
+  { value: "images", label: "Images" },
 ];
 const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[];
 
@@ -95,6 +101,15 @@ function Strip({ children }: { children: ReactNode }) {
 }
 
 type Photo = { uri: string; w: number; h: number };
+/** Redrawn at a sensible size: that applies the photo's rotation tag and keeps memory down. */
+async function redraw(a: ImagePicker.ImagePickerAsset, max: number): Promise<Photo> {
+  const work = ImageManipulator.manipulate(a.uri);
+  if (Math.max(a.width, a.height) > max) work.resize(a.width >= a.height ? { width: max } : { height: max });
+  // PNGs keep their see-through parts, for cut-outs and logos.
+  const png = a.mimeType === "image/png";
+  const out = await (await work.renderAsync()).saveAsync(png ? { format: SaveFormat.PNG } : { format: SaveFormat.JPEG, compress: 0.9 });
+  return { uri: out.uri, w: out.width, h: out.height };
+}
 const GAP = 12;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -104,8 +119,8 @@ type Look = ReturnType<typeof lookOf>;
 /** Everything that stays when you swipe to another design. */
 type Kept = Omit<ShareDesign, keyof Look>;
 
-/** An invisible handle over one of your texts: tap to edit, drag to move. It takes the touch, so the designs don't swipe. */
-function Sticker({ box, label, on, frame, onPick, onMove, onHold }: { box: { x: number; y: number; w: number; h: number }; label: string; on: boolean; frame: { w: number; h: number }; onPick: () => void; onMove: (x: number, y: number) => void; /** True while a finger holds it: the designs stay still. */ onHold: (on: boolean) => void }) {
+/** An invisible handle over one of your texts or images: tap to edit, drag to move. It takes the touch, so the designs don't swipe. */
+function Sticker({ box, tilt, label, on, frame, onPick, onMove, onHold }: { box: { x: number; y: number; w: number; h: number }; tilt: number; label: string; on: boolean; frame: { w: number; h: number }; onPick: () => void; onMove: (x: number, y: number) => void; /** True while a finger holds it: the designs stay still. */ onHold: (on: boolean) => void }) {
   const live = useRef({ box, frame, onPick, onMove, onHold, x: 0, y: 0 });
   Object.assign(live.current, { box, frame, onPick, onMove, onHold });
   const pan = useRef(
@@ -132,15 +147,15 @@ function Sticker({ box, label, on, frame, onPick, onMove, onHold }: { box: { x: 
       {...pan.panHandlers}
       accessible
       accessibilityRole="button"
-      accessibilityLabel={`Edit text: ${label}`}
+      accessibilityLabel={`Edit ${label}`}
       onAccessibilityTap={onPick}
       hitSlop={8}
-      style={{ position: "absolute", left: box.x - 5, top: box.y - 5, width: box.w + 10, height: box.h + 10, borderRadius: 8, borderWidth: 2, borderColor: on ? "#ffffff" : "transparent" }}
+      style={{ position: "absolute", left: box.x - 5, top: box.y - 5, width: box.w + 10, height: box.h + 10, borderRadius: 8, borderWidth: 2, borderColor: on ? "#ffffff" : "transparent", transform: tilt ? [{ rotate: `${tilt}deg` }] : undefined }}
     />
   );
 }
 
-/** Drag the photo behind the words (only while the Photo tab is open, so the designs can still be swiped). */
+/** Drag the photo behind the words (only while the Images tab is open, so the designs can still be swiped). */
 function PhotoDrag({ design, frame, onMove }: { design: ShareDesign; frame: { w: number; h: number }; onMove: (panX: number, panY: number) => void }) {
   const live = useRef({ design, frame, onMove, x: 0, y: 0 });
   Object.assign(live.current, { design, frame, onMove });
@@ -170,6 +185,8 @@ function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: st
   const [tweak, setTweak] = useState<Partial<Look>>({});
   const [kept, setKept] = useState<Kept>(() => ({ ...DEFAULT_DESIGN, handle }));
   const [photo, setPhoto] = useState<Photo | null>(null);
+  /** Files of your images, by id. */
+  const [files, setFiles] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<Tab>("stats");
   const [picked, setPicked] = useState<string | null>(null);
   const [held, setHeld] = useState(false);
@@ -178,11 +195,13 @@ function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: st
   const made = useRef(0);
   const set = (d: Partial<Kept>) => setKept((v) => ({ ...v, ...d }));
   const setText = (id: string, d: Partial<ShareText>) => setKept((v) => ({ ...v, texts: v.texts.map((x) => (x.id === id ? { ...x, ...d } : x)) }));
+  const setImage = (id: string, d: Partial<ShareImage>) => setKept((v) => ({ ...v, images: v.images.map((x) => (x.id === id ? { ...x, ...d } : x)) }));
   const design: ShareDesign = useMemo(() => ({ ...kept, ...lookOf(at, card), ...tweak }), [kept, at, card, tweak]);
   const layout = useMemo(() => layoutShareCard(card, design), [card, design]);
   const { options, start } = shareOptions(card);
   const show = kept.show ?? start;
   const text = kept.texts.find((x) => x.id === picked) ?? null;
+  const image = kept.images.find((x) => x.id === picked) ?? null;
 
   // One design fills the middle; the ones beside it peek in.
   const maxH = screen.height * 0.4;
@@ -210,16 +229,32 @@ function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: st
         const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
         const a = res.canceled ? null : res.assets[0];
         if (!a) return;
-        // A redraw applies the photo's rotation tag and keeps memory down.
-        const long = Math.max(a.width, a.height);
-        const work = ImageManipulator.manipulate(a.uri);
-        if (long > 2000) work.resize(a.width >= a.height ? { width: 2000 } : { height: 2000 });
-        const out = await (await work.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 0.9 });
-        setPhoto({ uri: out.uri, w: out.width, h: out.height });
-        set({ photo: { w: out.width, h: out.height }, zoom: 1, panX: 0, panY: 0 });
+        const p = await redraw(a, 2000);
+        setPhoto(p);
+        set({ photo: { w: p.w, h: p.h }, zoom: 1, panX: 0, panY: 0 });
         if (!photo && at === 0) go(SHARE_PRESETS.findIndex((x) => x.key === "photo"));
       },
       "Couldn't open that photo",
+    );
+  /** Images on top of the design, as many as were chosen. */
+  const addImages = () =>
+    run(
+      "images",
+      async () => {
+        const room = MAX_IMAGES - kept.images.length;
+        const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1, allowsMultipleSelection: room > 1, selectionLimit: room });
+        if (res.canceled) return;
+        const added: { uri: string; image: ShareImage }[] = [];
+        // One after the other: several big photos at once can run an older phone out of memory.
+        for (const a of res.assets.slice(0, room)) {
+          const p = await redraw(a, 1200);
+          added.push({ uri: p.uri, image: newImage(`i${++made.current}`, { w: p.w, h: p.h }, kept.images.length + added.length) });
+        }
+        setFiles((v) => ({ ...v, ...Object.fromEntries(added.map((x) => [x.image.id, x.uri])) }));
+        setKept((v) => ({ ...v, images: [...v.images, ...added.map((x) => x.image)] }));
+        if (added.length === 1) setPicked(added[0].image.id);
+      },
+      "Couldn't open that image",
     );
   const addText = () => {
     const n = newText(`t${++made.current}`, kept.texts.length);
@@ -272,7 +307,7 @@ function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: st
         horizontal
         accessibilityLabel={`Designs. ${SHARE_PRESETS[at].label}, ${at + 1} of ${SHARE_PRESETS.length}`}
         showsHorizontalScrollIndicator={false}
-        scrollEnabled={!held && !(photo && tab === "photo")}
+        scrollEnabled={!held && !(photo && tab === "images" && !image)}
         snapToInterval={step}
         decelerationRate="fast"
         scrollEventThrottle={16}
@@ -293,24 +328,29 @@ function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: st
               onPress={() => go(i)}
               style={{ width, height, borderRadius: 16, overflow: "hidden", opacity: here ? 1 : 0.45, backgroundColor: SHARE_PALETTES[lookOf(i, card).palette].bg }}
             >
-              {near ? <ShareSvg svgRef={here ? svg : undefined} layout={here ? layout : layoutShareCard(card, { ...kept, ...lookOf(i, card) })} uri={photo?.uri ?? null} width={width} /> : null}
-              {here && photo && tab === "photo" ? <PhotoDrag design={design} frame={{ w: width, h: height }} onMove={(panX, panY) => set({ panX, panY })} /> : null}
+              {near ? <ShareSvg svgRef={here ? svg : undefined} layout={here ? layout : layoutShareCard(card, { ...kept, ...lookOf(i, card) })} uri={photo?.uri ?? null} images={files} width={width} /> : null}
+              {here && photo && tab === "images" && !image ? <PhotoDrag design={design} frame={{ w: width, h: height }} onMove={(panX, panY) => set({ panX, panY })} /> : null}
               {here
-                ? layout.boxes.map((b) => (
-                    <Sticker
-                      key={b.id}
-                      box={{ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k }}
-                      frame={{ w: width, h: height }}
-                      label={kept.texts.find((x) => x.id === b.id)?.text ?? ""}
-                      on={picked === b.id && tab === "text"}
-                      onPick={() => {
-                        setPicked(b.id);
-                        setTab("text");
-                      }}
-                      onMove={(x, y) => setText(b.id, { x, y })}
-                      onHold={setHeld}
-                    />
-                  ))
+                ? layout.boxes.map((b) => {
+                    const pic = kept.images.findIndex((x) => x.id === b.id);
+                    const its: Tab = pic >= 0 ? "images" : "text";
+                    return (
+                      <Sticker
+                        key={b.id}
+                        box={{ x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k }}
+                        frame={{ w: width, h: height }}
+                        tilt={b.tilt}
+                        label={pic >= 0 ? `image ${pic + 1}` : `text: ${kept.texts.find((x) => x.id === b.id)?.text ?? ""}`}
+                        on={picked === b.id && tab === its}
+                        onPick={() => {
+                          setPicked(b.id);
+                          setTab(its);
+                        }}
+                        onMove={(x, y) => (pic >= 0 ? setImage : setText)(b.id, { x, y })}
+                        onHold={setHeld}
+                      />
+                    );
+                  })
                 : null}
             </Pressable>
           );
@@ -452,27 +492,70 @@ function Editor({ cards, handle, first, name }: { cards: ShareCard[]; handle: st
               ))}
             </Strip>
           </>
+        ) : image ? (
+          <>
+            <Strip>
+              {keys(IMAGE_SHAPES).map((x: ImageShape) => (
+                <Chip key={x} on={image.shape === x} onPress={() => setImage(image.id, { shape: x })}>
+                  {IMAGE_SHAPES[x]}
+                </Chip>
+              ))}
+            </Strip>
+            <View>
+              <Slider label="Size" min={IMAGE_SIZE.min} max={IMAGE_SIZE.max} value={image.size} onChange={(size) => setImage(image.id, { size })} />
+              <Slider label="Tilt" min={-45} max={45} value={image.tilt} onChange={(v) => setImage(image.id, { tilt: Math.abs(v) < 2 ? 0 : Math.round(v) })} />
+            </View>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {kept.images.length > 1 ? <Button small title="To front" variant="secondary" disabled={kept.images[kept.images.length - 1].id === image.id} onPress={() => set({ images: [...kept.images.filter((x) => x.id !== image.id), image] })} /> : null}
+              <Button
+                small
+                title="Delete"
+                variant="secondary"
+                onPress={() => {
+                  set({ images: kept.images.filter((x) => x.id !== image.id) });
+                  setPicked(null);
+                }}
+              />
+              <Button small title="Done" variant="secondary" onPress={() => setPicked(null)} />
+            </View>
+          </>
         ) : (
           <>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button small title={photo ? "Change photo" : "Add a photo"} variant={photo ? "secondary" : "primary"} loading={isBusy("photo")} icon={<Icon name="image" size={18} color={photo ? t.text : t.onAccent} />} onPress={() => void pick()} />
-              {photo ? <Button small title="Remove" variant="ghost" onPress={() => (setPhoto(null), set({ photo: null }))} /> : null}
-            </View>
-            {photo ? (
-              <View>
-                <Text variant="caption" tone="muted">
-                  Drag the picture to move your photo.
-                </Text>
-                <Slider label="Zoom" min={1} max={3} value={design.zoom} onChange={(zoom) => set({ zoom })} />
-                <Slider label="Left, right" min={-1} max={1} value={design.panX} onChange={(panX) => set({ panX })} />
-                <Slider label="Up, down" min={-1} max={1} value={design.panY} onChange={(panY) => set({ panY })} />
-                {design.template !== "frame" ? <Slider label="Darken" min={0} max={0.9} value={design.dim} onChange={(dim) => set({ dim })} /> : null}
+            <View style={{ gap: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: "600" }}>On the design</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                <Button small title="Add images" loading={isBusy("images")} disabled={kept.images.length >= MAX_IMAGES} icon={<Icon name="plus" size={18} color={t.onAccent} />} onPress={() => void addImages()} />
+                {kept.images.map((x, i) => (
+                  <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Edit image ${i + 1}`} onPress={() => setPicked(x.id)}>
+                    <Image source={{ uri: files[x.id] }} style={{ width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: t.controlBorder }} />
+                  </Pressable>
+                ))}
               </View>
-            ) : (
-              <Text tone="muted" style={{ fontSize: 14 }}>
-                It stays on this phone. Every design can use one.
+              <Text variant="caption" tone="muted">
+                Drag an image anywhere on the picture. Tap it to resize, tilt or change its shape.
               </Text>
-            )}
+            </View>
+            <View style={{ gap: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: "600" }}>Behind the design</Text>
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Button small title={photo ? "Change background" : "Background photo"} variant="secondary" loading={isBusy("photo")} icon={<Icon name="image" size={18} color={t.text} />} onPress={() => void pick()} />
+                {photo ? <Button small title="Remove" variant="ghost" onPress={() => (setPhoto(null), set({ photo: null }))} /> : null}
+              </View>
+              {photo ? (
+                <View>
+                  <Text variant="caption" tone="muted">
+                    Drag the background to move it.
+                  </Text>
+                  <Slider label="Zoom" min={1} max={3} value={design.zoom} onChange={(zoom) => set({ zoom })} />
+                  <Slider label="Left, right" min={-1} max={1} value={design.panX} onChange={(panX) => set({ panX })} />
+                  <Slider label="Up, down" min={-1} max={1} value={design.panY} onChange={(panY) => set({ panY })} />
+                  {design.template !== "frame" ? <Slider label="Darken" min={0} max={0.9} value={design.dim} onChange={(dim) => set({ dim })} /> : null}
+                </View>
+              ) : null}
+            </View>
+            <Text variant="caption" tone="muted">
+              Your images stay on this phone until you share.
+            </Text>
           </>
         )}
       </ScrollView>

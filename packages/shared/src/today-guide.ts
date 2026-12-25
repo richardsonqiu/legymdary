@@ -33,6 +33,7 @@ export type TodayGuideInput = {
   hasMeal: boolean;
   hasWorkout: boolean;
   hasScan: boolean;
+  hasGoalWeek: boolean;
   /** Active days a week they aim for. */
   moveGoal?: number;
 };
@@ -149,12 +150,12 @@ export function buildTodayGuide(g: TodayGuideInput, today: string, hour: number)
   }
 
   const onboarding: GuideStep[] = [
-    { text: "Set your goal", href: "/plan", done: g.hasGoal },
-    { text: "Add your weight (or an InBody scan)", href: "/stats", done: g.weight != null },
-    { text: "Log your first meal", href: "/food", done: g.hasMeal },
+    { text: "Join the One Up Club", href: "/profile/badges", done: true },
     { text: "Log your first workout", href: "/log", done: g.hasWorkout },
-    { text: "Connect Garmin or Apple Health (optional)", href: "/connect", done: g.garminConnected },
-    { text: "Add an InBody scan (optional)", href: "/stats", done: g.hasScan },
+    { text: "Log your first meal", href: "/food", done: g.hasMeal },
+    { text: "Set your calorie goal", href: "/plan", done: g.hasGoal },
+    { text: "Add your weight or an InBody scan", href: "/stats", done: g.weight != null || g.hasScan },
+    { text: "Hit your first weekly goal", href: "/profile/goals", done: g.hasGoalWeek },
   ];
 
   return { onboarding, now, target, actions: actions.slice(0, 5) };

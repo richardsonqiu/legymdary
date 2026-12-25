@@ -1,10 +1,10 @@
 import type { FeedDay, FeedScope, Person, PersonAction, WorkoutSort } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useMutation } from "../../../src/api/hooks";
-import { useFacebookFriends, useFeed, useMyProfile, usePeopleList, usePeopleSearch, useSharedWorkouts, useSocialActions } from "../../../src/api/social";
-import { API_URL, useAuth } from "../../../src/auth";
+import { useFeed, useMyProfile, usePeopleList, usePeopleSearch, useSharedWorkouts, useSocialActions } from "../../../src/api/social";
+import { useAuth } from "../../../src/auth";
 import { InviteCard } from "../../../src/social/InviteCard";
 import { Avatar, DayCard, PersonRow, SharedWorkoutCard, useSettled } from "../../../src/social/parts";
 import { useTheme } from "../../../src/theme";
@@ -233,38 +233,6 @@ function List({ title, people, actions }: { title: string; people?: Person[]; ac
   );
 }
 
-/** Friends from Facebook who also connected here. Connecting happens on the website. */
-function Facebook() {
-  const t = useTheme();
-  const q = useFacebookFriends();
-  const act = useSocialActions();
-  const { run, isBusy } = useMutation();
-  const d = q.data;
-  if (!d?.available) return null;
-  return (
-    <Card>
-      <View style={{ gap: 2 }}>
-        <Text style={{ fontWeight: "600" }}>Friends from Facebook</Text>
-        <Text tone="muted" style={{ fontSize: 14 }}>
-          {!d.connected ? "See which Facebook friends are here. Only people who connect Facebook too show up, and we never post anything." : d.people.length ? "They connected Facebook too." : "Nobody yet. Friends show up here once they connect Facebook as well."}
-        </Text>
-      </View>
-      {d.people.map((p) => (
-        <PersonRow key={p.handle} person={p} />
-      ))}
-      {d.connected ? (
-        <Pressable accessibilityRole="button" disabled={isBusy("fb")} onPress={() => void run("fb", act.disconnectFacebook)} style={{ minHeight: 44, justifyContent: "center" }}>
-          <Text variant="caption" style={{ color: t.muted2, textDecorationLine: "underline" }}>
-            Disconnect Facebook
-          </Text>
-        </Pressable>
-      ) : (
-        <Button small title="Connect on the website" variant="secondary" onPress={() => void Linking.openURL(`${API_URL}/social/people`)} />
-      )}
-    </Card>
-  );
-}
-
 function People() {
   const [text, setText] = useState("");
   const search = useSettled(text.trim());
@@ -279,7 +247,6 @@ function People() {
     <>
       <TextField accessibilityLabel="Search people" value={text} onChangeText={setText} placeholder="Search by name or handle" autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" maxLength={40} />
       {search || !handle ? null : <InviteCard handle={handle} />}
-      {search ? null : <Facebook />}
       {search ? null : (
         <List
           title="Follow requests"

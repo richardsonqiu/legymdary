@@ -908,33 +908,6 @@ export const badges = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.badgeId] })],
 );
 
-/** A connected Facebook account. Only the app's own id for it: no name, email or token is kept. */
-export const facebookLinks = sqliteTable(
-  "facebook_links",
-  {
-    userId: text("user_id")
-      .primaryKey()
-      .references(() => users.id, { onDelete: "cascade" }),
-    facebookId: text("facebook_id").notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" })
-      .notNull()
-      .$defaultFn(() => new Date()),
-  },
-  (t) => [uniqueIndex("facebook_links_facebook_unique").on(t.facebookId)],
-);
-
-/** Facebook friends who had also connected, as of when `userId` did. Read both ways, since friendship is mutual. */
-export const facebookFriends = sqliteTable(
-  "facebook_friends",
-  {
-    userId: text("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    friendFacebookId: text("friend_facebook_id").notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.userId, t.friendFacebookId] }), index("facebook_friends_friend_idx").on(t.friendFacebookId)],
-);
-
 /** Single activities the owner keeps off the feed. */
 export const feedHidden = sqliteTable(
   "feed_hidden",

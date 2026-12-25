@@ -119,7 +119,7 @@ export function BadgeWall({ data }: { data: BadgesResponse }) {
             <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
               <Text style={{ fontWeight: "600" }}>{f.label}</Text>
               <Text variant="caption" style={{ color: t.muted2, fontVariant: ["tabular-nums"] }}>
-                {next ? `${nf(have)} of ${nf(next.value)} ${f.unit}` : "All earned"}
+                {next ? `${nf(have)} of ${nf(next.value)} ${f.unit}` : tiers.length > 1 ? "All earned" : "Earned"}
               </Text>
             </View>
             {next ? <Bar have={have} of={next.value} /> : null}

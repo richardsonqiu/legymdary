@@ -1,3 +1,4 @@
+import { LOGO } from "./logo";
 import { SHARE_PALETTES, textAt, capOf, type ShareNode, type SharePalette } from "./share/layout";
 
 /** Badges: families with tiers. Totals only (never days in a row), so nothing earned is ever lost. */
@@ -16,6 +17,7 @@ type Family = {
 };
 
 export const BADGE_FAMILIES = [
+  { key: "club", label: "One Up Club", how: "Your first badge, for joining One Up", unit: "", palette: "carbon", shape: [18, 0.04], icon: ["M5 17.500 3.500 8l4.800 3.600L12 5.500l3.700 6.100L20.500 8 19 17.500H5Z"], tiers: [[1, "Welcome to the Club"]] },
   { key: "move", label: "Move goal", how: "Hit your weekly move goal in {n} weeks", unit: "weeks", palette: "citron", shape: [12, 0.05], icon: ["M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"], tiers: [[1, "First goal week"], [4, "A month of moving"], [12, "One season"], [26, "Half a year"], [52, "Year-rounder"]] },
   { key: "food", label: "Food goal", how: "Hit your weekly food logging goal in {n} weeks", unit: "weeks", palette: "lagoon", shape: [8, 0.07], icon: ["M7 3v7a2 2 0 0 0 2 2v9M11 3v7a2 2 0 0 1-2 2M9 3v6M17 21V3c-2 1.5-3 4-3 7v3h3"], tiers: [[1, "First full log"], [4, "Regular at the table"], [12, "Food diarist"], [26, "Nothing off the books"], [52, "The archivist"]] },
   { key: "balance", label: "Budget goal", how: "Hit your weekly calorie budget goal in {n} weeks", unit: "weeks", palette: "forest", shape: [4, 0.09], icon: ["M12 3v18M7 21h10M4 7h16M4 7l-2 6a3 3 0 0 0 4 0L4 7ZM20 7l-2 6a3 3 0 0 0 4 0L20 7Z"], tiers: [[1, "Balanced week"], [4, "Steady hand"], [12, "Even keel"], [26, "Tightrope walker"]] },
@@ -66,6 +68,12 @@ export function badgeArt(b: Badge, earned = true): { w: number; h: number; nodes
   const size = text.length <= 2 ? 34 : text.length === 3 ? 29 : 22;
   const cap = capOf("Geist-Bold") * size;
   const pips = b.tier + 1;
+  // The club wears the logo instead of a number.
+  const k = 62 / LOGO.viewBox[2];
+  const mark: ShareNode[] = [
+    { t: "path", d: LOGO.ink, fill: p.fg, x: 19, y: 57 + 5.5, scale: k },
+    { t: "circle", cx: 19 + LOGO.dot.cx * k, cy: 62.5 + LOGO.dot.cy * k, r: LOGO.dot.r * k, fill: p.accent },
+  ];
   return {
     w: 100,
     h: 100,
@@ -73,7 +81,7 @@ export function badgeArt(b: Badge, earned = true): { w: number; h: number; nodes
       { t: "path", d: out, fill: p.bg, x: 0, y: 0, scale: 1 },
       { t: "path", d: inn, fill: "none", stroke: p.accent, sw: 1.6, x: 0, y: 0, scale: 1 },
       ...f.icon.map((d): ShareNode => ({ t: "path" as const, d, fill: "none", stroke: p.accent, sw: 1.9, x: 39.2, y: 16, scale: 0.9 })),
-      ...textAt(text, 0, 57 - cap / 2, size, "Geist-Bold", p.fg, { w: 100, align: "center" }),
+      ...(b.family === "club" ? mark : textAt(text, 0, 57 - cap / 2, size, "Geist-Bold", p.fg, { w: 100, align: "center" })),
       ...Array.from({ length: pips }, (_, i): ShareNode => ({ t: "circle", cx: 50 + (i - (pips - 1) / 2) * 6.5, cy: 79, r: 1.9, fill: p.accent })),
     ],
   };

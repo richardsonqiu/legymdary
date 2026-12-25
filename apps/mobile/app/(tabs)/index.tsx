@@ -7,7 +7,7 @@ import { useMyProfile } from "../../src/api/social";
 import { useWeek, useWeekActions } from "../../src/api/week";
 import { useAuth } from "../../src/auth";
 import { NudgeCard, RhythmReadyCard, ReviewBanner, SleepCard } from "../../src/home/Extras";
-import { Guide } from "../../src/home/Guide";
+import { FirstSteps, Guide } from "../../src/home/Guide";
 import { HomeHeader, HomeScoresView } from "../../src/home/HomeTop";
 import { appHref } from "../../src/home/links";
 import { RecapBanner } from "../../src/home/RecapBanner";
@@ -64,6 +64,8 @@ export default function Home() {
       </QueryBoundary>
 
       {week.data ? <NewBadges ids={week.data.badges.fresh} onSeen={weekActions.seen} /> : null}
+
+      {home.data ? <FirstSteps steps={home.data.guide.onboarding} /> : null}
 
       <WatchLinkCards />
 

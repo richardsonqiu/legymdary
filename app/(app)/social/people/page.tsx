@@ -1,25 +1,23 @@
 import type { Person } from "@legymdary/shared";
 import { PageTransition } from "@/components/PageTransition";
-import { FacebookCard } from "@/components/social/FacebookCard";
 import { InviteCard } from "@/components/social/InviteCard";
 import { JoinSocial } from "@/components/social/JoinSocial";
 import { PersonRow } from "@/components/social/PersonRow";
 import { SearchBox } from "@/components/social/SearchBox";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
-import { facebookPeople } from "@/lib/services/facebook";
 import { getMyProfile, peopleList, searchPeople } from "@/lib/services/social";
 import { requireUserId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "People" };
 
-export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ q?: string; find?: string; fb?: string }> }) {
+export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ q?: string; find?: string }> }) {
   const userId = await requireUserId();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : "";
   const me = await getMyProfile(userId);
   if (!me.profile) return <JoinSocial />;
-  const [found, requests, following, followers, blocked, facebook] = await Promise.all([searchPeople(userId, q), peopleList(userId, "requests"), peopleList(userId, "following"), peopleList(userId, "followers"), peopleList(userId, "blocked"), facebookPeople(userId)]);
+  const [found, requests, following, followers, blocked] = await Promise.all([searchPeople(userId, q), peopleList(userId, "requests"), peopleList(userId, "following"), peopleList(userId, "followers"), peopleList(userId, "blocked")]);
   const list = (title: string, people: Person[], actions?: React.ComponentProps<typeof PersonRow>["actions"]) =>
     people.length > 0 && (
       <section>
@@ -41,7 +39,6 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       <PageHeader title="People" subtitle="Find someone by name or handle" />
       <SearchBox q={q} placeholder="Search people" focus={sp.find === "1"} />
       {!q && <InviteCard handle={me.profile.handle} />}
-      {!q && <FacebookCard data={facebook} note={sp.fb} />}
       {!q && list("Follow requests", requests, [{ label: "Accept", action: "accept" }, { label: "Decline", action: "decline" }])}
       {q || suggested.length ? (
         <section>

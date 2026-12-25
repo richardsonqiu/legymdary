@@ -63,11 +63,9 @@ export function WeekCard({ week, active }: { week: WeekResponse; active: { name:
           <Link href="/profile/goals" transitionTypes={["nav-forward"]} className={buttonClass("ghost", "sm")}>
             Goals
           </Link>
-          {week.points > 0 && (
-            <Link href="/share?kind=streaks" aria-label="Share your week" className={buttonClass("ghost", "sm", "px-2.5")}>
-              <ShareIcon className="h-4 w-4" />
-            </Link>
-          )}
+          <Link href="/share?kind=streaks" aria-label="Share your week" className={buttonClass("ghost", "sm", "px-2.5")}>
+            <ShareIcon className="h-4 w-4" />
+          </Link>
         </div>
       </div>
 

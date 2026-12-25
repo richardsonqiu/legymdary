@@ -2,6 +2,9 @@
 
 import {
   DEFAULT_DESIGN,
+  IMAGE_SHAPES,
+  IMAGE_SIZE,
+  MAX_IMAGES,
   SHARE_FORMATS,
   SHARE_PALETTES,
   SHARE_PRESETS,
@@ -10,11 +13,14 @@ import {
   TEXT_SIZE,
   designFor,
   layoutShareCard,
+  newImage,
   newText,
   shareOptions,
+  type ImageShape,
   type ShareCard,
   type ShareDesign,
   type ShareFormat,
+  type ShareImage,
   type SharePalette,
   type ShareText,
   type ShareType,
@@ -26,35 +32,41 @@ import { Button, Field, inputClass } from "@/components/ui";
 import { loadShareFonts, paintShare } from "@/lib/share-canvas";
 import { cn } from "@/lib/utils";
 
-const TABS = ["Stats", "Text", "Style", "Photo"] as const;
+const TABS = ["Stats", "Text", "Style", "Images"] as const;
 type Tab = (typeof TABS)[number];
-type Photo = { source: ImageBitmap | HTMLImageElement; w: number; h: number };
+type Photo = { source: ImageBitmap | HTMLImageElement; w: number; h: number; /** Small copy for the list of images. */ thumb: string };
+type Pictures = Record<string, Photo>;
+const sources = (p: Pictures) => Object.fromEntries(Object.entries(p).map(([id, x]) => [id, x.source]));
 
-async function readPhoto(file: File): Promise<Photo> {
+async function readPhoto(file: File, max = 2400): Promise<Photo> {
   // The element follows the photo's rotation tag in every browser.
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement("canvas");
     c.width = Math.round(img.naturalWidth * k);
     c.height = Math.round(img.naturalHeight * k);
     c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-    return { source: await createImageBitmap(c), w: c.width, h: c.height };
+    const s = document.createElement("canvas");
+    s.width = s.height = 96;
+    const z = 96 / Math.min(c.width, c.height);
+    s.getContext("2d")!.drawImage(c, (96 - c.width * z) / 2, (96 - c.height * z) / 2, c.width * z, c.height * z);
+    return { source: await createImageBitmap(c), w: c.width, h: c.height, thumb: s.toDataURL() };
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-function Preview({ card, design, photo, ready, width, className }: { card: ShareCard; design: ShareDesign; photo: Photo | null; ready: boolean; width: number; className?: string }) {
+function Preview({ card, design, photo, pictures, ready, width, className }: { card: ShareCard; design: ShareDesign; photo: Photo | null; pictures: Pictures; ready: boolean; width: number; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const layout = useMemo(() => layoutShareCard(card, design), [card, design]);
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
-    if (ctx && ready) paintShare(ctx, layout, photo?.source ?? null);
-  }, [layout, photo, ready, width]);
+    if (ctx && ready) paintShare(ctx, layout, photo?.source ?? null, sources(pictures));
+  }, [layout, photo, pictures, ready, width]);
   return <canvas ref={ref} width={width} height={Math.round((width * layout.h) / layout.w)} className={className} aria-label={`${card.eyebrow}: ${design.title ?? card.title}`} role="img" />;
 }
 
@@ -90,12 +102,14 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
   const [tweak, setTweak] = useState<Partial<Look>>({});
   const [kept, setKept] = useState<Kept>(() => ({ ...DEFAULT_DESIGN, handle }));
   const [photo, setPhoto] = useState<Photo | null>(null);
+  const [pictures, setPictures] = useState<Pictures>({});
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<Tab>("Stats");
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const more = useRef<HTMLInputElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; a: number; b: number; moved: boolean } | null>(null);
   const made = useRef(0);
@@ -106,6 +120,8 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
   const { options, start } = shareOptions(card);
   const show = kept.show ?? start;
   const text = kept.texts.find((t) => t.id === picked) ?? null;
+  const image = kept.images.find((x) => x.id === picked) ?? null;
+  const setImage = (id: string, d: Partial<ShareImage>) => setKept((v) => ({ ...v, images: v.images.map((x) => (x.id === id ? { ...x, ...d } : x)) }));
   const setText = (id: string, d: Partial<ShareText>) => setKept((v) => ({ ...v, texts: v.texts.map((t) => (t.id === id ? { ...t, ...d } : t)) }));
 
   useEffect(() => {
@@ -121,16 +137,17 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
       const c = document.createElement("canvas");
       c.width = layout.w;
       c.height = layout.h;
-      paintShare(c.getContext("2d")!, layout, photo?.source ?? null);
-      const type = photo ? "image/jpeg" : "image/png";
-      c.toBlob((b) => live && b && setOut(new File([b], `one-up-${name}-${design.format}.${photo ? "jpg" : "png"}`, { type })), type, 0.93);
+      paintShare(c.getContext("2d")!, layout, photo?.source ?? null, sources(pictures));
+      const jpg = !!photo || design.images.length > 0;
+      const type = jpg ? "image/jpeg" : "image/png";
+      c.toBlob((b) => live && b && setOut(new File([b], `one-up-${name}-${design.format}.${jpg ? "jpg" : "png"}`, { type })), type, 0.93);
     }, 250);
     return () => {
       live = false;
       clearTimeout(t);
       setOut(null);
     };
-  }, [card, design, photo, ready, name]);
+  }, [card, design, photo, pictures, ready, name]);
 
   /** The design in the middle of the rail after a swipe. */
   function settle() {
@@ -170,6 +187,21 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
     } finally {
       setBusy(false);
     }
+  }
+  /** Images on top of the design, as many as were chosen. */
+  async function addImages(files: File[]) {
+    if (!files.length) return;
+    setNote(null);
+    setBusy(true);
+    const room = MAX_IMAGES - kept.images.length;
+    const read = await Promise.all(files.slice(0, room).map((f) => readPhoto(f, 1400).catch(() => null)));
+    const added = read.flatMap((p, i) => (p ? [{ p, image: newImage(`i${++made.current}`, { w: p.w, h: p.h }, kept.images.length + i) }] : []));
+    setPictures((v) => ({ ...v, ...Object.fromEntries(added.map((a) => [a.image.id, a.p])) }));
+    setKept((v) => ({ ...v, images: [...v.images, ...added.map((a) => a.image)] }));
+    if (added.length === 1) setPicked(added[0].image.id);
+    if (read.some((p) => !p)) setNote("A picture couldn't be opened. Try a JPG or PNG.");
+    else if (files.length > room) setNote(`Up to ${MAX_IMAGES} images fit on a design.`);
+    setBusy(false);
   }
   function addText() {
     const t = newText(`t${++made.current}`, kept.texts.length);
@@ -281,8 +313,8 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
                 className={cn("relative shrink-0 snap-center overflow-hidden rounded-2xl transition-[opacity,box-shadow]", here ? "shadow-[0_10px_28px_rgba(0,0,0,0.28)]" : "cursor-pointer opacity-45")}
                 style={{ width: "var(--w)", aspectRatio: `${f.w} / ${f.h}`, background: SHARE_PALETTES[lookOf(i, card).palette].bg }}
               >
-                {Math.abs(i - at) <= 2 && <Preview card={card} design={here ? design : { ...kept, ...lookOf(i, card) }} photo={photo} ready={ready} width={here ? 720 : 360} className="block h-full w-full" />}
-                {here && photo && tab === "Photo" && (
+                {Math.abs(i - at) <= 2 && <Preview card={card} design={here ? design : { ...kept, ...lookOf(i, card) }} photo={photo} pictures={pictures} ready={ready} width={here ? 720 : 360} className="block h-full w-full" />}
+                {here && photo && tab === "Images" && !image && (
                   <div
                     className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
                     aria-hidden
@@ -293,30 +325,35 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
                   />
                 )}
                 {here &&
-                  boxes.map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      aria-label={`Edit text: ${kept.texts.find((t) => t.id === b.id)?.text ?? ""}`}
-                      className={cn("absolute cursor-move touch-none rounded-lg", picked === b.id && tab === "Text" && "outline-2 outline-offset-4 outline-white [box-shadow:0_0_0_6px_rgba(0,0,0,0.35)]")}
-                      style={{ left: `${(b.x / f.w) * 100}%`, top: `${(b.y / f.h) * 100}%`, width: `${(b.w / f.w) * 100}%`, height: `${(b.h / f.h) * 100}%` }}
-                      {...dragging(
-                        () => {
-                          setPicked(b.id);
-                          setTab("Text");
-                          return [(b.x + b.w / 2) / f.w, (b.y + b.h / 2) / f.h];
-                        },
-                        (dx, dy, a, c) => setText(b.id, { x: clamp(a + dx, 0, 1), y: clamp(c + dy, 0, 1) }),
-                      )}
-                      onKeyDown={(e) => {
-                        const d = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key];
-                        const t = kept.texts.find((x) => x.id === b.id);
-                        if (!d || !t) return;
-                        e.preventDefault();
-                        setText(b.id, { x: clamp(t.x + d[0], 0, 1), y: clamp(t.y + d[1], 0, 1) });
-                      }}
-                    />
-                  ))}
+                  boxes.map((b) => {
+                    const pic = kept.images.find((x) => x.id === b.id);
+                    const on: Tab = pic ? "Images" : "Text";
+                    const move = pic ? setImage : setText;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        aria-label={pic ? `Edit image ${kept.images.indexOf(pic) + 1}` : `Edit text: ${kept.texts.find((t) => t.id === b.id)?.text ?? ""}`}
+                        className={cn("absolute cursor-move touch-none rounded-lg", picked === b.id && tab === on && "outline-2 outline-offset-4 outline-white [box-shadow:0_0_0_6px_rgba(0,0,0,0.35)]")}
+                        style={{ left: `${(b.x / f.w) * 100}%`, top: `${(b.y / f.h) * 100}%`, width: `${(b.w / f.w) * 100}%`, height: `${(b.h / f.h) * 100}%`, rotate: b.tilt ? `${b.tilt}deg` : undefined }}
+                        {...dragging(
+                          () => {
+                            setPicked(b.id);
+                            setTab(on);
+                            return [(b.x + b.w / 2) / f.w, (b.y + b.h / 2) / f.h];
+                          },
+                          (dx, dy, a, c) => move(b.id, { x: clamp(a + dx, 0, 1), y: clamp(c + dy, 0, 1) }),
+                        )}
+                        onKeyDown={(e) => {
+                          const d = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key];
+                          const t = pic ?? kept.texts.find((x) => x.id === b.id);
+                          if (!d || !t) return;
+                          e.preventDefault();
+                          move(b.id, { x: clamp(t.x + d[0], 0, 1), y: clamp(t.y + d[1], 0, 1) });
+                        }}
+                      />
+                    );
+                  })}
               </div>
             );
           })}
@@ -448,30 +485,73 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
               </div>
             </div>
           )}
-          {tab === "Photo" && (
-            <div className="space-y-3">
-              <input ref={file} type="file" accept="image/*" className="hidden" aria-label="Photo" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
-              <div className="flex gap-2">
-                <Button variant={photo ? "secondary" : "primary"} disabled={busy} onClick={() => file.current?.click()}>
-                  <CameraIcon className="h-5 w-5" /> {busy ? "Opening…" : photo ? "Change photo" : "Add a photo"}
-                </Button>
-                {photo && (
-                  <Button variant="ghost" onClick={() => { setPhoto(null); set({ photo: null }); }}>
-                    Remove
+          {tab === "Images" &&
+            (image ? (
+              <div className="space-y-4">
+                <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Shape">
+                  {(Object.keys(IMAGE_SHAPES) as ImageShape[]).map((k) => (
+                    <Chip key={k} on={image.shape === k} onClick={() => setImage(image.id, { shape: k })}>
+                      {IMAGE_SHAPES[k]}
+                    </Chip>
+                  ))}
+                </div>
+                <div>
+                  <Slider label="Size" min={IMAGE_SIZE.min} max={IMAGE_SIZE.max} value={image.size} onChange={(size) => setImage(image.id, { size })} />
+                  <Slider label="Tilt" min={-45} max={45} value={image.tilt} onChange={(v) => setImage(image.id, { tilt: Math.abs(v) < 2 ? 0 : Math.round(v) })} />
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {kept.images.length > 1 && (
+                    <Button variant="secondary" disabled={kept.images.at(-1)?.id === image.id} onClick={() => set({ images: [...kept.images.filter((x) => x.id !== image.id), image] })}>
+                      To front
+                    </Button>
+                  )}
+                  <Button variant="secondary" onClick={() => { set({ images: kept.images.filter((x) => x.id !== image.id) }); setPicked(null); }}>
+                    <TrashIcon className="h-4 w-4" /> Delete
                   </Button>
-                )}
+                  <Button variant="secondary" className="ml-auto" onClick={() => setPicked(null)}>
+                    Done
+                  </Button>
+                </div>
               </div>
-              {photo ? (
-                <>
-                  <p className="text-xs text-zinc-500">Drag the picture to move your photo.</p>
-                  <Slider label="Zoom" min={1} max={3} value={kept.zoom} onChange={(zoom) => set({ zoom })} />
-                  {design.template !== "frame" && <Slider label="Darken" min={0} max={0.9} value={kept.dim} onChange={(dim) => set({ dim })} />}
-                </>
-              ) : (
-                <p className="text-sm text-zinc-500">It stays on this device. Every design can use one.</p>
-              )}
-            </div>
-          )}
+            ) : (
+              <div className="space-y-5">
+                <input ref={file} type="file" accept="image/*" className="hidden" aria-label="Background photo" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+                <input ref={more} type="file" accept="image/*" multiple className="hidden" aria-label="Images" onChange={(e) => { void addImages([...(e.target.files ?? [])]); e.target.value = ""; }} />
+                <div className="space-y-2">
+                  <h2 className="text-sm font-semibold">On the design</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button disabled={busy || kept.images.length >= MAX_IMAGES} onClick={() => more.current?.click()}>
+                      <PlusIcon className="h-5 w-5" /> {busy ? "Opening…" : "Add images"}
+                    </Button>
+                    {kept.images.map((x, i) => (
+                      <button key={x.id} type="button" aria-label={`Edit image ${i + 1}`} onClick={() => setPicked(x.id)} className="press h-11 w-11 rounded-xl border border-zinc-700 bg-cover bg-center" style={{ backgroundImage: `url(${pictures[x.id]?.thumb})` }} />
+                    ))}
+                  </div>
+                  <p className="text-xs text-zinc-500">Drag an image anywhere on the picture. Tap it to resize, tilt or change its shape.</p>
+                </div>
+                <div className="space-y-2">
+                  <h2 className="text-sm font-semibold">Behind the design</h2>
+                  <div className="flex gap-2">
+                    <Button variant="secondary" disabled={busy} onClick={() => file.current?.click()}>
+                      <CameraIcon className="h-5 w-5" /> {photo ? "Change background" : "Background photo"}
+                    </Button>
+                    {photo && (
+                      <Button variant="ghost" onClick={() => { setPhoto(null); set({ photo: null }); }}>
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                  {photo && (
+                    <>
+                      <p className="text-xs text-zinc-500">Drag the background to move it.</p>
+                      <Slider label="Zoom" min={1} max={3} value={kept.zoom} onChange={(zoom) => set({ zoom })} />
+                      {design.template !== "frame" && <Slider label="Darken" min={0} max={0.9} value={kept.dim} onChange={(dim) => set({ dim })} />}
+                    </>
+                  )}
+                </div>
+                <p className="text-xs text-zinc-500">Your images stay on this device until you share.</p>
+              </div>
+            ))}
         </div>
 
         <div className="space-y-2 border-t border-zinc-800/70 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">

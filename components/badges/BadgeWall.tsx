@@ -33,7 +33,7 @@ export function BadgeWall({ data }: { data: BadgesResponse }) {
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="font-semibold">{f.label}</h2>
               <span className="text-xs tabular-nums text-zinc-500">
-                {next ? `${nf(have)} of ${nf(next.value)} ${f.unit}` : "All earned"}
+                {next ? `${nf(have)} of ${nf(next.value)} ${f.unit}` : tiers.length > 1 ? "All earned" : "Earned"}
               </span>
             </div>
             {next && <Bar have={have} of={next.value} />}
