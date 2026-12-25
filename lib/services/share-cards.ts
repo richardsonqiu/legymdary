@@ -1,12 +1,13 @@
-import { isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, type ShareCard, type ShareCardsResponse } from "@legymdary/shared";
+import { badgeById, challengeFor, isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, type ShareCard, type ShareCardsResponse } from "@legymdary/shared";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { garminActivities, profiles, workouts } from "@/db/schema";
-import { getMealNames, prsFor } from "@/lib/queries";
+import { consistencyDaysFor, getMealNames, prsFor } from "@/lib/queries";
 import { buildRecap, recapRange, type Recap, type RecapPeriod } from "@/lib/recap";
 import { card, hm, shortDay } from "@/lib/recap-extras";
-import { calorieConsistency, streaksFor } from "./social";
+import { calorieConsistency } from "./social";
 import { UserError } from "./util";
+import { getBadges, moveRun, weekHistory } from "./week";
 
 /** The words and numbers for share images (packages/shared/src/share/layout.ts draws them). Always the user's own data. */
 
@@ -16,7 +17,7 @@ const longDay = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en
 
 export async function shareCards(userId: string, q: { kind: string; id: string | null; period: RecapPeriod }, today: string): Promise<ShareCardsResponse> {
   const [cards, [p]] = await Promise.all([
-    q.kind === "streaks" ? streakCards(userId, today) : q.kind === "recap" ? recapShareCards(userId, q.period, today) : q.kind === "workout" ? workoutCards(userId, Number(q.id)) : q.kind === "activity" ? activityCards(userId, q.id ?? "") : q.kind === "invite" ? inviteCards(userId) : null,
+    q.kind === "streaks" ? weekCards(userId, today) : q.kind === "badge" ? badgeCards(userId, q.id ?? "", today) : q.kind === "recap" ? recapShareCards(userId, q.period, today) : q.kind === "workout" ? workoutCards(userId, Number(q.id), today) : q.kind === "activity" ? activityCards(userId, q.id ?? "") : q.kind === "invite" ? inviteCards(userId) : null,
     db.select({ handle: profiles.handle }).from(profiles).where(eq(profiles.userId, userId)).limit(1),
   ]);
   if (!cards) throw new UserError("Nothing to share here.");
@@ -31,13 +32,37 @@ async function inviteCards(userId: string): Promise<ShareCard[] | null> {
   return [
     card({ id: "invite", palette: "citron", eyebrow: "One Up", title: "Train with me", hero: hero("Train with me on One Up") }),
     card({ id: "partner", palette: "carbon", eyebrow: "Gym partner wanted", title: "Gym partner", hero: hero("Follow me on One Up") }),
-    card({ id: "dare", palette: "ember", eyebrow: "I dare you", title: "Beat my streak", hero: hero("Beat my streak on One Up") }),
+    card({ id: "dare", palette: "ember", eyebrow: "I dare you", title: "Beat my week", hero: hero("Beat my week on One Up") }),
   ];
 }
 
-async function streakCards(userId: string, today: string): Promise<ShareCard[]> {
-  const [st, cc] = await Promise.all([streaksFor(userId, today), calorieConsistency(userId, today)]);
-  const by = new Map(st.days.map((d) => [d.date, d]));
+/** A badge you have earned. */
+async function badgeCards(userId: string, id: string, today: string): Promise<ShareCard[] | null> {
+  const b = badgeById(id);
+  const { earned } = await getBadges(userId, today);
+  const mine = earned.find((e) => e.id === id);
+  if (!b || !mine) return null;
+  return [
+    card({
+      id: "badge",
+      palette: b.palette === "citron" ? "carbon" : "citron",
+      eyebrow: "Badge earned",
+      title: b.title,
+      hero: { value: nf(b.value), unit: "", label: b.title },
+      line: `${b.how}.`,
+      stats: [
+        { value: shortDay(mine.on), label: "earned" },
+        { value: nf(earned.length), label: earned.length === 1 ? "badge so far" : "badges so far" },
+      ],
+      badge: b.id,
+    }),
+  ];
+}
+
+/** Weekly goals: how many weeks were hit, this week's days, and calorie consistency. */
+async function weekCards(userId: string, today: string): Promise<ShareCard[]> {
+  const [h, cc, days] = await Promise.all([weekHistory(userId, today), calorieConsistency(userId, today), consistencyDaysFor(userId, addDaysStr(today, -29), today)]);
+  const by = new Map(days.map((d) => [d.date, d]));
   const grid = Array.from({ length: 30 }, (_, i) => by.get(addDaysStr(today, i - 29))).map((d) => (isActiveDay(d) ? 2 : 0) + (isLoggedDay(d) ? 1 : 0));
   const active = grid.filter((v) => v >= 2).length;
   const kcalDays = Array.from({ length: 7 }, (_, i) => by.get(addDaysStr(today, i - 7)));
@@ -45,30 +70,48 @@ async function streakCards(userId: string, today: string): Promise<ShareCard[]> 
     label: new Date(`${addDaysStr(today, i - 7)}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }),
     value: d && isFullyLogged({ date: d.date, calories: d.kcal, count: d.meals, skipped: d.skipped }) ? Math.round(d.kcal) : 0,
   }));
+  const now = h.weeks[h.weeks.length - 1];
+  const hits = (k: "move" | "food" | "balance") => h.weeks.filter((w) => w.hit[k]).length;
+  const run = moveRun(h);
+  const weeks = (n: number) => (n === 1 ? "week" : "weeks");
+  // Before the first goal week, this week's days are the thing to show.
+  const lead = (k: "move" | "food", what: string) =>
+    hits(k)
+      ? { hero: { value: nf(hits(k)), unit: weeks(hits(k)), label: `with ${h.goals[k]} or more ${what}` }, now: [{ value: nf(now.done[k]), label: `days this week, goal ${h.goals[k]}` }] }
+      : { hero: { value: nf(now.done[k]), unit: now.done[k] === 1 ? "day" : "days", label: `this week, goal ${h.goals[k]}` }, now: [] };
+  const [move, food] = [lead("move", "active days"), lead("food", "days of food logged")];
+  const more = [
+    { value: nf(now.points), label: "points this week" },
+    ...(now.challengeHit ? [{ value: "Done", label: challengeFor(now.from).title }] : []),
+    ...(run.current >= 2 ? [{ value: nf(run.current), label: "goal weeks in a row" }] : []),
+    { value: nf(h.weeks.filter((w) => w.perfect).length), label: "weeks with all three goals" },
+  ];
   const out = [
     card({
       id: "training",
       palette: "carbon",
-      eyebrow: "Training streak",
-      title: "Still going",
-      hero: { value: nf(st.week.current), unit: st.week.current === 1 ? "week" : "weeks", label: "in a row, 3 or more active days" },
+      eyebrow: "Move goal",
+      title: now.hit.move ? "Goal hit this week" : hits("move") ? "My training weeks" : "My training week",
+      hero: move.hero,
       stats: [
+        ...move.now,
         { value: nf(active), label: "active days in 30" },
-        { value: nf(st.week.longest), label: "weeks, longest streak" },
       ],
       grid,
+      more,
     }),
     card({
       id: "food",
       palette: "forest",
-      eyebrow: "Food streak",
-      title: "Every day written down",
-      hero: { value: nf(st.food.current), unit: st.food.current === 1 ? "day" : "days", label: "in a row with food logged" },
+      eyebrow: "Food goal",
+      title: now.hit.food ? "Logged it all this week" : "My food log",
+      hero: food.hero,
       stats: [
+        ...food.now,
         { value: `${cc.logged} of ${cc.days}`, label: "days logged" },
-        { value: nf(st.food.longest), label: "days, longest streak" },
       ],
       grid,
+      more,
     }),
   ];
   if (cc.pct != null)
@@ -90,16 +133,17 @@ async function streakCards(userId: string, today: string): Promise<ShareCard[]> 
   return out;
 }
 
-async function workoutCards(userId: string, id: number): Promise<ShareCard[] | null> {
+async function workoutCards(userId: string, id: number, today: string): Promise<ShareCard[] | null> {
   if (!Number.isInteger(id)) return null;
   const w = await db.query.workouts.findFirst({
     where: and(eq(workouts.id, id), eq(workouts.userId, userId), isNotNull(workouts.finishedAt)),
     with: { workoutExercises: { orderBy: (f, ops) => ops.asc(f.position), with: { exercise: true, sets: { orderBy: (f) => asc(f.position) } } } },
   });
   if (!w) return null;
-  const [[act], prs] = await Promise.all([
+  const [[act], prs, history] = await Promise.all([
     w.garminActivityId ? db.select().from(garminActivities).where(and(eq(garminActivities.userId, userId), eq(garminActivities.activityId, w.garminActivityId))).limit(1) : [],
     prsFor(userId),
+    weekHistory(userId, today),
   ]);
   const ex = w.workoutExercises.flatMap((we) => {
     const s = we.sets.filter((x) => !x.isWarmup);
@@ -119,12 +163,17 @@ async function workoutCards(userId: string, id: number): Promise<ShareCard[] | n
   ];
   const list = ex.map((e) => ({ label: e.name, value: e.best }));
   const eyebrow = longDay(w.date);
-  const out = [
-    volume > 0
-      ? card({ id: "volume", palette: "carbon", eyebrow, title: w.name, hero: { value: nf(volume), unit: "kg", label: `${w.name}: total lifted` }, stats, list })
-      : card({ id: "volume", palette: "carbon", eyebrow, title: w.name, stats, list }),
-    card({ id: "exercises", palette: "citron", eyebrow, title: w.name, stats: [...stats, ...(volume > 0 ? [{ value: `${nf(volume)} kg`, label: "lifted" }] : [])], list }),
+  const reps = w.workoutExercises.reduce((n, we) => n + we.sets.reduce((m, x) => m + (x.isWarmup ? 0 : x.reps), 0), 0);
+  const heavy = w.workoutExercises.flatMap((we) => we.sets.filter((x) => !x.isWarmup && x.weight > 0).map((x) => ({ name: we.exercise.name, weight: x.weight }))).sort((a, b) => b.weight - a.weight)[0];
+  const now = history.weeks[history.weeks.length - 1];
+  const more = [
+    { value: nf(ex.length), label: ex.length === 1 ? "exercise" : "exercises" },
+    { value: nf(reps), label: "reps" },
+    ...(heavy ? [{ value: `${kg(heavy.weight)} kg`, label: `heaviest, ${heavy.name}` }] : []),
+    ...(act?.avgHr ? [{ value: nf(act.avgHr), label: "average heart rate" }] : []),
+    ...(w.date >= now.from ? [{ value: nf(now.done.move), label: `active days this week, goal ${history.goals.move}` }] : []),
   ];
+  const out = [volume > 0 ? card({ id: "volume", palette: "carbon", eyebrow, title: w.name, hero: { value: nf(volume), unit: "kg", label: `${w.name}: total lifted` }, stats, list, more }) : card({ id: "volume", palette: "carbon", eyebrow, title: w.name, stats, list, more })];
   const pr = prs.filter((p) => p.date === w.date && ex.some((e) => e.id === p.exerciseId)).sort((a, b) => b.e1rm - a.e1rm)[0];
   if (pr) out.push(card({ id: "pr", palette: "sun", eyebrow: "New personal record", title: pr.exerciseName, hero: pr.weight > 0 ? { value: kg(pr.weight), unit: `kg × ${pr.reps}`, label: pr.exerciseName } : { value: `${pr.reps}`, unit: "reps", label: pr.exerciseName }, stats, line: `Set on ${eyebrow}.` }));
   return out;
@@ -144,10 +193,8 @@ async function activityCards(userId: string, id: string): Promise<ShareCard[] | 
   ];
   const eyebrow = `${cap(a.type ?? "Workout")} · ${shortDay(a.date)}`;
   const hero = km >= 0.5 ? { value: `${Math.round(km * 100) / 100}`, unit: "km", label: a.name } : min ? { value: hm(min), unit: "", label: a.name } : null;
-  return [
-    card({ id: "main", palette: "carbon", eyebrow, title: a.name, hero, stats: km >= 0.5 ? [...time, ...rest] : rest }),
-    card({ id: "title", palette: "ember", eyebrow, title: a.name, stats: [...(km >= 0.5 ? [{ value: `${Math.round(km * 100) / 100} km`, label: "distance" }] : []), ...time, ...rest] }),
-  ];
+  const more = [...(a.avgHr ? [{ value: nf(a.avgHr), label: "average heart rate" }] : []), ...(a.startTimeLocal ? [{ value: a.startTimeLocal.slice(11, 16), label: "start" }] : [])];
+  return [card({ id: "main", palette: foot ? "flame" : "carbon", eyebrow, title: a.name, hero, stats: km >= 0.5 ? [...time, ...rest] : rest, more })];
 }
 
 async function recapShareCards(userId: string, period: RecapPeriod, today: string): Promise<ShareCard[] | null> {

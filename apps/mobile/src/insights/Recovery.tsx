@@ -1,19 +1,18 @@
 import { addDaysStr, formatPretty, noNightMessage, type InsightsResponse } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import { useRefreshAll } from "../../src/api/hooks";
-import { useInsights } from "../../src/api/progress";
-import { CoachBrief } from "../../src/insights/CoachBrief";
-import { PatternsAndFlags, TrendCard } from "../../src/insights/PatternsAndTrends";
-import { ReadinessHero } from "../../src/insights/ReadinessHero";
-import { BodyBatteryCard, BodyCompositionCard, YesterdayCard } from "../../src/insights/RecoveryCards";
-import { SleepRecoveryCard, SleepSummaryCard } from "../../src/insights/SleepCards";
-import { useTheme } from "../../src/theme";
-import { Button, EmptyState, Icon, IconButton, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text } from "../../src/ui";
-export default function Insights() {
+import { useRefreshAll } from "../api/hooks";
+import { useInsights } from "../api/progress";
+import { CoachBrief } from "./CoachBrief";
+import { PatternsAndFlags, TrendCard } from "./PatternsAndTrends";
+import { ReadinessHero } from "./ReadinessHero";
+import { BodyBatteryCard, BodyCompositionCard, YesterdayCard } from "./RecoveryCards";
+import { SleepRecoveryCard, SleepSummaryCard } from "./SleepCards";
+import { Button, EmptyState, IconButton, PhotoBanner, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text } from "../ui";
+/** Sleep, readiness and patterns: the Recovery tab of Progress. */
+export function Recovery({ tabs }: { tabs: ReactNode }) {
   const router = useRouter();
-  const theme = useTheme();
   const [picked, setPicked] = useState<string | null>(null);
   const q = useInsights(picked);
   const all = useRefreshAll([q]);
@@ -22,7 +21,16 @@ export default function Insights() {
   const shown = picked ?? d?.date ?? null;
 
   return (
-    <Screen title="Insights" right={<Button title="Sources" variant="secondary" small icon={<Icon name="plug" size={16} color={theme.text} />} onPress={() => router.push("/account" as Href)} />} eyebrow="Recovery" photo="sleep" subtitle="Sleep and training vs your usual" onRefresh={all.refresh} refreshing={all.refreshing}>
+    <Screen
+      header={
+        <View style={{ gap: 20 }}>
+          {tabs}
+          <PhotoBanner photo="sleep" eyebrow="Insights" title="Recovery" subtitle="Sleep and training vs your usual" />
+        </View>
+      }
+      onRefresh={all.refresh}
+      refreshing={all.refreshing}
+    >
       {q.hasData ? <StaleBanner error={q.error} onRetry={() => void q.refresh()} /> : null}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <IconButton icon="chevronLeft" label="Previous day" disabled={!shown} onPress={() => shown && setPicked(addDaysStr(shown, -1))} />

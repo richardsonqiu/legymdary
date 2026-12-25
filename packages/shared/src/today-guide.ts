@@ -33,6 +33,8 @@ export type TodayGuideInput = {
   hasMeal: boolean;
   hasWorkout: boolean;
   hasScan: boolean;
+  /** Active days a week they aim for. */
+  moveGoal?: number;
 };
 
 export type GuideStat = { label: string; value: string; sub?: string; warn?: boolean };
@@ -54,6 +56,7 @@ export function buildTodayGuide(g: TodayGuideInput, today: string, hour: number)
   const byDate = new Map(g.consistency.map((d) => [d.date, d]));
   const trainedToday = isActiveDay(byDate.get(today));
   const weekActive = activeDaysInWeek(byDate, today);
+  const goal = g.moveGoal ?? WEEKLY_TARGET;
   const readiness = g.readinessByDate[today] ?? null;
   const weighedRecently = g.weightDate != null && (Date.parse(today) - Date.parse(g.weightDate)) / 86_400_000 <= 7;
 
@@ -63,8 +66,8 @@ export function buildTodayGuide(g: TodayGuideInput, today: string, hour: number)
     g.weight != null
       ? {
           label: "Weight",
-          value: `${g.weight} kg`,
-          sub: [g.bodyFat != null ? `${g.bodyFat}% body fat` : null, formatShort(g.weightDate!)].filter(Boolean).join(" · "),
+          value: `${Math.round(g.weight * 10) / 10} kg`,
+          sub: [g.bodyFat != null ? `${Math.round(g.bodyFat * 10) / 10}% body fat` : null, formatShort(g.weightDate!)].filter(Boolean).join(" · "),
         }
       : { label: "Weight", value: "Not set", sub: "Add it on Progress", warn: true },
   );
@@ -76,7 +79,7 @@ export function buildTodayGuide(g: TodayGuideInput, today: string, hour: number)
       warn: g.scan.muscleChange < 0 && g.scan.fatChange > 0,
     });
   }
-  now.push({ label: "Workouts this week", value: `${weekActive}`, sub: weekActive >= WEEKLY_TARGET ? `Goal of ${WEEKLY_TARGET} hit` : `Goal ${WEEKLY_TARGET}` });
+  now.push({ label: "Active days this week", value: `${weekActive}`, sub: weekActive >= goal ? `Goal of ${goal} hit` : `Goal ${goal}` });
   if (g.targets) {
     now.push({
       label: "Eaten today",
@@ -104,7 +107,7 @@ export function buildTodayGuide(g: TodayGuideInput, today: string, hour: number)
             ? [
                 { label: "Calories", value: num(g.targets.calories) },
                 { label: "Protein", value: g.targets.protein ? `${g.targets.protein} g` : "–" },
-                { label: "Workouts", value: `${WEEKLY_TARGET} a week` },
+                { label: "Active days", value: `${goal} a week` },
               ]
             : [],
         }
@@ -131,7 +134,7 @@ export function buildTodayGuide(g: TodayGuideInput, today: string, hour: number)
     const left = Math.round(g.targets.protein - (t?.protein ?? 0));
     actions.push({ key: "protein", text: left > 0 ? `Eat ${left} g more protein` : "Protein goal hit", href: "/food", done: left <= 0 });
   }
-  if (weekActive < WEEKLY_TARGET || trainedToday) {
+  if (weekActive < goal || trainedToday) {
     const easy = readiness?.verdict === "easy";
     actions.push({
       key: "train",

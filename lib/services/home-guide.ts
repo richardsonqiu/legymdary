@@ -11,6 +11,7 @@ export function homeGuideInput({
   totals,
   consistency,
   slots,
+  moveGoal,
 }: {
   today: string;
   energy: Awaited<ReturnType<typeof getEnergyContext>>;
@@ -18,6 +19,7 @@ export function homeGuideInput({
   totals: DayTotals[];
   consistency: ConsistencyDay[];
   slots: { logged: string[]; skipped: string[] };
+  moveGoal: number;
 }): TodayGuideInput {
   const { plan, body, goals } = energy;
   const [scanCur, scanPrev] = [scans[scans.length - 1], scans[scans.length - 2]];
@@ -50,5 +52,6 @@ export function homeGuideInput({
     hasMeal: consistency.some((d) => d.meals > 0),
     hasWorkout: consistency.some((d) => d.sets > 0 || d.garmin > 0),
     hasScan: scans.length > 0,
+    moveGoal,
   };
 }

@@ -1,28 +1,37 @@
-import type { FeedItem, FeedScope, Person, PersonAction, WorkoutSort } from "@legymdary/shared";
-import { useRouter, type Href } from "expo-router";
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import type { FeedDay, FeedScope, Person, PersonAction, WorkoutSort } from "@legymdary/shared";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { useEffect, useState } from "react";
+import { Linking, Pressable, View } from "react-native";
 import { useMutation } from "../../../src/api/hooks";
-import { useFeed, useMyProfile, usePeopleList, usePeopleSearch, useSharedWorkouts } from "../../../src/api/social";
-import { useAuth } from "../../../src/auth";
+import { useFacebookFriends, useFeed, useMyProfile, usePeopleList, usePeopleSearch, useSharedWorkouts, useSocialActions } from "../../../src/api/social";
+import { API_URL, useAuth } from "../../../src/auth";
 import { InviteCard } from "../../../src/social/InviteCard";
-import { FeedCard, PersonRow, SharedWorkoutCard, useSettled, userHref } from "../../../src/social/parts";
+import { Avatar, DayCard, PersonRow, SharedWorkoutCard, useSettled } from "../../../src/social/parts";
 import { useTheme } from "../../../src/theme";
+import { Challenge } from "../../../src/week/Challenge";
 import { Button, Card, EmptyState, Icon, PhotoBanner, QueryBoundary, Screen, Section, Segmented, SkeletonRows, SubTabs, Text, TextField } from "../../../src/ui";
 
-type Tab = "feed" | "workouts" | "people";
+type Tab = "feed" | "challenge" | "workouts" | "people";
 const TABS: { value: Tab; label: string }[] = [
   { value: "feed", label: "Feed" },
+  { value: "challenge", label: "Challenge" },
   { value: "workouts", label: "Workouts" },
   { value: "people", label: "People" },
 ];
 const PROFILE = "/social/profile" as Href;
-const itemKey = (i: FeedItem) => `${i.owner.handle}/${i.key}`;
+const dayKey = (i: FeedDay) => `${i.owner.handle}/${i.key}`;
 
-/** Social, with the web's three sub-tabs. */
+/** Social, with the web's four sub-tabs. */
 export default function Social() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("feed");
+  const params = useLocalSearchParams<{ tab?: string }>();
+  useEffect(() => {
+    if (TABS.some((x) => x.value === params.tab)) {
+      setTab(params.tab as Tab);
+      router.setParams({ tab: undefined });
+    }
+  }, [params.tab, router]);
   const me = useMyProfile();
   const joined = !!me.data?.profile;
   return (
@@ -41,6 +50,7 @@ export default function Social() {
           <Card>
             {[
               ["See what friends are doing.", "Their workouts, runs and rides in one feed."],
+              ["Climb the weekly board.", "One challenge a week, against friends, your country or everyone. Rest days cost nothing."],
               ["Find workouts that work.", "Browse the ones with the most thumbs up and start them in a tap."],
               ["Show only what you choose.", "Every stat is off until you turn it on."],
             ].map(([a, b]) => (
@@ -52,6 +62,8 @@ export default function Social() {
           </Card>
         ) : tab === "feed" ? (
           <Feed onPeople={() => setTab("people")} onWorkouts={() => setTab("workouts")} />
+        ) : tab === "challenge" ? (
+          <Challenge onPeople={() => setTab("people")} />
         ) : tab === "workouts" ? (
           <Library />
         ) : (
@@ -108,7 +120,11 @@ function Feed({ onPeople, onWorkouts }: { onPeople: () => void; onWorkouts: () =
             {me?.followers} follower{me?.followers === 1 ? "" : "s"} · {me?.following} following
           </Text>
         </View>
-        {handle ? <Button small title="My profile" variant="secondary" onPress={() => router.push(userHref(handle))} /> : null}
+        {me?.profile ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Your profile and settings" onPress={() => router.push("/account" as Href)}>
+            <Avatar name={me.profile.displayName} size={44} />
+          </Pressable>
+        ) : null}
       </View>
       <Pressable accessibilityRole="search" accessibilityLabel="Search people" onPress={onPeople} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, borderWidth: 1, borderColor: t.controlBorder, paddingHorizontal: 14 }}>
         <Icon name="search" size={20} color={t.muted2} />
@@ -147,9 +163,9 @@ function FeedList({ scope }: { scope: FeedScope }) {
   const { api } = useAuth();
   const q = useFeed(scope);
   const { run, isBusy } = useMutation();
-  const [older, setOlder] = useState<{ items: FeedItem[]; next: string | null } | null>(null);
-  const first = q.data?.items ?? [];
-  const seen = new Set(first.map(itemKey));
+  const [older, setOlder] = useState<{ days: FeedDay[]; next: string | null } | null>(null);
+  const first = q.data?.days ?? [];
+  const seen = new Set(first.map(dayKey));
   const next = older ? older.next : (q.data?.next ?? null);
   return (
     <QueryBoundary loading={q.loading} error={q.error} hasData={q.hasData} onRetry={() => void q.refresh()}>
@@ -161,15 +177,15 @@ function FeedList({ scope }: { scope: FeedScope }) {
           action={scope === "everyone" ? <Button small title="Edit profile" onPress={() => router.push(PROFILE)} /> : undefined}
         />
       ) : null}
-      {[...first, ...(older?.items ?? []).filter((i) => !seen.has(itemKey(i)))].map((i) => (
-        <FeedCard key={itemKey(i)} item={i} />
+      {[...first, ...(older?.days ?? []).filter((d) => !seen.has(dayKey(d)))].map((d) => (
+        <DayCard key={dayKey(d)} day={d} />
       ))}
       {next ? (
         <Button
           title="Show older"
           variant="secondary"
           loading={isBusy("older")}
-          onPress={() => void run("older", () => api.feed(scope, next)).then((r) => r && setOlder({ items: [...(older?.items ?? []), ...r.items], next: r.next }))}
+          onPress={() => void run("older", () => api.feedDays(scope, next)).then((r) => r && setOlder({ days: [...(older?.days ?? []), ...r.days], next: r.next }))}
         />
       ) : null}
     </QueryBoundary>
@@ -217,6 +233,38 @@ function List({ title, people, actions }: { title: string; people?: Person[]; ac
   );
 }
 
+/** Friends from Facebook who also connected here. Connecting happens on the website. */
+function Facebook() {
+  const t = useTheme();
+  const q = useFacebookFriends();
+  const act = useSocialActions();
+  const { run, isBusy } = useMutation();
+  const d = q.data;
+  if (!d?.available) return null;
+  return (
+    <Card>
+      <View style={{ gap: 2 }}>
+        <Text style={{ fontWeight: "600" }}>Friends from Facebook</Text>
+        <Text tone="muted" style={{ fontSize: 14 }}>
+          {!d.connected ? "See which Facebook friends are here. Only people who connect Facebook too show up, and we never post anything." : d.people.length ? "They connected Facebook too." : "Nobody yet. Friends show up here once they connect Facebook as well."}
+        </Text>
+      </View>
+      {d.people.map((p) => (
+        <PersonRow key={p.handle} person={p} />
+      ))}
+      {d.connected ? (
+        <Pressable accessibilityRole="button" disabled={isBusy("fb")} onPress={() => void run("fb", act.disconnectFacebook)} style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text variant="caption" style={{ color: t.muted2, textDecorationLine: "underline" }}>
+            Disconnect Facebook
+          </Text>
+        </Pressable>
+      ) : (
+        <Button small title="Connect on the website" variant="secondary" onPress={() => void Linking.openURL(`${API_URL}/social/people`)} />
+      )}
+    </Card>
+  );
+}
+
 function People() {
   const [text, setText] = useState("");
   const search = useSettled(text.trim());
@@ -231,6 +279,7 @@ function People() {
     <>
       <TextField accessibilityLabel="Search people" value={text} onChangeText={setText} placeholder="Search by name or handle" autoCapitalize="none" autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" maxLength={40} />
       {search || !handle ? null : <InviteCard handle={handle} />}
+      {search ? null : <Facebook />}
       {search ? null : (
         <List
           title="Follow requests"

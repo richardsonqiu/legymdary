@@ -22,13 +22,17 @@ export const shareCardSchema = z.object({
   list: z.array(row).nullable(),
   /** A closing sentence. */
   line: z.string().nullable(),
+  /** Further numbers to pick in the editor; off until ticked. */
+  more: z.array(row).optional(),
+  /** A badge (badges.ts) drawn in place of the big number. */
+  badge: z.string().optional(),
 });
 export type ShareCard = z.infer<typeof shareCardSchema>;
 
 export const shareCardsResponseSchema = z.object({ cards: z.array(shareCardSchema), handle: z.string().nullable() });
 export type ShareCardsResponse = z.infer<typeof shareCardsResponseSchema>;
-export type ShareKind = "streaks" | "workout" | "activity" | "recap" | "invite";
-/** `id` is the workout or activity; `p` is month or year for a recap. */
+export type ShareKind = "streaks" | "workout" | "activity" | "recap" | "invite" | "badge";
+/** `id` is the workout, activity or badge; `p` is month or year for a recap. */
 export type ShareQuery = { kind: ShareKind; id?: string; p?: "month" | "year" };
 
 export const shareQueryString = (q: ShareQuery) => `kind=${q.kind}${q.id ? `&id=${encodeURIComponent(q.id)}` : ""}${q.p ? `&p=${q.p}` : ""}`;

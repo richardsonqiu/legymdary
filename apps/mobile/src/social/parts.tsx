@@ -1,4 +1,4 @@
-import { formatPretty, kg, type FeedItem, type Person, type PersonAction, type Relation, type SharedWorkout } from "@legymdary/shared";
+import { feedLines, formatPretty, kg, type FeedDay, type FeedItem, type Person, type PersonAction, type Relation, type SharedWorkout } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -63,38 +63,77 @@ export function Like({ on, count, send }: { on: boolean; count: number; send: (o
   );
 }
 
-export function FeedCard({ item, linkOwner = true }: { item: FeedItem; linkOwner?: boolean }) {
+/** Keep one session of your own off the feed, or put it back. */
+function HideRow({ item }: { item: FeedItem }) {
+  const t = useTheme();
+  const act = useSocialActions();
+  const { run, isBusy } = useMutation();
+  // Older pages of the feed are not refetched, so the row remembers what you just chose.
+  const [hidden, setHidden] = useState(item.hidden);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, color: hidden ? t.muted2 : t.text, textDecorationLine: hidden ? "line-through" : "none" }}>
+        {item.title}
+        {item.time ? ` · ${item.time}` : ""}
+      </Text>
+      <Pressable accessibilityRole="button" disabled={isBusy("hide")} onPress={() => void run("hide", () => act.hideActivity(item.key, !hidden)).then((r) => r !== undefined && setHidden(!hidden))} style={{ minHeight: 44, justifyContent: "center" }}>
+        <Text variant="caption" tone="muted" style={{ textDecorationLine: "underline" }}>
+          {hidden ? "Show to others" : "Hide from others"}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Everything someone did in a day, as one post. */
+export function DayCard({ day, linkOwner = true }: { day: FeedDay; linkOwner?: boolean }) {
   const t = useTheme();
   const router = useRouter();
   const act = useSocialActions();
-  const { run, isBusy } = useMutation();
-  // Older pages of the feed are not refetched, so the card remembers what you just chose.
-  const [hid, setHid] = useState<boolean | null>(null);
-  const hidden = hid ?? item.hidden;
+  const [edit, setEdit] = useState(false);
+  const seen = day.sessions.filter((s) => !s.hidden);
+  const lines = feedLines(seen.length ? seen : day.sessions);
+  const lead = lines[0];
+  const one = lead.items[0];
+  const kcal = lead.items.reduce((n, i) => n + (i.kcal ?? 0), 0);
+  // The numbers belong to the headline; the rest of the day has its own lines.
   const nums = [
-    item.distanceKm ? { v: `${item.distanceKm} km`, l: "distance" } : null,
-    item.minutes ? { v: hm(item.minutes), l: "time" } : null,
-    item.sets ? { v: `${item.sets}`, l: "sets" } : null,
-    item.volumeKg ? { v: `${kg(item.volumeKg)} kg`, l: "volume" } : null,
-    item.kcal ? { v: `${item.kcal}`, l: "kcal" } : null,
+    lead.distanceKm ? { v: `${lead.distanceKm} km`, l: "distance" } : null,
+    lead.minutes ? { v: hm(lead.minutes), l: "time" } : null,
+    one.sets ? { v: `${one.sets}`, l: "sets" } : null,
+    one.volumeKg ? { v: `${kg(one.volumeKg)} kg`, l: "volume" } : null,
+    kcal ? { v: `${kcal}`, l: "kcal" } : null,
   ]
     .filter((x): x is { v: string; l: string } => !!x)
     .slice(0, 4);
-  const id = item.key.slice(2);
+  const pair = (key: string, a: string, b: string) => (
+    <View key={key} style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
+      <Text numberOfLines={1} style={{ flex: 1, fontSize: 14 }} tone="muted">
+        {a}
+      </Text>
+      <Text style={{ fontSize: 14, color: t.muted2, fontVariant: ["tabular-nums"] }}>{b}</Text>
+    </View>
+  );
+  const more = (n: number) => (
+    <Text variant="caption" style={{ color: t.muted2 }}>
+      + {n} more
+    </Text>
+  );
+  const times = (title: string, n: number) => (n > 1 ? `${title}, ${n} times` : title);
   return (
     <Card>
-      <Pressable accessibilityRole={linkOwner ? "button" : undefined} disabled={!linkOwner} onPress={() => router.push(userHref(item.owner.handle))} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Avatar name={item.owner.name} />
+      <Pressable accessibilityRole={linkOwner ? "button" : undefined} disabled={!linkOwner} onPress={() => router.push(userHref(day.owner.handle))} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Avatar name={day.owner.name} />
         <View style={{ flex: 1 }}>
           <Text variant="label" numberOfLines={1} style={{ fontSize: 14 }}>
-            {item.mine ? "You" : item.owner.name}
+            {day.mine ? "You" : day.owner.name}
           </Text>
           <Text variant="caption" numberOfLines={1} style={{ color: t.muted2 }}>
-            {[formatPretty(item.date), item.time, item.type].filter(Boolean).join(" · ")}
+            {[formatPretty(day.date), ...(day.sessions.length > 1 ? [`${day.sessions.length} sessions${day.minutes ? `, ${hm(day.minutes)}` : ""}`] : [one.time, one.type])].filter(Boolean).join(" · ")}
           </Text>
         </View>
       </Pressable>
-      <Text variant="heading">{item.title}</Text>
+      <Text variant="heading">{times(lead.title, lead.count)}</Text>
       {nums.length ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 24, rowGap: 8 }}>
           {nums.map((n) => (
@@ -107,36 +146,32 @@ export function FeedCard({ item, linkOwner = true }: { item: FeedItem; linkOwner
           ))}
         </View>
       ) : null}
-      {item.exercises.length ? (
+      {one.exercises.length ? (
         <View style={{ gap: 4 }}>
-          {item.exercises.slice(0, 4).map((e, i) => (
-            <View key={i} style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
-              <Text numberOfLines={1} style={{ flex: 1, fontSize: 14 }} tone="muted">
-                {e.sets} × {e.name}
-              </Text>
-              <Text style={{ fontSize: 14, color: t.muted2, fontVariant: ["tabular-nums"] }}>{e.best}</Text>
-            </View>
-          ))}
-          {item.exercises.length > 4 ? (
-            <Text variant="caption" style={{ color: t.muted2 }}>
-              + {item.exercises.length - 4} more
-            </Text>
-          ) : null}
+          {one.exercises.slice(0, 4).map((e, i) => pair(`${i}`, `${e.sets} × ${e.name}`, e.best ?? ""))}
+          {one.exercises.length > 4 ? more(one.exercises.length - 4) : null}
+        </View>
+      ) : null}
+      {lines.length > 1 ? (
+        <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: t.border, paddingTop: 10 }}>
+          {lines.slice(1, 5).map((l) => pair(l.key, times(l.title, l.count), [l.distanceKm ? `${l.distanceKm} km` : null, l.minutes ? hm(l.minutes) : null].filter(Boolean).join(" · ")))}
+          {lines.length > 5 ? more(lines.length - 5) : null}
         </View>
       ) : null}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Like on={item.liked} count={item.likes} send={(on) => act.likeActivity(item.owner.handle, item.key, on)} />
-        {item.mine ? (
+        <Like on={day.liked} count={day.likes} send={(on) => act.likeActivity(day.owner.handle, day.key, on)} />
+        {day.mine ? (
           <>
-            <Button small title="Share" variant="secondary" icon={<Icon name="share" size={16} color={t.text} />} onPress={() => router.push(shareHref({ kind: item.key.startsWith("w:") ? "workout" : "activity", id }))} />
-            <Pressable accessibilityRole="button" disabled={isBusy("hide")} onPress={() => void run("hide", () => act.hideActivity(item.key, !hidden)).then((r) => r !== undefined && setHid(!hidden))} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
+            <Button small title="Share" variant="secondary" icon={<Icon name="share" size={16} color={t.text} />} onPress={() => router.push(shareHref({ kind: one.key.startsWith("w:") ? "workout" : "activity", id: one.key.slice(2) }))} />
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: edit }} onPress={() => setEdit(!edit)} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
               <Text variant="caption" style={{ textAlign: "right", color: t.muted2 }}>
-                {hidden ? "Only you see this. Show it" : "Hide from others"}
+                {seen.length ? "Who sees this" : "Hidden. Change"}
               </Text>
             </Pressable>
           </>
         ) : null}
       </View>
+      {edit ? day.sessions.map((s) => <HideRow key={s.key} item={s} />) : null}
     </Card>
   );
 }

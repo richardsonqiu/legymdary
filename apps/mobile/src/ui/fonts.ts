@@ -13,13 +13,15 @@ export const GEIST_FONTS = {
 };
 
 /**
- * Typefaces for share images (Anton, Playfair Display, Space Mono; SIL Open Font License).
+ * Typefaces for share images (Anton, Playfair Display, Space Mono, Bowlby One, Caveat; SIL Open Font License).
  * Each name is the font's own PostScript name: iOS looks fonts up by that inside an <Svg>.
  */
 export const SHARE_FACES = {
   "Anton-Regular": require("../../assets/fonts/Anton-Regular.ttf"),
   "PlayfairDisplay-Black": require("../../assets/fonts/PlayfairDisplay-Black.ttf"),
   "SpaceMono-Bold": require("../../assets/fonts/SpaceMono-Bold.ttf"),
+  "BowlbyOne-Regular": require("../../assets/fonts/BowlbyOne-Regular.ttf"),
+  "Caveat-Bold": require("../../assets/fonts/Caveat-Bold.ttf"),
 };
 
 /** The Geist family for a font weight (400 / 500 / 600 / 700+). */

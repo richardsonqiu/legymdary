@@ -5,25 +5,28 @@ import {
   SHARE_FORMATS,
   SHARE_PALETTES,
   SHARE_PRESETS,
-  SHARE_TEMPLATES,
   SHARE_TYPES,
+  TEXT_COLORS,
+  TEXT_SIZE,
   designFor,
   layoutShareCard,
+  newText,
+  shareOptions,
   type ShareCard,
   type ShareDesign,
   type ShareFormat,
   type SharePalette,
-  type ShareTemplate,
+  type ShareText,
   type ShareType,
 } from "@legymdary/shared";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CameraIcon, ShareIcon, XIcon } from "@/components/icons";
+import { CameraIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, ShareIcon, TrashIcon, XIcon } from "@/components/icons";
 import { Button, Field, inputClass } from "@/components/ui";
 import { loadShareFonts, paintShare } from "@/lib/share-canvas";
 import { cn } from "@/lib/utils";
 
-const TABS = ["Template", "Text", "Colour", "Photo"] as const;
+const TABS = ["Stats", "Text", "Style", "Photo"] as const;
 type Tab = (typeof TABS)[number];
 type Photo = { source: ImageBitmap | HTMLImageElement; w: number; h: number };
 
@@ -65,27 +68,45 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 function Slider({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
   return (
-    <label className="grid grid-cols-[6.5rem_1fr] items-center gap-3 text-sm text-zinc-300">
+    <label className="grid grid-cols-[4rem_1fr] items-center gap-3 text-sm text-zinc-300">
       {label}
       <input type="range" min={min} max={max} step={0.01} value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-10 w-full accent-[var(--color-citron)]" />
     </label>
   );
 }
 
-/** Makes a share image: pick what to show, a look, your photo and words, then share or save it. */
+/** A design's own look, with the card's colours where it doesn't bring any. */
+const lookOf = (i: number, card: ShareCard) => ({ ...SHARE_PRESETS[i].set, palette: SHARE_PRESETS[i].set.palette ?? designFor(card).palette });
+type Look = ReturnType<typeof lookOf>;
+/** Everything that stays when you swipe to another design. */
+type Kept = Omit<ShareDesign, keyof Look>;
+
+/** Swipe through designs, tick what to show, add your photo and your own text, then share or save. */
 export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]; handle: string | null; first: string | null; name: string }) {
   const router = useRouter();
-  const start = cards.find((c) => c.id === first) ?? cards[0];
-  const [card, setCard] = useState(start);
-  const [design, setDesign] = useState<ShareDesign>(() => designFor(start, { ...DEFAULT_DESIGN, handle }));
+  const [card, setCard] = useState(() => cards.find((c) => c.id === first) ?? cards[0]);
+  const [at, setAt] = useState(0);
+  /** Colours and type you changed on this design; a swipe starts from the next design's own. */
+  const [tweak, setTweak] = useState<Partial<Look>>({});
+  const [kept, setKept] = useState<Kept>(() => ({ ...DEFAULT_DESIGN, handle }));
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [ready, setReady] = useState(false);
-  const [tab, setTab] = useState<Tab>("Template");
+  const [tab, setTab] = useState<Tab>("Stats");
+  const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
-  const set = (d: Partial<ShareDesign>) => setDesign((v) => ({ ...v, ...d }));
+  const rail = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; a: number; b: number; moved: boolean } | null>(null);
+  const made = useRef(0);
+  const set = (d: Partial<Kept>) => setKept((v) => ({ ...v, ...d }));
+  const design: ShareDesign = useMemo(() => ({ ...kept, ...lookOf(at, card), ...tweak }), [kept, at, card, tweak]);
+  const boxes = useMemo(() => layoutShareCard(card, design).boxes, [card, design]);
+  const f = SHARE_FORMATS[design.format];
+  const { options, start } = shareOptions(card);
+  const show = kept.show ?? start;
+  const text = kept.texts.find((t) => t.id === picked) ?? null;
+  const setText = (id: string, d: Partial<ShareText>) => setKept((v) => ({ ...v, texts: v.texts.map((t) => (t.id === id ? { ...t, ...d } : t)) }));
 
   useEffect(() => {
     void loadShareFonts().then(() => setReady(true));
@@ -111,19 +132,50 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
     };
   }, [card, design, photo, ready, name]);
 
-  async function pick(f: File | undefined) {
-    if (!f) return;
+  /** The design in the middle of the rail after a swipe. */
+  function settle() {
+    const el = rail.current;
+    if (!el) return;
+    const mid = el.scrollLeft + el.clientWidth / 2;
+    const slides = [...el.children] as HTMLElement[];
+    const i = slides.reduce((best, c, k) => (Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) < Math.abs(slides[best].offsetLeft + slides[best].offsetWidth / 2 - mid) ? k : best), 0);
+    if (i === at) return;
+    setAt(i);
+    setTweak({});
+  }
+  function go(i: number) {
+    const el = rail.current;
+    const c = el?.children[i] as HTMLElement | undefined;
+    if (el && c) el.scrollTo({ left: c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2, behavior: "smooth" });
+  }
+  // Another size changes how wide a slide is: stay on the same design.
+  useEffect(() => {
+    const el = rail.current;
+    const c = el?.children[at] as HTMLElement | undefined;
+    if (el && c) el.scrollLeft = c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [design.format]);
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
     setNote(null);
     setBusy(true);
     try {
-      const p = await readPhoto(f);
+      const p = await readPhoto(file);
       setPhoto(p);
-      setDesign((v) => ({ ...v, photo: { w: p.w, h: p.h }, zoom: 1, panX: 0, panY: 0, template: photo ? v.template : v.template === "bold" || v.template === "poster" ? "photo" : v.template }));
+      set({ photo: { w: p.w, h: p.h }, zoom: 1, panX: 0, panY: 0 });
+      if (!photo && at === 0) go(SHARE_PRESETS.findIndex((x) => x.key === "photo"));
     } catch {
       setNote("That picture couldn't be opened. Try a JPG or PNG.");
     } finally {
       setBusy(false);
     }
+  }
+  function addText() {
+    const t = newText(`t${++made.current}`, kept.texts.length);
+    set({ texts: [...kept.texts, t] });
+    setPicked(t.id);
+    setTab("Text");
   }
 
   function save() {
@@ -146,155 +198,254 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
     }
   }
 
-  const palette = SHARE_PALETTES[design.palette];
-  const f = SHARE_FORMATS[design.format];
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  /** Pointer handlers that report how far a drag has gone, in shares of the picture. */
+  const dragging = (from: () => [number, number], move: (dx: number, dy: number, a: number, b: number) => void, tap?: () => void) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const [a, b] = from();
+      drag.current = { x: e.clientX, y: e.clientY, a, b, moved: false };
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      const d = drag.current;
+      if (!d) return;
+      const r = e.currentTarget.closest("[data-slide]")!.getBoundingClientRect();
+      const [dx, dy] = [(e.clientX - d.x) / r.width, (e.clientY - d.y) / r.height];
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 3) d.moved = true;
+      if (d.moved) move(dx, dy, d.a, d.b);
+    },
+    onPointerUp: () => {
+      if (drag.current && !drag.current.moved) tap?.();
+      drag.current = null;
+    },
+    onPointerCancel: () => (drag.current = null),
+  });
+
+  const swatch = (on: boolean) => cn("press flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2", on ? "border-teal-300" : "border-zinc-700");
+  const typePicker = (value: ShareType, onPick: (k: ShareType) => void) => (
+    <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Typeface">
+      {(Object.keys(SHARE_TYPES) as ShareType[]).map((k) => (
+        <button key={k} type="button" aria-pressed={value === k} onClick={() => onPick(k)} className={cn("press w-[5.5rem] shrink-0 rounded-xl border py-2 text-center", value === k ? "border-teal-300 bg-teal-300/10" : "border-zinc-800")}>
+          <span className="block text-2xl leading-8" style={{ fontFamily: ready ? `"${SHARE_TYPES[k].display}"` : undefined }}>
+            Ag
+          </span>
+          <span className="block text-xs text-zinc-400">{SHARE_TYPES[k].label}</span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col px-4 pb-8 pt-[max(0.75rem,env(safe-area-inset-top))] md:grid md:grid-cols-[1fr_26rem] md:gap-x-10">
-      <header className="flex items-center justify-between py-2 md:col-span-2">
+    <main className="mx-auto flex h-dvh max-w-5xl flex-col px-4 pt-[max(0.5rem,env(safe-area-inset-top))] md:grid md:h-auto md:min-h-dvh md:pb-8 md:grid-cols-[minmax(0,1fr)_26rem] md:grid-rows-[auto_1fr] md:gap-x-10">
+      <header className="flex items-center justify-between gap-2 py-1 md:col-span-2">
         <h1 className="text-xl font-semibold tracking-tight">Share</h1>
+        <div className="flex gap-1 rounded-full bg-zinc-800/60 p-1" role="group" aria-label="Size">
+          {(Object.keys(SHARE_FORMATS) as ShareFormat[]).map((k) => (
+            <button key={k} type="button" aria-pressed={design.format === k} onClick={() => set({ format: k })} className={cn("press h-8 rounded-full px-3 text-xs font-medium", design.format === k ? "bg-citron text-carbon" : "text-zinc-400")}>
+              {SHARE_FORMATS[k].label}
+            </button>
+          ))}
+        </div>
         <button type="button" aria-label="Close" onClick={() => (history.length > 1 ? router.back() : router.push("/dashboard"))} className="press flex h-10 w-10 items-center justify-center rounded-full bg-zinc-800/60">
           <XIcon className="h-5 w-5" />
         </button>
       </header>
 
-      <section aria-label="Preview" className="flex flex-col items-center justify-center py-2 md:sticky md:top-4 md:self-start">
+      <section aria-label="Design" className="min-w-0 shrink-0 py-1 md:sticky md:top-4 md:self-start">
         <div
-          className={cn("overflow-hidden rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.28)]", photo && "cursor-grab touch-none active:cursor-grabbing")}
-          onPointerDown={(e) => {
-            if (!photo) return;
-            e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = { x: e.clientX, y: e.clientY, px: design.panX, py: design.panY };
+          ref={rail}
+          tabIndex={0}
+          role="listbox"
+          aria-label="Designs. Swipe or use the arrow keys"
+          aria-activedescendant={`design-${at}`}
+          onScroll={settle}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+            e.preventDefault();
+            go(clamp(at + (e.key === "ArrowRight" ? 1 : -1), 0, SHARE_PRESETS.length - 1));
           }}
-          onPointerMove={(e) => {
-            const d = drag.current;
-            if (!d) return;
-            const r = e.currentTarget.getBoundingClientRect();
-            const cl = (v: number) => Math.max(-1, Math.min(1, v));
-            set({ panX: cl(d.px - ((e.clientX - d.x) / r.width) * 2.5), panY: cl(d.py - ((e.clientY - d.y) / r.height) * 2.5) });
-          }}
-          onPointerUp={() => (drag.current = null)}
-          onPointerCancel={() => (drag.current = null)}
+          className="no-scrollbar relative -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto py-1 outline-none [--ph:42dvh] [--pw:76vw] md:mx-0 md:[--ph:68dvh] md:[--pw:22rem]"
+          style={{ ["--w" as string]: `min(calc(var(--ph) * ${f.w / f.h}), var(--pw))`, paddingInline: "calc((100% - var(--w)) / 2)" }}
         >
-          <Preview card={card} design={design} photo={photo} ready={ready} width={720} className="block h-auto max-h-[52dvh] w-auto max-w-full md:max-h-[76dvh]" />
+          {SHARE_PRESETS.map((p, i) => {
+            const here = i === at;
+            return (
+              <div
+                key={p.key}
+                id={`design-${i}`}
+                data-slide
+                role="option"
+                aria-selected={here}
+                aria-label={p.label}
+                onClick={() => !here && go(i)}
+                className={cn("relative shrink-0 snap-center overflow-hidden rounded-2xl transition-[opacity,box-shadow]", here ? "shadow-[0_10px_28px_rgba(0,0,0,0.28)]" : "cursor-pointer opacity-45")}
+                style={{ width: "var(--w)", aspectRatio: `${f.w} / ${f.h}`, background: SHARE_PALETTES[lookOf(i, card).palette].bg }}
+              >
+                {Math.abs(i - at) <= 2 && <Preview card={card} design={here ? design : { ...kept, ...lookOf(i, card) }} photo={photo} ready={ready} width={here ? 720 : 360} className="block h-full w-full" />}
+                {here && photo && tab === "Photo" && (
+                  <div
+                    className="absolute inset-0 cursor-grab touch-none active:cursor-grabbing"
+                    aria-hidden
+                    {...dragging(
+                      () => [kept.panX, kept.panY],
+                      (dx, dy, a, b) => set({ panX: clamp(a - dx * 2.5, -1, 1), panY: clamp(b - dy * 2.5, -1, 1) }),
+                    )}
+                  />
+                )}
+                {here &&
+                  boxes.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      aria-label={`Edit text: ${kept.texts.find((t) => t.id === b.id)?.text ?? ""}`}
+                      className={cn("absolute cursor-move touch-none rounded-lg", picked === b.id && tab === "Text" && "outline-2 outline-offset-4 outline-white [box-shadow:0_0_0_6px_rgba(0,0,0,0.35)]")}
+                      style={{ left: `${(b.x / f.w) * 100}%`, top: `${(b.y / f.h) * 100}%`, width: `${(b.w / f.w) * 100}%`, height: `${(b.h / f.h) * 100}%` }}
+                      {...dragging(
+                        () => {
+                          setPicked(b.id);
+                          setTab("Text");
+                          return [(b.x + b.w / 2) / f.w, (b.y + b.h / 2) / f.h];
+                        },
+                        (dx, dy, a, c) => setText(b.id, { x: clamp(a + dx, 0, 1), y: clamp(c + dy, 0, 1) }),
+                      )}
+                      onKeyDown={(e) => {
+                        const d = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key];
+                        const t = kept.texts.find((x) => x.id === b.id);
+                        if (!d || !t) return;
+                        e.preventDefault();
+                        setText(b.id, { x: clamp(t.x + d[0], 0, 1), y: clamp(t.y + d[1], 0, 1) });
+                      }}
+                    />
+                  ))}
+              </div>
+            );
+          })}
         </div>
-        {photo && <p className="mt-2 text-xs text-zinc-500">Drag the picture to move your photo</p>}
+        <div className="mt-1 flex items-center justify-center gap-2">
+          <button type="button" aria-label="Previous design" disabled={at === 0} onClick={() => go(at - 1)} className="press flex h-10 w-10 items-center justify-center rounded-full text-zinc-400 disabled:opacity-25">
+            <ChevronLeftIcon className="h-5 w-5" />
+          </button>
+          <p className="w-40 text-center text-sm font-medium" aria-live="polite">
+            {SHARE_PRESETS[at].label} <span className="font-normal tabular-nums text-zinc-500">{at + 1} of {SHARE_PRESETS.length}</span>
+          </p>
+          <button type="button" aria-label="Next design" disabled={at === SHARE_PRESETS.length - 1} onClick={() => go(at + 1)} className="press flex h-10 w-10 items-center justify-center rounded-full text-zinc-400 disabled:opacity-25">
+            <ChevronRightIcon className="h-5 w-5" />
+          </button>
+        </div>
       </section>
 
-      <section className="mt-3 space-y-4 md:mt-0">
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Size">
-          {(Object.keys(SHARE_FORMATS) as ShareFormat[]).map((k) => (
-            <Chip key={k} on={design.format === k} onClick={() => set({ format: k })}>
-              {SHARE_FORMATS[k].label}
-            </Chip>
-          ))}
-        </div>
-
-        {cards.length > 1 && (
-          <label className="block">
-            <span className="mb-1.5 block text-xs text-zinc-500">What to show</span>
-            <select
-              className={inputClass}
-              value={card.id}
-              onChange={(e) => {
-                const c = cards.find((x) => x.id === e.target.value)!;
-                setCard(c);
-                set({ title: null, caption: null, palette: designFor(c, design).palette });
-              }}
-            >
-              {cards.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.eyebrow}: {c.title}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-
+      <section className="flex min-h-0 flex-1 flex-col md:block">
         <div role="tablist" className="flex border-b border-zinc-800">
           {TABS.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("-mb-px flex-1 border-b-2 pb-2.5 text-sm font-medium", tab === t ? "border-teal-300 text-zinc-50" : "border-transparent text-zinc-500")}>
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cn("-mb-px flex-1 border-b-2 pb-2.5 pt-1 text-sm font-medium", tab === t ? "border-teal-300 text-zinc-50" : "border-transparent text-zinc-500")}>
               {t}
             </button>
           ))}
         </div>
 
-        <div className="min-h-[13.5rem]">
-          {tab === "Template" && (
-            <div className="space-y-4">
-              <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
-                {SHARE_PRESETS.map((p) => {
-                  const d: ShareDesign = { ...design, ...p.set, palette: p.set.palette ?? designFor(card).palette, format: "feed" };
-                  const on = design.template === p.set.template && design.type === p.set.type && design.align === p.set.align;
+        <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 py-4 md:mx-0 md:min-h-[24rem] md:px-0">
+          {tab === "Stats" && (
+            <div className="space-y-3">
+              {cards.length > 1 && (
+                <select
+                  aria-label="Picture of"
+                  className={inputClass}
+                  value={card.id}
+                  onChange={(e) => {
+                    setCard(cards.find((x) => x.id === e.target.value)!);
+                    set({ title: null, caption: null, show: null });
+                  }}
+                >
+                  {cards.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.eyebrow}: {c.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <ul className="divide-y divide-zinc-800/70">
+                {options.map((o) => {
+                  const on = show.includes(o.key);
+                  const full = !on && o.key[0] === "s" && show.filter((k) => k[0] === "s").length >= 6;
                   return (
-                    <button key={p.key} type="button" aria-pressed={on} onClick={() => set({ ...p.set, palette: d.palette })} className="press shrink-0 text-center">
-                      <span className={cn("block overflow-hidden rounded-xl border-2", on ? "border-teal-300" : "border-transparent")}>
-                        <Preview card={card} design={d} photo={photo} ready={ready} width={184} className="block h-auto w-[92px]" />
-                      </span>
-                      <span className={cn("mt-1 block text-xs", on ? "text-zinc-100" : "text-zinc-500")}>{p.label}</span>
-                    </button>
+                    <li key={o.key}>
+                      <label className={cn("flex min-h-12 cursor-pointer items-center gap-3 py-1.5", full && "opacity-40")}>
+                        <input type="checkbox" className="peer sr-only" checked={on} disabled={full} onChange={() => set({ show: on ? show.filter((k) => k !== o.key) : [...show, o.key] })} />
+                        <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-teal-300", on ? "border-transparent bg-citron text-carbon" : "border-zinc-600")}>{on && <CheckIcon className="h-4 w-4" strokeWidth={3} />}</span>
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium">{o.label}</span>
+                        <span className="max-w-[55%] shrink-0 truncate text-right text-sm tabular-nums text-zinc-500">{o.value}</span>
+                      </label>
+                    </li>
                   );
                 })}
-              </div>
-              <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Layout">
-                {(Object.keys(SHARE_TEMPLATES) as ShareTemplate[]).map((k) => (
-                  <Chip key={k} on={design.template === k} onClick={() => set({ template: k })}>
-                    {SHARE_TEMPLATES[k].label}
-                  </Chip>
-                ))}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Chip on={design.showStats} onClick={() => set({ showStats: !design.showStats })}>
-                  Numbers
-                </Chip>
-                {(card.bars || card.grid) && (
-                  <Chip on={design.showChart} onClick={() => set({ showChart: !design.showChart })}>
-                    Chart
-                  </Chip>
-                )}
-              </div>
+              </ul>
+              {!options.length && <p className="text-sm text-zinc-500">This picture has no numbers. Add your own text instead.</p>}
             </div>
           )}
-          {tab === "Text" && (
+          {tab === "Text" &&
+            (text ? (
+              <div className="space-y-4">
+                <textarea autoFocus rows={2} aria-label="Your text" className={cn(inputClass, "h-auto resize-none py-3")} maxLength={160} value={text.text} onFocus={(e) => e.target.value === "Your text" && e.target.select()} onChange={(e) => setText(text.id, { text: e.target.value })} />
+                {typePicker(text.type, (type) => setText(text.id, { type }))}
+                <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Text colour">
+                  {TEXT_COLORS.map((c) => (
+                    <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={text.color === c} onClick={() => setText(text.id, { color: c })} className={swatch(text.color === c)}>
+                      <span className="h-8 w-8 rounded-full border border-zinc-700" style={{ background: c }} />
+                    </button>
+                  ))}
+                </div>
+                <Slider label="Size" min={TEXT_SIZE.min} max={TEXT_SIZE.max} value={text.size} onChange={(size) => setText(text.id, { size })} />
+                <div className="flex flex-wrap gap-2">
+                  <Chip on={text.block} onClick={() => setText(text.id, { block: !text.block })}>
+                    Background
+                  </Chip>
+                  <Button variant="secondary" onClick={() => { set({ texts: kept.texts.filter((t) => t.id !== text.id) }); setPicked(null); }}>
+                    <TrashIcon className="h-4 w-4" /> Delete
+                  </Button>
+                  <Button variant="secondary" className="ml-auto" onClick={() => setPicked(null)}>
+                    Done
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button onClick={addText} disabled={kept.texts.length >= 8}>
+                    <PlusIcon className="h-5 w-5" /> Add text
+                  </Button>
+                  {kept.texts.map((t) => (
+                    <button key={t.id} type="button" onClick={() => setPicked(t.id)} className="press h-10 max-w-40 truncate rounded-full border border-zinc-700 px-4 text-sm">
+                      {t.text || "Empty"}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-zinc-500">Drag your text anywhere on the picture. Tap it to change it.</p>
+                <Field label="Headline">
+                  <input className={inputClass} maxLength={80} value={kept.title ?? ""} placeholder={card.hero?.label ?? card.title} onChange={(e) => set({ title: e.target.value || null })} />
+                </Field>
+                <Field label="Handle">
+                  <input className={inputClass} maxLength={30} value={kept.handle ?? ""} placeholder="Your Instagram handle" autoCapitalize="none" onChange={(e) => set({ handle: e.target.value.replace(/^@/, "").trim() || null })} />
+                </Field>
+              </div>
+            ))}
+          {tab === "Style" && (
             <div className="space-y-4">
-              <div className="grid grid-cols-4 gap-2">
-                {(Object.keys(SHARE_TYPES) as ShareType[]).map((k) => (
-                  <button key={k} type="button" aria-pressed={design.type === k} onClick={() => set({ type: k })} className={cn("press rounded-xl border py-2.5 text-center", design.type === k ? "border-teal-300 bg-teal-300/10" : "border-zinc-800")}>
-                    <span className="block text-2xl leading-8" style={{ fontFamily: ready ? `"${SHARE_TYPES[k].display}"` : undefined }}>
-                      Ag
-                    </span>
-                    <span className="block text-xs text-zinc-400">{SHARE_TYPES[k].label}</span>
+              <div className="grid grid-cols-6 gap-2" role="group" aria-label="Colours">
+                {(Object.keys(SHARE_PALETTES) as SharePalette[]).map((k) => (
+                  <button key={k} type="button" aria-label={SHARE_PALETTES[k].label} aria-pressed={design.palette === k} onClick={() => setTweak({ ...tweak, palette: k })} className={cn(swatch(design.palette === k), "mx-auto h-12 w-12")} style={{ background: SHARE_PALETTES[k].bg }}>
+                    <span className="h-4 w-4 rounded-full" style={{ background: SHARE_PALETTES[k].accent }} />
                   </button>
                 ))}
               </div>
+              {typePicker(design.type, (type) => setTweak({ ...tweak, type }))}
               <div className="flex gap-2">
-                <Chip on={design.align === "left"} onClick={() => set({ align: "left" })}>
+                <Chip on={design.align === "left"} onClick={() => setTweak({ ...tweak, align: "left" })}>
                   Left
                 </Chip>
-                <Chip on={design.align === "center"} onClick={() => set({ align: "center" })}>
+                <Chip on={design.align === "center"} onClick={() => setTweak({ ...tweak, align: "center" })}>
                   Centred
                 </Chip>
               </div>
-              <Field label="Headline">
-                <input className={inputClass} maxLength={80} value={design.title ?? ""} placeholder={card.hero?.label ?? card.title} onChange={(e) => set({ title: e.target.value || null })} />
-              </Field>
-              <Field label="Caption">
-                <input className={inputClass} maxLength={140} value={design.caption ?? ""} placeholder={card.line ?? "Add a line of your own"} onChange={(e) => set({ caption: e.target.value || null })} />
-              </Field>
-              <Field label="Handle">
-                <input className={inputClass} maxLength={30} value={design.handle ?? ""} placeholder="Your Instagram handle" autoCapitalize="none" onChange={(e) => set({ handle: e.target.value.replace(/^@/, "").trim() || null })} />
-              </Field>
-            </div>
-          )}
-          {tab === "Colour" && (
-            <div className="grid grid-cols-5 gap-3">
-              {(Object.keys(SHARE_PALETTES) as SharePalette[]).map((k) => (
-                <button key={k} type="button" aria-pressed={design.palette === k} onClick={() => set({ palette: k })} className="press text-center">
-                  <span className={cn("mx-auto flex h-12 w-12 items-center justify-center rounded-full border-2", design.palette === k ? "border-teal-300" : "border-zinc-700")} style={{ background: SHARE_PALETTES[k].bg }}>
-                    <span className="h-4 w-4 rounded-full" style={{ background: SHARE_PALETTES[k].accent }} />
-                  </span>
-                  <span className="mt-1 block text-xs text-zinc-400">{SHARE_PALETTES[k].label}</span>
-                </button>
-              ))}
             </div>
           )}
           {tab === "Photo" && (
@@ -312,19 +463,18 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
               </div>
               {photo ? (
                 <>
-                  <Slider label="Zoom" min={1} max={3} value={design.zoom} onChange={(zoom) => set({ zoom })} />
-                  <Slider label="Left, right" min={-1} max={1} value={design.panX} onChange={(panX) => set({ panX })} />
-                  <Slider label="Up, down" min={-1} max={1} value={design.panY} onChange={(panY) => set({ panY })} />
-                  {design.template !== "frame" && <Slider label="Darken" min={0} max={0.9} value={design.dim} onChange={(dim) => set({ dim })} />}
+                  <p className="text-xs text-zinc-500">Drag the picture to move your photo.</p>
+                  <Slider label="Zoom" min={1} max={3} value={kept.zoom} onChange={(zoom) => set({ zoom })} />
+                  {design.template !== "frame" && <Slider label="Darken" min={0} max={0.9} value={kept.dim} onChange={(dim) => set({ dim })} />}
                 </>
               ) : (
-                <p className="text-sm text-zinc-500">It stays on this device. Every template can use one.</p>
+                <p className="text-sm text-zinc-500">It stays on this device. Every design can use one.</p>
               )}
             </div>
           )}
         </div>
 
-        <div className="sticky bottom-0 -mx-4 space-y-2 bg-zinc-950/90 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+        <div className="space-y-2 border-t border-zinc-800/70 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           {note && <p className="text-center text-sm text-zinc-400" role="status">{note}</p>}
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <Button size="lg" disabled={!out} onClick={() => void share()}>
@@ -334,9 +484,6 @@ export function ShareEditor({ cards, handle, first, name }: { cards: ShareCard[]
               Save
             </Button>
           </div>
-          <p className="text-center text-xs text-zinc-500">
-            {f.w} × {f.h} picture · {palette.label}
-          </p>
         </div>
       </section>
     </main>

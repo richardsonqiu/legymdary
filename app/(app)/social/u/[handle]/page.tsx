@@ -2,10 +2,11 @@ import { HANDLE_RE } from "@legymdary/shared";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageTransition } from "@/components/PageTransition";
-import { LockIcon, ShareIcon } from "@/components/icons";
+import { LockIcon } from "@/components/icons";
 import { Avatar } from "@/components/social/Avatar";
 import { BackLink } from "@/components/social/BackLink";
-import { FeedCard } from "@/components/social/Feed";
+import { BadgeRow } from "@/components/badges/BadgeWall";
+import { DayCard } from "@/components/social/Feed";
 import { JoinSocial } from "@/components/social/JoinSocial";
 import { FollowButton, PersonMenu } from "@/components/social/PersonRow";
 import { SharedWorkoutCard } from "@/components/social/SharedWorkoutCard";
@@ -31,7 +32,7 @@ export default async function PersonPage({ params }: { params: Promise<{ handle:
   const self = p.relation === "self";
   return (
     <PageTransition className="space-y-6">
-      <BackLink href={self ? "/social" : "/social/people"} label={self ? "Social" : "People"} />
+      <BackLink href={self ? "/profile" : "/social/people"} label={self ? "Profile" : "People"} />
       <header className="flex items-start gap-4">
         <Avatar name={p.name} className="h-16 w-16 text-2xl" />
         <div className="min-w-0 flex-1">
@@ -47,14 +48,12 @@ export default async function PersonPage({ params }: { params: Promise<{ handle:
       </header>
       {p.bio && <p className="text-[15px] text-zinc-300">{p.bio}</p>}
       {self && (
-        <div className="flex gap-2">
-          <Link href="/social/profile" transitionTypes={["nav-forward"]} className={buttonClass("secondary", "sm", "flex-1")}>
-            Edit and choose stats
+        <Card className="flex items-center justify-between gap-4 text-sm text-zinc-400">
+          {p.isPrivate ? "This is what your followers see." : "This is what others see."}
+          <Link href="/social/profile" transitionTypes={["nav-forward"]} className={buttonClass("secondary", "sm", "shrink-0")}>
+            Change
           </Link>
-          <Link href="/share?kind=streaks" className={buttonClass("secondary", "sm", "flex-1")}>
-            <ShareIcon className="h-4 w-4" /> Share streaks
-          </Link>
-        </div>
+        </Card>
       )}
 
       {u.locked ? (
@@ -76,12 +75,21 @@ export default async function PersonPage({ params }: { params: Promise<{ handle:
         <p className="text-sm text-zinc-500">{self ? "You aren't sharing any stats yet." : `${p.name} doesn't share stats.`}</p>
       )}
 
-      {u.recent.length > 0 && (
+      {!!u.badges?.length && (!self || me.profile.showBadges) && (
+        <section>
+          <SectionTitle>Badges ({u.badges.length})</SectionTitle>
+          <Card>
+            <BadgeRow ids={u.badges} />
+          </Card>
+        </section>
+      )}
+
+      {!!u.days?.length && (
         <section>
           <SectionTitle>Recent activities</SectionTitle>
           <div className="space-y-3">
-            {u.recent.map((i) => (
-              <FeedCard key={i.key} item={i} linkOwner={false} />
+            {u.days.map((d) => (
+              <DayCard key={d.key} day={d} linkOwner={false} />
             ))}
           </div>
         </section>

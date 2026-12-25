@@ -1,4 +1,4 @@
-import { WEEKLY_TARGET, addDaysStr, foodStreak, isFullyLogged, kg, localDateMinutes, weekStreak, type ConsistencyDay, type ShareCard } from "@legymdary/shared";
+import { WEEKLY_TARGET, addDaysStr, isFullyLogged, kg, localDateMinutes, weekStreak, type ConsistencyDay, type ShareCard } from "@legymdary/shared";
 import { and, between, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { dailyTargets, exercises, garminActivities, sets, workoutExercises, workouts } from "@/db/schema";
@@ -60,18 +60,6 @@ const asDay = (r: DayRow): ConsistencyDay => ({
 });
 
 /** Longest run of consecutive days where `ok` holds, with its last day. */
-function longestRun(rows: DayRow[], ok: (r: DayRow) => boolean) {
-  let best = { n: 0, end: "" };
-  let n = 0;
-  let prev = "";
-  for (const r of rows) {
-    n = ok(r) ? (prev && addDaysStr(prev, 1) === r.date ? n + 1 : 1) : 0;
-    prev = r.date;
-    if (n > best.n) best = { n, end: r.date };
-  }
-  return best;
-}
-
 /** One bar per month, or null when fewer than two months have a value. */
 function monthly(rows: DayRow[], of: (rs: DayRow[]) => number | null) {
   const vals = MONTHS.map((label, m) => ({ label, value: of(rows.filter((r) => monthOf(r.date) === m)) ?? 0 }));
@@ -306,19 +294,20 @@ async function yearExtras({ userId, range, to, rows, prev, mealNames, base }: Ex
     );
   }
 
-  /* ---- Streaks ---- */
+  /* ---- Weeks that hit the goal ---- */
   const byDate = new Map(rows.map((r) => [r.date, asDay(r)]));
-  const [wk, fd] = [weekStreak(byDate, to), foodStreak(byDate, to)];
-  const run = longestRun(rows, isActive);
-  if (wk.longest >= 2 || fd.longest >= 3)
+  const wk = weekStreak(byDate, to);
+  const goalWeeks = [...weeks.values()].filter((w) => w.active >= WEEKLY_TARGET).length;
+  const fedWeeks = [...weeks.values()].filter((w) => w.fed >= 5).length;
+  if (goalWeeks >= 2 || fedWeeks >= 2)
     out.push(
       card({
         id: "streaks",
         palette: "citron",
-        eyebrow: `Longest streaks of ${year}`,
+        eyebrow: `Goal weeks of ${year}`,
         title: "You kept showing up",
-        hero: wk.longest >= 2 ? { value: nf(wk.longest), unit: "weeks", label: `in a row with ${WEEKLY_TARGET}+ active days` } : { value: nf(fd.longest), unit: "days", label: "in a row with food logged" },
-        stats: [...(wk.longest >= 2 && fd.longest >= 2 ? [{ value: s(fd.longest, "day"), label: "of food logged in a row" }] : []), ...(run.n >= 2 ? [{ value: s(run.n, "day"), label: "trained back to back" }] : [])],
+        hero: goalWeeks >= 2 ? { value: nf(goalWeeks), unit: "weeks", label: `with ${WEEKLY_TARGET}+ active days` } : { value: nf(fedWeeks), unit: "weeks", label: "with 5+ days of food logged" },
+        stats: [...(goalWeeks >= 2 && fedWeeks >= 1 ? [{ value: s(fedWeeks, "week"), label: "with 5+ days of food logged" }] : []), ...(wk.longest >= 2 ? [{ value: s(wk.longest, "week"), label: "longest run of goal weeks" }] : [])],
       }),
     );
   const perfect = [...weeks.values()].filter((w) => w.days === 7 && w.active >= WEEKLY_TARGET && w.fed === 7).length;

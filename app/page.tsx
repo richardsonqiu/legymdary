@@ -99,7 +99,7 @@ const PILLARS: Pillar[] = [
 const EVERY_DAY = [
   { icon: SunriseIcon, name: "Timeline", text: "Sleep, meals, sessions and walks from morning to night." },
   { icon: TargetIcon, name: "Today guide", text: "What is left to eat, train and do, right now." },
-  { icon: CalendarIcon, name: "Streaks", text: "A calendar of training and logging days that keeps you honest." },
+  { icon: CalendarIcon, name: "Weekly goals", text: "Goals that leave room for rest days, with badges to collect and a board to climb." },
 ];
 
 const DEVICES = [

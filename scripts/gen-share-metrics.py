@@ -5,7 +5,7 @@ import json, os
 from fontTools.ttLib import TTFont
 
 root = os.path.join(os.path.dirname(__file__), "..")
-names = ["Geist-Medium", "Geist-Bold", "Anton-Regular", "PlayfairDisplay-Black", "SpaceMono-Bold"]
+names = ["Geist-Medium", "Geist-Bold", "Anton-Regular", "PlayfairDisplay-Black", "SpaceMono-Bold", "BowlbyOne-Regular", "Caveat-Bold"]
 codes = [*range(0x20, 0x7F), *range(0xA0, 0x180), 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x2212, 0xD7, 0x2191, 0x2193, 0x2192]
 out = {}
 for n in names:
