@@ -38,7 +38,8 @@ export default async function StatsPage() {
     getWeeklyCheckin(),
     getEnergyContext(),
   ]);
-  const balance = await balanceOverview(await userToday(), bodyStats, energy);
+  const today = await userToday();
+  const balance = await balanceOverview(today, bodyStats, energy);
   const hasGym = weekly.some((w) => w.sets > 0) || progress.exercises.length > 0;
 
   return (
@@ -47,7 +48,7 @@ export default async function StatsPage() {
 
       <section>
         <SectionTitle>Recaps</SectionTitle>
-        <RecapTiles />
+        <RecapTiles today={today} />
       </section>
 
       <section id="balance" className="scroll-mt-6">

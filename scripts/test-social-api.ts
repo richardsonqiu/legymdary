@@ -1,0 +1,307 @@
+/**
+ * End to end over the real /api/v1 handlers with a THROWAWAY database: who can see what on
+ * Social, the shared workout library, pairing watch activities with logged workouts, the
+ * month and year recap, and share cards.
+ *
+ *   npm run test:social
+ */
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+process.env.DATABASE_URL = `file:${join(mkdtempSync(join(tmpdir(), "legymdary-social-")), "e2e.db")}`;
+process.env.DATABASE_AUTH_TOKEN = "";
+process.env.AUTH_SECRET ||= "e2e-test-secret";
+
+type Handler = (req: Request, ctx: never) => Promise<Response>;
+const TZ = "Asia/Singapore";
+
+async function main() {
+  const { db } = await import("@/db");
+  const s = await import("@/db/schema");
+  const shared = await import("@legymdary/shared");
+  const { migrate } = await import("drizzle-orm/libsql/migrator");
+  const { and, eq } = await import("drizzle-orm");
+  await migrate(db, { migrationsFolder: "./drizzle" });
+  const { createApiToken } = await import("@/lib/api-token");
+
+  const today = shared.localDateMinutes(new Date(), TZ).date;
+  const ago = (n: number) => shared.addDaysStr(today, -n);
+  const tokens: Record<string, string> = {};
+  for (const u of ["ana", "ben", "cat"]) {
+    await db.insert(s.users).values({ id: u, email: `${u}@example.test`, name: u === "ana" ? "Ana Lift" : u });
+    tokens[u] = (await createApiToken(u, "e2e")).token;
+  }
+  async function call(who: string, route: string, method = "GET", body?: unknown, params: Record<string, string> = {}, query = "") {
+    const h: Record<string, string> = { "x-timezone": TZ, authorization: `Bearer ${tokens[who]}`, "content-type": "application/json" };
+    (globalThis as { __smokeHeaders?: unknown }).__smokeHeaders = h;
+    const mod = (await import(`@/app/api/v1/${route}/route`)) as Record<string, Handler>;
+    const res = await mod[method](new Request(`http://localhost/api/v1/x${query}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) }), { params: Promise.resolve(params) } as never);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return { status: res.status, json: (await res.json()) as any };
+  }
+  const okay = async (...a: Parameters<typeof call>) => {
+    const r = await call(...a);
+    assert.ok(r.status < 300, `${a.slice(0, 3).join(" ")} -> ${r.status} ${JSON.stringify(r.json)}`);
+    return r.json;
+  };
+  const refused = async (re: RegExp, ...a: Parameters<typeof call>) => {
+    const r = await call(...a);
+    assert.equal(r.status, 400, `${a.slice(0, 3).join(" ")} should be refused, got ${r.status} ${JSON.stringify(r.json)}`);
+    assert.match(r.json.error, re);
+  };
+  const profile = (handle: string, more: object = {}) => ({ handle, displayName: handle, bio: null, isPrivate: false, shared: [], ...more });
+  const feed = async (who: string, scope = "following") => shared.feedResponseSchema.parse(await okay(who, "social/feed", "GET", undefined, {}, `?scope=${scope}`)).items;
+  const seeProfile = async (who: string, handle: string) => shared.userProfileResponseSchema.parse(await okay(who, "social/users/[handle]", "GET", undefined, { handle }));
+  const person = (who: string, handle: string, action: string) => okay(who, "social/users/[handle]", "POST", { action }, { handle });
+
+  /* ---- Ana's data: a gym session with weights, a run, food ---- */
+  const [bench] = await db.insert(s.exercises).values({ name: "Barbell Bench Press", muscleGroup: "Chest", equipment: "Barbell" }).returning();
+  const [own] = await db.insert(s.exercises).values({ name: "Ana's cable thing", muscleGroup: "Back", equipment: "Cable", isCustom: true, userId: "ana" }).returning();
+  async function gym(user: string, date: string, name: string, at: { start: Date; end: Date | null } = { start: new Date(), end: new Date() }) {
+    const [w] = await db.insert(s.workouts).values({ userId: user, name, date, createdAt: at.start, finishedAt: at.end }).returning();
+    for (const [position, exerciseId] of [bench.id, own.id].entries()) {
+      const [we] = await db.insert(s.workoutExercises).values({ workoutId: w.id, exerciseId, position }).returning();
+      await db.insert(s.sets).values([
+        { workoutExerciseId: we.id, position: 0, reps: 12, weight: 40, isWarmup: true },
+        { workoutExerciseId: we.id, position: 1, reps: 8, weight: 60 },
+        { workoutExerciseId: we.id, position: 2, reps: 6, weight: 62.5 },
+      ]);
+    }
+    return w.id;
+  }
+  const act = (id: string, date: string, startLocal: string, type: string, name: string, min = 60) =>
+    db.insert(s.garminActivities).values({ userId: "ana", activityId: id, date, startTimeLocal: `${date} ${startLocal}`, name, type, durationSec: min * 60, calories: 400, avgHr: 151, distanceM: type === "running" ? 8000 : null });
+  const push = await gym("ana", ago(1), "Push Day");
+  await act("apple-run1", ago(2), "07:00:00", "running", "Morning Run");
+  for (let i = 0; i < 20; i++) {
+    await db.insert(s.meals).values(["breakfast", "lunch", "dinner"].map((mealType) => ({ userId: "ana", date: ago(i), mealType, name: "Rice bowl", calories: 700, protein: 40, carbs: 80, fat: 20 })));
+    await db.insert(s.dailyTargets).values({ userId: "ana", date: ago(i), calories: i % 2 ? 2100 : 3000, protein: 150, carbs: 200, fat: 60 });
+  }
+
+  /* ---- Not on Social: nothing in, nothing out ---- */
+  assert.equal((await okay("ana", "social/profile")).profile, null);
+  await refused(/profile/i, "ana", "social/feed");
+  await refused(/profile/i, "ana", "social/workouts", "POST", { workoutId: push, title: "Push", description: null });
+  await okay("ben", "social/profile", "PUT", profile("ben"));
+  await refused(/isn't on Social/, "ben", "social/users/[handle]", "GET", undefined, { handle: "ana" });
+  assert.deepEqual((await okay("ben", "social/people", "GET", undefined, {}, "?q=ana")).people, []);
+
+  /* ---- Handles: valid, unique ---- */
+  assert.equal((await call("ana", "social/profile", "PUT", profile("A!"))).status, 400);
+  await refused(/taken/, "ana", "social/profile", "PUT", profile("BEN"));
+
+  /* ---- Nothing is shared until it is turned on ---- */
+  await okay("ana", "social/profile", "PUT", profile("ana", { displayName: "Ana Lift" }));
+  await person("ben", "ana", "follow");
+  let p = await seeProfile("ben", "ana");
+  assert.deepEqual([p.stats, p.recent, p.locked, p.person.relation, p.followers], [[], [], false, "following", 1]);
+  assert.equal((await feed("ben")).length, 0);
+  assert.equal((await feed("ben", "everyone")).length, 0);
+  await refused(/not found/i, "ben", "social/like", "POST", { owner: "ana", key: `w:${push}`, on: true });
+
+  await okay("ana", "social/profile", "PUT", profile("ana", { displayName: "Ana Lift", shared: ["food_streak", "calorie_consistency"] }));
+  p = await seeProfile("ben", "ana");
+  assert.deepEqual(p.stats.map((x) => x.key), ["food_streak", "calorie_consistency"]);
+  assert.match(p.stats[0].value, /^20 days$/);
+  assert.match(p.stats[1].value, /^\d+%$/);
+  assert.equal(p.recent.length, 0);
+
+  /* ---- The feed: activities, likes, hiding; no heart rate, ids or emails ---- */
+  const open = profile("ana", { displayName: "Ana Lift", shared: ["activities", "training_streak", "food_streak", "calorie_consistency", "calories", "prs", "steps", "sleep"] });
+  await okay("ana", "social/profile", "PUT", open);
+  let items = await feed("ben");
+  assert.deepEqual(items.map((i) => i.title), ["Push Day", "Morning Run"]);
+  assert.deepEqual([items[0].sets, items[0].volumeKg, items[0].exercises[0].best], [4, 1710, "62.5 kg × 6"]);
+  assert.equal(items[1].distanceKm, 8);
+  const raw = JSON.stringify([(await call("ben", "social/feed")).json, (await call("ben", "social/users/[handle]", "GET", undefined, { handle: "ana" })).json]);
+  for (const secret of ["151", "@example.test", '"userId"', "avgHr"]) assert.ok(!raw.includes(secret), `leaks ${secret}`);
+  await okay("ben", "social/like", "POST", { owner: "ana", key: "a:apple-run1", on: true });
+  await okay("ben", "social/like", "POST", { owner: "ana", key: "a:apple-run1", on: true });
+  items = await feed("ana");
+  assert.deepEqual([items[1].likes, items[1].liked, items[1].mine], [1, false, true]);
+  await okay("ana", "social/hide", "POST", { key: "a:apple-run1", on: true });
+  assert.deepEqual((await feed("ben")).map((i) => i.title), ["Push Day"]);
+  assert.equal((await feed("ana"))[1].hidden, true);
+  await refused(/not found/i, "ben", "social/like", "POST", { owner: "ana", key: "a:apple-run1", on: true });
+  await refused(/not found/i, "ben", "social/hide", "POST", { key: `w:${push}`, on: true });
+
+  /* ---- Linking a hidden activity keeps it hidden; its likes move with it ---- */
+  const jog = await gym("ana", ago(2), "Run and lift");
+  await okay("ana", "watch-links", "POST", { action: "link", activityId: "apple-run1", workoutId: jog });
+  assert.deepEqual((await feed("ben")).map((i) => i.title), ["Push Day"]);
+  const linked = (await feed("ana")).find((i) => i.key === `w:${jog}`)!;
+  assert.deepEqual([linked.hidden, linked.likes, linked.distanceKm], [true, 1, 8]);
+  await okay("ana", "social/hide", "POST", { key: `w:${jog}`, on: false });
+  assert.equal((await feed("ben")).length, 2, "one item for the pair, visible again");
+
+  /* ---- Private accounts ---- */
+  await okay("cat", "social/profile", "PUT", profile("cat"));
+  await okay("ana", "social/profile", "PUT", { ...open, isPrivate: true });
+  p = await seeProfile("cat", "ana");
+  assert.deepEqual([p.locked, p.stats, p.recent], [true, [], []]);
+  assert.equal((await feed("cat", "everyone")).length, 0);
+  assert.equal((await feed("ben")).length, 2, "existing followers still see it");
+  await person("cat", "ana", "follow");
+  assert.equal((await seeProfile("cat", "ana")).person.relation, "requested");
+  assert.equal((await feed("cat")).length, 0);
+  assert.equal((await okay("ana", "social/profile")).requests, 1);
+  await person("ana", "cat", "accept");
+  assert.equal((await feed("cat")).length, 2);
+  await person("ana", "cat", "remove");
+  assert.equal((await feed("cat")).length, 0);
+
+  /* ---- The library: publish, search, thumbs up, save, start ---- */
+  const made = await okay("ana", "social/workouts", "POST", { workoutId: push, title: "Chest builder", description: "Slow on the way down" });
+  const again = await okay("ana", "social/workouts", "POST", { workoutId: push, title: "Chest builder 2", description: null });
+  assert.equal(made.id, again.id, "publishing twice updates it");
+  const bens = await gym("ben", ago(1), "Quick one");
+  await okay("ben", "social/workouts", "POST", { workoutId: bens, title: "Quick one", description: null });
+  const lib = async (who: string, query = "") => shared.sharedWorkoutsResponseSchema.parse(await okay(who, "social/workouts", "GET", undefined, {}, query)).workouts;
+  await okay("cat", "social/workouts/[id]", "POST", { action: "like" }, { id: String(made.id) });
+  await okay("cat", "social/workouts/[id]", "POST", { action: "like" }, { id: String(made.id) });
+  assert.deepEqual((await lib("ben")).map((w) => [w.title, w.likes]), [["Chest builder 2", 1], ["Quick one", 0]]);
+  assert.equal((await lib("ben", "?sort=new"))[0].title, "Quick one");
+  assert.deepEqual((await lib("ben", "?q=chest%20builder")).map((w) => w.title), ["Chest builder 2"]);
+  assert.equal((await lib("ben", "?q=bench")).length, 2, "finds by exercise");
+  assert.equal((await lib("ben", "?q=%25")).length, 0, "a % is just a letter");
+  const one = (await lib("ben"))[0];
+  assert.deepEqual(one.exercises.map((e) => [e.name, e.sets, e.reps]), [["Barbell Bench Press", 2, "6–8"], ["Ana's cable thing", 2, "6–8"]]);
+  assert.ok(!JSON.stringify(one).includes("62.5"), "weights stay private");
+  await okay("ben", "social/workouts/[id]", "POST", { action: "save" }, { id: String(made.id) });
+  const t = await db.query.templates.findFirst({ where: eq(s.templates.userId, "ben") });
+  assert.equal(t!.name, "Chest builder 2");
+  const mineNow = await db.select().from(s.exercises).where(and(eq(s.exercises.userId, "ben"), eq(s.exercises.name, "Ana's cable thing")));
+  assert.equal(mineNow.length, 1, "a custom exercise becomes ben's own copy");
+  const started = await okay("ben", "social/workouts/[id]/start", "POST", {}, { id: String(made.id) });
+  const wes = await db.select().from(s.workoutExercises).where(eq(s.workoutExercises.workoutId, started.id));
+  assert.deepEqual(wes.map((w) => [w.targetSets, w.targetReps]), [[2, "6–8"], [2, "6–8"]]);
+  await refused(/in progress/, "ben", "social/workouts/[id]/start", "POST", {}, { id: String(made.id) });
+  await db.delete(s.workouts).where(eq(s.workouts.id, started.id));
+  await refused(/not found/i, "ben", "social/workouts/[id]", "DELETE", undefined, { id: String(made.id) });
+
+  /* ---- Blocks hide both ways ---- */
+  await okay("ana", "social/profile", "PUT", open);
+  await person("ana", "ben", "block");
+  await refused(/isn't on Social/, "ben", "social/users/[handle]", "GET", undefined, { handle: "ana" });
+  await refused(/isn't on Social/, "ana", "social/users/[handle]", "GET", undefined, { handle: "ben" });
+  assert.equal((await feed("ben", "everyone")).length, 0);
+  assert.deepEqual((await lib("ben")).map((w) => w.title), ["Quick one"]);
+  assert.deepEqual((await okay("ben", "social/people", "GET", undefined, {}, "?q=ana")).people, []);
+  assert.equal((await okay("ana", "social/people", "GET", undefined, {}, "?list=blocked")).people[0].handle, "ben");
+  await person("ana", "ben", "unblock");
+  assert.equal((await seeProfile("ben", "ana")).person.relation, "none");
+
+  /* ---- Feed pages: every item once ---- */
+  for (let i = 0; i < 24; i++) await act(`apple-w${i}`, ago(3 + i), "18:00:00", "walking", `Walk ${i}`);
+  const first = await okay("cat", "social/feed", "GET", undefined, {}, "?scope=everyone");
+  const second = await okay("cat", "social/feed", "GET", undefined, {}, `?scope=everyone&before=${encodeURIComponent(first.next)}`);
+  const keys = [...first.items, ...second.items].map((i: { key: string }) => i.key);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(first.items.length, 20);
+  assert.equal(second.next, null);
+
+  /* ---- Watch prompts ---- */
+  const prompts = async () => shared.watchLinksResponseSchema.parse(await okay("ana", "watch-links")).prompts;
+  assert.equal((await prompts()).length, 0, "walks are not asked about");
+  await act("apple-gym1", ago(1), "18:00:00", "traditional_strength_training", "Strength Training");
+  let ask = await prompts();
+  assert.deepEqual([ask.length, ask[0].activity.activityId, ask[0].candidates.map((c) => [c.name, c.exercises, c.sets])], [1, "apple-gym1", [["Push Day", 2, 4]]]);
+  await okay("ana", "watch-links", "POST", { action: "link", activityId: "apple-gym1", workoutId: push });
+  assert.equal((await prompts()).length, 0);
+  await refused(/already linked/, "ana", "watch-links", "POST", { action: "link", activityId: "apple-w1", workoutId: push });
+  await refused(/not found/i, "ben", "watch-links", "POST", { action: "link", activityId: "apple-w1", workoutId: bens });
+  await okay("ana", "watch-links", "POST", { action: "unlink", workoutId: push });
+  assert.equal((await prompts()).length, 0, "taken apart on purpose: not asked again");
+  // Nothing logged: asks what it was, and opens a workout for it.
+  await act("apple-gym2", ago(4), "18:00:00", "traditional_strength_training", "Strength Training");
+  ask = await prompts();
+  assert.deepEqual([ask[0].activity.activityId, ask[0].candidates], ["apple-gym2", []]);
+  const log = await okay("ana", "activities/[id]/workout", "POST", {}, { id: "apple-gym2" });
+  const [lw] = await db.select().from(s.workouts).where(eq(s.workouts.id, log.id));
+  assert.deepEqual([lw.date, lw.garminActivityId, lw.finishedAt], [ago(4), "apple-gym2", null]);
+  assert.equal((await prompts()).length, 0);
+  await db.delete(s.workouts).where(eq(s.workouts.id, log.id));
+  assert.equal((await prompts()).length, 1);
+  await okay("ana", "watch-links", "POST", { action: "dismiss", activityId: "apple-gym2" });
+  assert.equal((await prompts()).length, 0);
+  // Logged live while the watch ran: linked on finish without asking, but only for a real overlap.
+  const { finishWorkout } = await import("@/lib/services/workouts");
+  const now = shared.localDateMinutes(new Date(), TZ);
+  const start = new Date(Date.now() - Math.min(30, now.minutes) * 60_000);
+  const hh = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`;
+  const live = await gym("ana", today, "Live legs", { start, end: null });
+  await act("apple-live", today, hh(Math.max(0, now.minutes - 25)), "traditional_strength_training", "Strength Training", 24);
+  await okay("ana", "watch-links");
+  await finishWorkout("ana", live);
+  const [lv] = await db.select().from(s.workouts).where(eq(s.workouts.id, live));
+  assert.equal(lv.garminActivityId, now.minutes >= 1 ? "apple-live" : lv.garminActivityId);
+
+  /* ---- Recap: no weekly one; the year opens in December and holds more ---- */
+  const { recapRange, buildRecap } = await import("@/lib/recap");
+  const { recapCards } = await import("@/lib/services/share-cards");
+  assert.equal((await okay("ana", "recap", "GET", undefined, {}, "?p=week")).range.period, "month", "old apps asking for a week get the month");
+  assert.deepEqual([shared.recapYear("2026-11-30"), shared.recapYear("2026-12-01"), shared.recapYear("2027-01-02")], [{ year: 2025, next: 2026 }, { year: 2026, next: null }, { year: 2026, next: 2027 }]);
+  assert.equal(recapRange("year", "2026-06-01", "2026-06-01").label, "2025", "a link can't open the year early");
+  for (let m = 1; m <= 12; m++)
+    for (const d of [3, 5, 8, 12, 15, 19, 22]) {
+      const date = `2024-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      await gym("ana", date, "Push Day", { start: new Date(`${date}T10:00:00Z`), end: new Date(`${date}T11:00:00Z`) });
+      await db.insert(s.garminDaily).values({ userId: "ana", date, steps: 8000 + m * 200, sleepSeconds: 25000 + m * 100 });
+    }
+  const names = [{ date: "2024-03-03", name: "Rice bowl", calories: 700 }];
+  (globalThis as { __smokeHeaders?: unknown }).__smokeHeaders = { "x-timezone": TZ, authorization: `Bearer ${tokens.ana}` };
+  const month = await buildRecap("ana", recapRange("month", "2024-12-10"), "2024-12-10", names);
+  const year = await buildRecap("ana", recapRange("year", "2024-12-31"), "2024-12-31", names);
+  const [mc, yc] = [recapCards(month), recapCards(year)];
+  assert.ok(mc.length >= 6, `month has ${mc.length}`);
+  assert.ok(yc.length >= mc.length + 6, `year ${yc.length} vs month ${mc.length}`);
+  assert.ok(year.extras.some((c) => c.id === "volume" && c.bars?.length === 12));
+  assert.equal(new Set(yc.map((c) => c.id)).size, yc.length, "card ids are unique");
+
+  /* ---- Share cards: own data only, and every template lays out inside the picture ---- */
+  for (const q of ["?kind=streaks", `?kind=workout&id=${push}`, "?kind=activity&id=apple-run1", "?kind=recap&p=month", "?kind=recap&p=year"]) {
+    const r = await call("ana", "share-cards", "GET", undefined, {}, q);
+    if (r.status !== 200) assert.match(q, /recap/, `${q} ${JSON.stringify(r.json)}`);
+    else shared.shareCardsResponseSchema.parse(r.json);
+  }
+  await refused(/Nothing to share/, "ben", "share-cards", "GET", undefined, {}, `?kind=workout&id=${push}`);
+  await refused(/Nothing to share/, "ben", "share-cards", "GET", undefined, {}, "?kind=activity&id=apple-run1");
+  const streaks = (await okay("ana", "share-cards", "GET", undefined, {}, "?kind=streaks")).cards;
+  const workout = (await okay("ana", "share-cards", "GET", undefined, {}, `?kind=workout&id=${push}`)).cards;
+  const long = shared.shareCardSchema.parse({ ...workout[0], id: "long", title: "Chest, shoulders and an unreasonable amount of triceps, supersets included", list: Array.from({ length: 14 }, (_, i) => ({ label: `Single-arm half-kneeling landmine press ${i}`, value: "102.5 kg × 12" })) });
+  const cjk = shared.shareCardSchema.parse({ ...workout[0], id: "cjk", title: "臥推與肩推訓練日 💪", eyebrow: "週一" });
+  let laid = 0;
+  for (const card of [...yc, ...streaks, ...workout, long, cjk])
+    for (const template of Object.keys(shared.SHARE_TEMPLATES) as (keyof typeof shared.SHARE_TEMPLATES)[])
+      for (const format of Object.keys(shared.SHARE_FORMATS) as (keyof typeof shared.SHARE_FORMATS)[])
+        for (const type of Object.keys(shared.SHARE_TYPES) as (keyof typeof shared.SHARE_TYPES)[])
+          for (const align of ["left", "center"] as const) {
+            const l = shared.layoutShareCard(card, { ...shared.DEFAULT_DESIGN, template, format, type, align, handle: "ana.lifts" });
+            laid++;
+            for (const n of l.nodes) {
+              if (n.t !== "text") continue;
+              const at = `${card.id} ${template} ${format} ${type} ${align}: "${n.text}" at ${Math.round(n.x)},${Math.round(n.y)}`;
+              assert.ok(Number.isFinite(n.x) && Number.isFinite(n.y) && n.size > 8, at);
+              assert.ok(n.x >= 30 && n.x <= l.w - 30 && n.y >= 30 && n.y <= l.h - 24, `outside the picture: ${at}`);
+            }
+          }
+  console.log(`laid out ${laid} share images from ${yc.length} year cards (${mc.length} for a month)`);
+
+  /* ---- Leaving takes the social side and leaves the training ---- */
+  await okay("ana", "social/profile", "DELETE");
+  assert.equal((await okay("ana", "social/profile")).profile, null);
+  assert.equal((await feed("cat", "everyone")).length, 0);
+  assert.deepEqual((await lib("ben")).map((w) => w.title), ["Quick one"]);
+  assert.ok((await db.$count(s.workouts, eq(s.workouts.userId, "ana"))) > 80);
+  console.log("social API: all checks passed");
+}
+
+main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e);
+    process.exit(1);
+  },
+);

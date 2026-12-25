@@ -1,5 +1,5 @@
 /**
- * App navigation: 5 bottom tabs, each a group of related pages shown as
+ * App navigation: 6 bottom tabs, each a group of related pages shown as
  * sub-tabs at the top. A page belongs to the group whose `match` prefixes it.
  */
 export type NavGroup = {
@@ -29,6 +29,17 @@ export const NAV: NavGroup[] = [
     href: "/food",
     match: ["/food"],
     tabs: [],
+  },
+  {
+    key: "social",
+    label: "Social",
+    href: "/social",
+    match: ["/social"],
+    tabs: [
+      { href: "/social", label: "Feed" },
+      { href: "/social/workouts", label: "Workouts" },
+      { href: "/social/people", label: "People" },
+    ],
   },
   {
     key: "progress",

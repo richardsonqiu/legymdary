@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { SHARE_PALETTES, isSharePalette, type ShareCard } from "@legymdary/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountUp } from "@/components/CountUp";
 import { ShareIcon, XIcon } from "@/components/icons";
@@ -75,14 +76,14 @@ function buildSlides(r: Recap): Slide[] {
   slides.push({
     key: "intro",
     theme: T.ink,
-    ghost: range.period === "year" ? range.label : range.period === "month" ? range.label.slice(0, 3) : "WEEK",
+    ghost: range.period === "year" ? range.label : range.label.slice(0, 3),
     body: (
       <>
         <Kicker t={T.ink}>Rewind · {range.label}</Kicker>
         <h1 className="recap-serif mt-5 text-[52px] font-bold leading-[0.95]">
           Your
           <br />
-          <em style={{ color: T.ink.accent }}>{range.period === "year" ? range.label : range.period === "month" ? range.label : "week"}</em>
+          <em style={{ color: T.ink.accent }}>{range.label}</em>
           <br />
           {range.partial ? "so far." : "in review."}
         </h1>
@@ -369,10 +370,72 @@ function buildSlides(r: Recap): Slide[] {
     });
   }
 
-  return slides;
+  return [...slides, ...r.extras.map(trendSlide)];
 }
 
-export function RecapStory({ recap, links }: { recap: Recap; links: { label: string; href: string; on: boolean }[] }) {
+/** A trend slide: the same card the share image is made from. */
+function trendSlide(c: ShareCard): Slide {
+  const p = SHARE_PALETTES[isSharePalette(c.palette) ? c.palette : "carbon"];
+  const t: Theme = { bg: p.bg, fg: p.fg, muted: p.muted, accent: p.accent, ghost: p.tile };
+  const max = Math.max(1, ...(c.bars ?? []).map((b) => b.value));
+  return {
+    key: c.id,
+    theme: t,
+    ghost: "",
+    body: (
+      <>
+        <Kicker t={t}>{c.eyebrow}</Kicker>
+        {c.hero ? (
+          <>
+            <div className="recap-serif mt-4 text-[64px] font-black leading-none">
+              {c.hero.value}
+              {c.hero.unit && <span className="text-3xl" style={{ color: t.accent }}> {c.hero.unit}</span>}
+            </div>
+            <p className="mt-2 text-lg font-semibold">{c.hero.label}</p>
+          </>
+        ) : (
+          <h2 className="recap-serif mt-4 text-[42px] font-bold leading-[1.04]">{c.title}</h2>
+        )}
+        {c.bars && (
+          <div className="mt-6">
+            <p className="mb-3 text-xs font-semibold" style={{ color: t.muted }}>{c.barsLabel}</p>
+            <div className="flex h-32 items-end gap-1.5">
+              {c.bars.map((b, k) => (
+                <div key={k} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${b.label}: ${nf(b.value)}`}>
+                  <div className="recap-rise w-full rounded-md" style={{ height: `${Math.max(4, (b.value / max) * 100)}%`, background: b.value === max ? t.accent : t.fg, opacity: b.value === max ? 1 : 0.28 }} />
+                  <span className="text-[10px] font-semibold uppercase" style={{ color: t.muted }}>{c.bars!.length > 8 ? b.label.slice(0, 1) : b.label.slice(0, 3)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {c.list && (
+          <ul className="mt-6 space-y-2.5">
+            {c.list.map((x, k) => (
+              <li key={k} className="flex items-baseline justify-between gap-3 border-b pb-2 text-[15px]" style={{ borderColor: `${t.fg}22` }}>
+                <span className="min-w-0 truncate">{x.label}</span>
+                <span className="shrink-0 font-bold" style={{ color: t.accent }}>{x.value}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {c.stats.length > 0 && (
+          <div className="mt-6 flex flex-wrap gap-x-8 gap-y-3">
+            {c.stats.map((x, k) => (
+              <div key={k}>
+                <div className="recap-serif text-3xl font-black leading-none">{x.value}</div>
+                <div className="mt-1 text-[13px]" style={{ color: t.muted }}>{x.label}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        {c.line && <p className="mt-6 max-w-[34ch] text-[15px] leading-snug" style={{ color: t.muted }}>{c.line}</p>}
+      </>
+    ),
+  };
+}
+
+export function RecapStory({ recap, links, nextYear }: { recap: Recap; links: { label: string; href: string; on: boolean }[]; nextYear: number | null }) {
   const router = useRouter();
   const content = recap.hasData ? buildSlides(recap) : [];
   const t = recap.range;
@@ -387,7 +450,7 @@ export function RecapStory({ recap, links }: { recap: Recap; links: { label: str
     .filter((x): x is { v: string; l: string } => !!x)
     .slice(0, 3);
 
-  const shareText = `My ${t.noun} on One Up (${t.label}): ${top3.map((x) => `${x.v} ${x.l}`).join(", ")}.`;
+  const shareHref = (id: string) => `/share?kind=recap&p=${t.period}&card=${id === "intro" || id === "outro" ? "summary" : id}`;
   const slides: Slide[] = [
     ...content,
     {
@@ -415,20 +478,9 @@ export function RecapStory({ recap, links }: { recap: Recap; links: { label: str
           )}
           <div className="relative z-10 mt-8 flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
             {recap.hasData && (
-              <button
-                onClick={async () => {
-                  try {
-                    if (navigator.share) await navigator.share({ title: `My ${t.noun} in review`, text: shareText });
-                    else await navigator.clipboard.writeText(shareText);
-                  } catch {
-                    /* cancelled */
-                  }
-                }}
-                className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold"
-                style={{ background: outroTheme.fg, color: outroTheme.bg }}
-              >
-                <ShareIcon className="h-4 w-4" /> Share
-              </button>
+              <Link href={shareHref("outro")} className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold" style={{ background: outroTheme.fg, color: outroTheme.bg }}>
+                <ShareIcon className="h-4 w-4" /> Share as image
+              </Link>
             )}
             {links
               .filter((l) => !l.on)
@@ -438,6 +490,11 @@ export function RecapStory({ recap, links }: { recap: Recap; links: { label: str
                 </Link>
               ))}
           </div>
+          {nextYear && (
+            <p className="mt-6 max-w-[32ch] text-[15px] font-medium leading-snug" style={{ color: outroTheme.muted }}>
+              Your {nextYear} opens on 1 December: every month side by side, streaks, strength gains, top meals and more. Keep logging.
+            </p>
+          )}
         </>
       ),
     },
@@ -522,6 +579,19 @@ export function RecapStory({ recap, links }: { recap: Recap; links: { label: str
           <span className="text-[11px] font-black tracking-[0.18em]">
             REWIND<span style={{ color: s.theme.accent }}>.</span>
           </span>
+          <span className="flex items-center gap-2">
+          {recap.hasData && (
+            <Link
+              href={shareHref(s.key)}
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+              aria-label="Share this slide as an image"
+              className="flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-bold"
+              style={{ background: `${s.theme.fg}22` }}
+            >
+              <ShareIcon className="h-4 w-4" /> Share
+            </Link>
+          )}
           <button
             onPointerDown={(e) => e.stopPropagation()}
             onPointerUp={(e) => {
@@ -534,6 +604,7 @@ export function RecapStory({ recap, links }: { recap: Recap; links: { label: str
           >
             <XIcon className="h-4 w-4" />
           </button>
+          </span>
         </div>
 
         {/* giant background word */}

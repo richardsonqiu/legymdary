@@ -12,6 +12,7 @@
       "infoPlist": {
         "NSHealthShareUsageDescription": "One Up reads your steps, calories, resting heart rate, sleep, weight and workouts from Apple Health to show them next to your food and training.",
         "NSHealthUpdateUsageDescription": "One Up does not write to Apple Health.",
+        "NSPhotoLibraryAddUsageDescription": "Save the pictures you make in One Up to your photos.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -61,7 +62,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a photo of your meal to estimate its calories.",
+          "photosPermission": "Choose a photo of your meal to estimate its calories, or one for a picture you share.",
           "cameraPermission": "Take a photo of your meal to estimate its calories."
         }
       ],

@@ -7,6 +7,7 @@ import { Exercises } from "../../../src/train/Exercises";
 import { History } from "../../../src/train/History";
 import { RestTimer } from "../../../src/train/RestTimer";
 import { StartWorkout } from "../../../src/train/StartWorkout";
+import { WatchLinkCards } from "../../../src/train/WatchLinkCards";
 import { PhotoBanner, QueryBoundary, Screen, SubTabs } from "../../../src/ui";
 
 type Tab = "workout" | "history" | "exercises";
@@ -51,6 +52,7 @@ export default function Train() {
       refreshing={all.refreshing}
       floating={tab === "workout" && workout ? <RestTimer /> : undefined}
     >
+      {tab === "exercises" || workout ? null : <WatchLinkCards />}
       {tab === "workout" ? (
         <QueryBoundary loading={active.loading} error={active.error} hasData={active.hasData} onRetry={() => void active.refresh()}>
           {workout ? <ActiveWorkout workout={workout} /> : <StartWorkout history={history} templates={templates} />}

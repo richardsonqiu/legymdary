@@ -1,4 +1,4 @@
-import { addDaysStr, buildTodayGuide, recapBanner, type HomeResponse } from "@legymdary/shared";
+import { addDaysStr, buildTodayGuide, recapBanner, yearRecapBanner, type HomeResponse } from "@legymdary/shared";
 import { getEnergyContext } from "@/lib/energy-data";
 import { getBodyScans, getConsistencyDays, getDailyTotals, getMealSlots, getPRsThisWeek } from "@/lib/queries";
 import { userNowMinutes, userToday } from "@/lib/session";
@@ -21,6 +21,7 @@ export const GET = route(async () => {
   const res: HomeResponse = {
     guide: buildTodayGuide(input, today, Math.floor((minutes ?? 12 * 60) / 60)),
     recap: recapBanner(today, consistency),
+    yearRecap: yearRecapBanner(today, consistency),
     weekPrs: prs.map((p) => ({ exerciseId: p.exerciseId, exerciseName: p.exerciseName, weight: p.weight, reps: p.reps, date: p.date, e1rm: p.e1rm })),
   };
   return ok(res);

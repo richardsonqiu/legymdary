@@ -50,6 +50,12 @@ export function AccountMenu({
           <ThemeToggle className="mx-1 my-1" />
           <div className="my-1 h-px bg-zinc-800" />
           <a
+            href="/social/profile"
+            className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-sm text-zinc-200 hover:bg-zinc-800"
+          >
+            Social profile and privacy
+          </a>
+          <a
             href="/connect"
             className="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-sm text-zinc-200 hover:bg-zinc-800"
           >

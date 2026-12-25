@@ -1,0 +1,199 @@
+import { z } from "zod";
+import { okResponseSchema, ymdSchema, type OkResponse } from "./food";
+import type { Requester } from "./progress-client";
+import { workoutIdResponseSchema, type WorkoutIdResponse } from "./workouts";
+
+/** Social: profiles, follows, the activity feed, thumbs up and the shared workout library. */
+
+/** What someone can choose to show on Social. Nothing is shown until it is turned on. */
+export const SHARE_STATS = [
+  { key: "activities", label: "Workouts and activities", hint: "Each session in the feed: name, time, distance, calories burned, exercises and weights" },
+  { key: "training_streak", label: "Training streak", hint: "Weeks in a row with 3 or more active days" },
+  { key: "food_streak", label: "Food logging streak", hint: "Days in a row with food logged" },
+  { key: "calorie_consistency", label: "Calorie consistency", hint: "How often you land within 10% of your target. Your calories stay hidden" },
+  { key: "calories", label: "Average calories", hint: "Your average calories and protein a day, last 30 days" },
+  { key: "prs", label: "Personal records", hint: "Your three best lifts" },
+  { key: "steps", label: "Steps", hint: "Average steps a day, last 30 days" },
+  { key: "sleep", label: "Sleep", hint: "Average hours a night, last 30 days" },
+] as const;
+export type ShareStat = (typeof SHARE_STATS)[number]["key"];
+export const SHARE_STAT_KEYS = SHARE_STATS.map((s) => s.key) as [ShareStat, ...ShareStat[]];
+
+export const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
+/** "Rich Q!" -> "rich_q", a starting point for a handle. */
+export const suggestHandle = (name: string) => {
+  const h = name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 20);
+  return h.length >= 3 ? h : "";
+};
+
+const handleSchema = z.string().trim().toLowerCase().regex(HANDLE_RE);
+
+export const profileRequestSchema = z.object({
+  handle: handleSchema,
+  displayName: z.string().trim().min(1).max(40),
+  bio: z.string().trim().max(160).nullable(),
+  isPrivate: z.boolean(),
+  shared: z.array(z.enum(SHARE_STAT_KEYS)).max(SHARE_STAT_KEYS.length),
+});
+export type ProfileRequest = z.infer<typeof profileRequestSchema>;
+
+export const myProfileResponseSchema = z.object({
+  profile: profileRequestSchema.nullable(),
+  followers: z.number(),
+  following: z.number(),
+  requests: z.number(),
+  suggestedName: z.string(),
+});
+export type MyProfileResponse = z.infer<typeof myProfileResponseSchema>;
+
+/** You to them: nothing, asked (private account), following, or it is you. */
+export const relationSchema = z.enum(["none", "requested", "following", "self"]);
+export type Relation = z.infer<typeof relationSchema>;
+
+export const personSchema = z.object({ handle: z.string(), name: z.string(), bio: z.string().nullable(), isPrivate: z.boolean(), relation: relationSchema });
+export type Person = z.infer<typeof personSchema>;
+export const peopleResponseSchema = z.object({ people: z.array(personSchema) });
+export type PeopleResponse = z.infer<typeof peopleResponseSchema>;
+
+export const feedItemSchema = z.object({
+  /** "w:12" (a logged workout) or "a:apple-…" (a watch activity). */
+  key: z.string(),
+  owner: z.object({ handle: z.string(), name: z.string() }),
+  mine: z.boolean(),
+  title: z.string(),
+  /** "Strength", "Running"… */
+  type: z.string(),
+  date: ymdSchema,
+  /** HH:MM where it happened, when known. */
+  time: z.string().nullable(),
+  minutes: z.number().nullable(),
+  distanceKm: z.number().nullable(),
+  kcal: z.number().nullable(),
+  sets: z.number(),
+  volumeKg: z.number(),
+  exercises: z.array(z.object({ name: z.string(), sets: z.number(), best: z.string() })),
+  likes: z.number(),
+  liked: z.boolean(),
+  /** Off the feed; only ever true on your own. */
+  hidden: z.boolean(),
+});
+export type FeedItem = z.infer<typeof feedItemSchema>;
+export const feedResponseSchema = z.object({ items: z.array(feedItemSchema), next: z.string().nullable() });
+export type FeedResponse = z.infer<typeof feedResponseSchema>;
+export type FeedScope = "following" | "everyone";
+
+export const sharedWorkoutSchema = z.object({
+  id: z.number(),
+  title: z.string(),
+  description: z.string().nullable(),
+  author: z.object({ handle: z.string(), name: z.string() }),
+  mine: z.boolean(),
+  createdAt: z.string(),
+  likes: z.number(),
+  liked: z.boolean(),
+  exercises: z.array(z.object({ name: z.string(), muscleGroup: z.string(), equipment: z.string(), sets: z.number(), reps: z.string() })),
+});
+export type SharedWorkout = z.infer<typeof sharedWorkoutSchema>;
+export const sharedWorkoutsResponseSchema = z.object({ workouts: z.array(sharedWorkoutSchema) });
+export type SharedWorkoutsResponse = z.infer<typeof sharedWorkoutsResponseSchema>;
+export const sharedWorkoutResponseSchema = z.object({ workout: sharedWorkoutSchema });
+export type SharedWorkoutResponse = z.infer<typeof sharedWorkoutResponseSchema>;
+export type WorkoutSort = "popular" | "new";
+
+/** One number on a profile. Only the ones the person turned on are ever sent. */
+export const profileStatSchema = z.object({ key: z.enum(SHARE_STAT_KEYS), label: z.string(), value: z.string(), sub: z.string().nullable() });
+export type ProfileStat = z.infer<typeof profileStatSchema>;
+
+export const userProfileResponseSchema = z.object({
+  person: personSchema,
+  followers: z.number(),
+  following: z.number(),
+  /** A private account you don't follow: stats and activities are left out. */
+  locked: z.boolean(),
+  stats: z.array(profileStatSchema),
+  recent: z.array(feedItemSchema),
+  workouts: z.array(sharedWorkoutSchema),
+});
+export type UserProfileResponse = z.infer<typeof userProfileResponseSchema>;
+
+export const personActionSchema = z.object({
+  /** accept, decline and remove are about them following you. */
+  action: z.enum(["follow", "unfollow", "accept", "decline", "remove", "block", "unblock", "report"]),
+  reason: z.string().max(300).optional(),
+});
+export type PersonAction = z.infer<typeof personActionSchema>["action"];
+
+const itemKeySchema = z.string().regex(/^(w:\d{1,12}|a:[\w-]{1,40})$/);
+export const likeRequestSchema = z.object({ owner: handleSchema, key: itemKeySchema, on: z.boolean() });
+export type LikeRequest = z.infer<typeof likeRequestSchema>;
+export const hideRequestSchema = z.object({ key: itemKeySchema, on: z.boolean() });
+export type HideRequest = z.infer<typeof hideRequestSchema>;
+
+export const publishWorkoutRequestSchema = z.object({
+  workoutId: z.number().int().positive(),
+  title: z.string().trim().min(1).max(80),
+  description: z.string().trim().max(500).nullable(),
+});
+export type PublishWorkoutRequest = z.infer<typeof publishWorkoutRequestSchema>;
+export const sharedWorkoutActionSchema = z.object({ action: z.enum(["like", "unlike", "save", "report"]), reason: z.string().max(300).optional() });
+export type SharedWorkoutAction = z.infer<typeof sharedWorkoutActionSchema>["action"];
+
+/* ---------------- Watch activity <-> logged workout ---------------- */
+
+/** A synced watch activity with no exercises yet, and the logged workouts it could belong to. */
+export const watchLinkPromptSchema = z.object({
+  activity: z.object({
+    activityId: z.string(),
+    name: z.string(),
+    date: ymdSchema,
+    time: z.string().nullable(),
+    minutes: z.number().nullable(),
+    kcal: z.number().nullable(),
+    /** "garmin" | "apple" | "health_connect" | "oura" */
+    source: z.string(),
+  }),
+  /** Best match first. Empty: nothing was logged, so ask what they did. */
+  candidates: z.array(
+    z.object({ id: z.number(), name: z.string(), date: ymdSchema, time: z.string().nullable(), exercises: z.number(), sets: z.number(), overlaps: z.boolean() }),
+  ),
+});
+export type WatchLinkPrompt = z.infer<typeof watchLinkPromptSchema>;
+export const watchLinksResponseSchema = z.object({ prompts: z.array(watchLinkPromptSchema) });
+export type WatchLinksResponse = z.infer<typeof watchLinksResponseSchema>;
+const activityIdSchema = z.string().regex(/^[\w-]{1,40}$/);
+export const watchLinkRequestSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("link"), activityId: activityIdSchema, workoutId: z.number().int().positive() }),
+  z.object({ action: z.literal("unlink"), workoutId: z.number().int().positive() }),
+  z.object({ action: z.literal("dismiss"), activityId: activityIdSchema }),
+]);
+export type WatchLinkRequest = z.infer<typeof watchLinkRequestSchema>;
+
+/** Client methods for Social and watch links. Spread into the client in client.ts. */
+export function socialMethods(request: Requester) {
+  const user = (handle: string) => `/api/v1/social/users/${encodeURIComponent(handle)}`;
+  return {
+    myProfile: (): Promise<MyProfileResponse> => request("GET", "/api/v1/social/profile", myProfileResponseSchema),
+    saveProfile: (body: ProfileRequest): Promise<OkResponse> => request("PUT", "/api/v1/social/profile", okResponseSchema, body),
+    leaveSocial: (): Promise<OkResponse> => request("DELETE", "/api/v1/social/profile", okResponseSchema, {}),
+    feed: (scope: FeedScope, before?: string): Promise<FeedResponse> =>
+      request("GET", `/api/v1/social/feed?scope=${scope}${before ? `&before=${encodeURIComponent(before)}` : ""}`, feedResponseSchema),
+    searchPeople: (q: string): Promise<PeopleResponse> => request("GET", `/api/v1/social/people?q=${encodeURIComponent(q)}`, peopleResponseSchema),
+    peopleList: (list: "followers" | "following" | "requests" | "blocked"): Promise<PeopleResponse> => request("GET", `/api/v1/social/people?list=${list}`, peopleResponseSchema),
+    userProfile: (handle: string): Promise<UserProfileResponse> => request("GET", user(handle), userProfileResponseSchema),
+    personAction: (handle: string, action: PersonAction, reason?: string): Promise<OkResponse> => request("POST", user(handle), okResponseSchema, { action, reason }),
+    likeActivity: (body: LikeRequest): Promise<OkResponse> => request("POST", "/api/v1/social/like", okResponseSchema, body),
+    hideActivity: (body: HideRequest): Promise<OkResponse> => request("POST", "/api/v1/social/hide", okResponseSchema, body),
+    sharedWorkouts: (q: string, sort: WorkoutSort): Promise<SharedWorkoutsResponse> =>
+      request("GET", `/api/v1/social/workouts?sort=${sort}&q=${encodeURIComponent(q)}`, sharedWorkoutsResponseSchema),
+    sharedWorkout: (id: number): Promise<SharedWorkoutResponse> => request("GET", `/api/v1/social/workouts/${id}`, sharedWorkoutResponseSchema),
+    publishWorkout: (body: PublishWorkoutRequest): Promise<WorkoutIdResponse> => request("POST", "/api/v1/social/workouts", workoutIdResponseSchema, body),
+    unpublishWorkout: (id: number): Promise<OkResponse> => request("DELETE", `/api/v1/social/workouts/${id}`, okResponseSchema, {}),
+    sharedWorkoutAction: (id: number, action: SharedWorkoutAction, reason?: string): Promise<OkResponse> => request("POST", `/api/v1/social/workouts/${id}`, okResponseSchema, { action, reason }),
+    /** Starts a shared workout with its sets and reps as targets. Fails (400) while another workout is unfinished. */
+    startSharedWorkout: (id: number): Promise<WorkoutIdResponse> => request("POST", `/api/v1/social/workouts/${id}/start`, workoutIdResponseSchema, {}),
+    watchLinks: (): Promise<WatchLinksResponse> => request("GET", "/api/v1/watch-links", watchLinksResponseSchema),
+    watchLink: (body: WatchLinkRequest): Promise<OkResponse> => request("POST", "/api/v1/watch-links", okResponseSchema, body),
+    /** Opens (or reopens) the workout holding a watch activity's exercises. */
+    logForActivity: (activityId: string): Promise<WorkoutIdResponse> => request("POST", `/api/v1/activities/${encodeURIComponent(activityId)}/workout`, workoutIdResponseSchema, {}),
+  };
+}

@@ -381,7 +381,11 @@ export async function getExercisesWithHistory(): Promise<
 /* ------------------------------------------------------------------ */
 
 export async function getAllPRs(): Promise<PRRow[]> {
-  const userId = await requireUserId();
+  return prsFor(await requireUserId());
+}
+
+/** The same for any user. Callers check that they may see it (lib/services/social.ts). */
+export async function prsFor(userId: string): Promise<PRRow[]> {
   // The best set per exercise is picked inside the database, so only one row per exercise crosses the wire.
   // Reading every set (150k rows, 25 MB for a 200k-set history) and reducing it here made this request very slow against a hosted DB.
   // The e1rm expression is estimate1RM() in @legymdary/shared: reps = 1 is the weight itself, otherwise weight * (1 + reps / 30); <= 0 is skipped.
@@ -1075,7 +1079,11 @@ export const getConsistencyDays = cache(async function getConsistencyDays(
   from: string,
   to: string,
 ): Promise<ConsistencyDay[]> {
-  const userId = await requireUserId();
+  return consistencyDaysFor(await requireUserId(), from, to);
+});
+
+/** The same for any user. Callers check that they may see it (lib/services/social.ts). */
+export async function consistencyDaysFor(userId: string, from: string, to: string): Promise<ConsistencyDay[]> {
   const [setRows, actRows, mealRows, skipRows] = await Promise.all([
     db
       .select({ date: workouts.date, n: sql<number>`count(${sets.id})` })
@@ -1115,7 +1123,7 @@ export const getConsistencyDays = cache(async function getConsistencyDays(
   for (const r of mealRows) Object.assign(day(r.date), { meals: Number(r.n), kcal: Math.round(Number(r.kcal)) });
   for (const r of skipRows) day(r.date).skipped = Number(r.n);
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-});
+}
 
 /** Names of every exercise the user can pick (built-in and their own). */
 export async function getExerciseNames(): Promise<string[]> {

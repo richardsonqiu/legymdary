@@ -1,5 +1,7 @@
 import { WEEKLY_TARGET, addDaysStr, formatPretty, isActiveDay, isLoggedDay, startOfWeekStr, type ConsistencyResponse } from "@legymdary/shared";
+import { useRouter } from "expo-router";
 import { View } from "react-native";
+import { shareHref } from "../share/links";
 import { useTheme } from "../theme";
 import { Button, Card, Icon, Text } from "../ui";
 
@@ -42,6 +44,7 @@ export function ConsistencyCard({
   onStart: () => void;
 }) {
   const t = useTheme();
+  const router = useRouter();
   const byDate = new Map(data.days.map((d) => [d.date, d]));
   const start = startOfWeekStr(today);
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -93,6 +96,7 @@ export function ConsistencyCard({
         {chip("🔥", ws.current, `week${ws.current === 1 ? "" : "s"} training streak`)}
         {chip("🥗", fs.current, `day${fs.current === 1 ? "" : "s"} logging food`)}
       </View>
+      <Button small title="Share streaks" variant="secondary" icon={<Icon name="share" size={16} color={t.text} />} onPress={() => router.push(shareHref({ kind: "streaks" }))} />
       <Button title={active ? "Continue workout" : "Start workout"} icon={<Icon name="train" size={20} color={t.onAccent} />} onPress={onStart} />
       {active ? (
         <Text variant="caption" style={{ textAlign: "center", color: t.muted2 }}>

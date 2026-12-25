@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarsIcon, DumbbellIcon, ForkIcon, HomeIcon, SparkIcon } from "@/components/icons";
+import { BarsIcon, DumbbellIcon, ForkIcon, HomeIcon, PeopleIcon, SparkIcon } from "@/components/icons";
 import { NAV, navGroupFor } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
 
-const ICONS = { home: HomeIcon, train: DumbbellIcon, food: ForkIcon, progress: BarsIcon, insights: SparkIcon } as const;
+const ICONS = { home: HomeIcon, train: DumbbellIcon, food: ForkIcon, social: PeopleIcon, progress: BarsIcon, insights: SparkIcon } as const;
 
 export function BottomNav() {
   const pathname = usePathname();
@@ -33,7 +33,7 @@ export function BottomNav() {
                 active ? "text-zinc-50" : "text-zinc-500 active:text-zinc-300",
               )}
             >
-              <span className={cn("relative flex h-9 w-12 items-center justify-center", active && "text-carbon")}>
+              <span className={cn("relative flex h-9 w-11 items-center justify-center", active && "text-carbon")}>
                 {active && <span className="animate-pill absolute inset-0 rounded-full bg-citron" />}
                 <Icon className="relative h-[22px] w-[22px]" />
               </span>

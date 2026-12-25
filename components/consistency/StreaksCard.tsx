@@ -4,7 +4,7 @@ import { addDays, format, parseISO, startOfWeek } from "date-fns";
 import Link from "next/link";
 import { useMemo, useSyncExternalStore } from "react";
 import { Celebration } from "@/components/consistency/Celebration";
-import { DumbbellIcon } from "@/components/icons";
+import { DumbbellIcon, ShareIcon } from "@/components/icons";
 import { buttonClass, Card } from "@/components/ui";
 import { type ConsistencyDay, foodStreak, FOOD_MILESTONES, isActiveDay, isLoggedDay, milestoneReached, weekStreak, WEEK_MILESTONES, WEEKLY_TARGET, todayStr } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
@@ -145,6 +145,9 @@ export function StreaksCard({
             🥗 <b className="text-zinc-50">{fs.current}</b> day
             {fs.current === 1 ? "" : "s"} logging food
           </span>
+          <Link href="/share?kind=streaks" className="press ml-auto inline-flex items-center gap-1 rounded-full border border-zinc-700 px-2.5 py-1 font-medium text-zinc-200">
+            <ShareIcon className="h-3.5 w-3.5" /> Share
+          </Link>
         </div>
 
         <Link

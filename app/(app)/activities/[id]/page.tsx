@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageTransition } from "@/components/PageTransition";
 import { GarminAttribution } from "@/components/garmin/GarminAttribution";
-import { ArrowLeftIcon } from "@/components/icons";
-import { Card, SectionTitle } from "@/components/ui";
+import { ArrowLeftIcon, ShareIcon } from "@/components/icons";
+import { buttonClass, Card, SectionTitle } from "@/components/ui";
 import { getActivityView, trainingEffectWords, ZONES } from "@/lib/garmin/activity";
 import { requireUserId } from "@/lib/session";
 import { getWorkoutForActivity } from "@/lib/queries";
@@ -83,6 +83,9 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
           {a.startLocal ? ` · ${a.startLocal.slice(11, 16)}` : ""}
           {a.location ? ` · ${a.location}` : ""}
         </p>
+        <Link href={linkedWorkout?.finished && linkedWorkout.totalSets > 0 ? `/share?kind=workout&id=${linkedWorkout.id}` : `/share?kind=activity&id=${a.id}`} className={buttonClass("secondary", "sm", "!mt-3")}>
+          <ShareIcon className="h-4 w-4" /> Share image
+        </Link>
       </header>
 
       <section className="grid grid-cols-3 gap-2">

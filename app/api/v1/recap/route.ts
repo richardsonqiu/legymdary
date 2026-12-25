@@ -1,13 +1,13 @@
-import type { RecapResponse } from "@legymdary/shared";
+import { recapYear, type RecapResponse } from "@legymdary/shared";
 import { getMealNames } from "@/lib/queries";
 import { buildRecap, recapRange, type RecapPeriod } from "@/lib/recap";
 import { ok, route } from "@/lib/services/http";
 import { userToday } from "@/lib/session";
 
-/** The web's Recap numbers for ?p=week (default), month or year. */
+/** The web's Recap numbers for ?p=month (default) or year. Apps from before the weekly recap ended still ask for week and get the month. */
 export const GET = route(async (request, { userId }) => {
   const p = new URL(request.url).searchParams.get("p");
-  const period: RecapPeriod = p === "month" || p === "year" ? p : "week";
+  const period: RecapPeriod = p === "year" ? "year" : "month";
   const today = await userToday();
   const range = recapRange(period, today, null);
   const r = await buildRecap(userId, range, today, await getMealNames(range.from, range.to));
@@ -36,6 +36,8 @@ export const GET = route(async (request, { userId }) => {
     sleep: { nights: r.sleep.nights, avgHours: r.sleep.avgHours, avgScore: r.sleep.avgScore, prevAvgHours: r.sleep.prevAvgHours, best: r.sleep.best },
     steps: { total: r.steps.total, avgPerDay: r.steps.avgPerDay, best: r.steps.best },
     weight: r.weight,
+    extras: r.extras,
+    nextYear: recapYear(today).next,
   };
   return ok(res);
 });

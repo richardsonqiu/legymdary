@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { shareCardSchema } from "./share";
 import { ymdSchema } from "./food";
 
 /** GET /api/v1/insights?date=YYYY-MM-DD: the recovery and nutrition summary the web Insights page shows (no AI brief). */
@@ -194,10 +195,10 @@ export type AskRequest = z.infer<typeof askRequestSchema>;
 export const askResponseSchema = z.object({ answer: z.string() });
 export type AskResponse = z.infer<typeof askResponseSchema>;
 
-/* ---------------- Recap (week / month / year story) ---------------- */
+/* ---------------- Recap (month / year story) ---------------- */
 
 const nb = z.number().nullable();
-/** GET /api/v1/recap?p=week|month|year: the web's Recap page numbers. */
+/** GET /api/v1/recap?p=month|year: the web's Recap page numbers. */
 export const recapResponseSchema = z.object({
   range: z.object({
     period: z.enum(["week", "month", "year"]),
@@ -242,5 +243,9 @@ export const recapResponseSchema = z.object({
   sleep: z.object({ nights: z.number(), avgHours: nb, avgScore: nb, prevAvgHours: nb, best: z.object({ date: ymdSchema, score: z.number() }).nullable() }),
   steps: z.object({ total: z.number(), avgPerDay: nb, best: z.object({ date: ymdSchema, steps: z.number() }).nullable() }),
   weight: z.object({ start: nb, end: nb, change: nb }),
+  /** Trend slides after the main ones: a few for a month, many for a year. */
+  extras: soft(z.array(shareCardSchema)),
+  /** This year, while its recap is still closed (it opens on 1 December). */
+  nextYear: soft(z.number().nullable()),
 });
 export type RecapResponse = z.infer<typeof recapResponseSchema>;

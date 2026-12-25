@@ -157,19 +157,27 @@ export function buildTodayGuide(g: TodayGuideInput, today: string, hour: number)
   return { onboarding, now, target, actions: actions.slice(0, 5) };
 }
 
-/** Home banner early in a new week (Mon–Wed) or month (1st–3rd), when the last one has data. */
-export function recapBanner(today: string, days: ConsistencyDay[]): { period: "week" | "month"; label: string } | null {
-  const d = new Date(`${today}T12:00:00`);
-  const dom = d.getDate();
-  const dow = (d.getDay() + 6) % 7; // Mon = 0
-  const thisMonday = addDaysStr(today, -dow);
+/** The year recap opens on 1 December. Until then the newest is last year's; `next` is the one still closed. */
+export function recapYear(today: string): { year: number; next: number | null } {
+  const y = Number(today.slice(0, 4));
+  return today.slice(5, 7) === "12" ? { year: y, next: null } : { year: y - 1, next: y };
+}
+
+const recapLogged = (x: ConsistencyDay) => x.sets > 0 || x.garmin > 0 || x.meals > 0;
+
+/** Home banner in the first week of a month, when the last one has data. */
+export function recapBanner(today: string, days: ConsistencyDay[]): { period: "month"; label: string } | null {
+  if (Number(today.slice(8)) > 7) return null;
   const lastMonth = addDaysStr(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
-  const logged = (x: ConsistencyDay) => x.sets > 0 || x.garmin > 0 || x.meals > 0;
-  const hasMonth = days.some((x) => x.date.slice(0, 7) === lastMonth && logged(x));
-  if (dom <= 3 && hasMonth) {
-    const name = new Date(d.getFullYear(), d.getMonth() - 1, 1).toLocaleDateString("en-US", { month: "long" });
-    return { period: "month", label: `Your ${name} recap is ready` };
-  }
-  const hasWeek = days.some((x) => x.date >= addDaysStr(thisMonday, -7) && x.date < thisMonday && (logged(x) || x.skipped > 0));
-  return dow <= 2 && hasWeek ? { period: "week", label: "Your week in review is ready" } : null;
+  if (!days.some((x) => x.date.slice(0, 7) === lastMonth && recapLogged(x))) return null;
+  const name = new Date(`${lastMonth}-15T12:00:00`).toLocaleDateString("en-US", { month: "long" });
+  return { period: "month", label: `Your ${name} recap is ready` };
+}
+
+/** Home banner for the year recap: all of December and the first half of January. */
+export function yearRecapBanner(today: string, days: ConsistencyDay[]): { label: string } | null {
+  const month = today.slice(5, 7);
+  if (month !== "12" && !(month === "01" && Number(today.slice(8)) <= 15)) return null;
+  const { year } = recapYear(today);
+  return days.some((x) => x.date.startsWith(`${year}-`) && recapLogged(x)) ? { label: `Your ${year} is ready to look back on` } : null;
 }

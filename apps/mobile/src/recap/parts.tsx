@@ -144,6 +144,26 @@ export function RhythmBars({ items, t, highlight, still }: { items: { label: str
   );
 }
 
+/** A trend slide's bars, the highest in the accent. */
+export function TrendBars({ items, t, still }: { items: { label: string; value: number }[]; t: Theme; still: boolean }) {
+  const v = useEnter(700, 250, still);
+  const max = Math.max(1, ...items.map((i) => i.value));
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: items.length > 7 ? 4 : 6, height: 128 }}>
+      {items.map((i, k) => (
+        <View key={k} accessible accessibilityLabel={`${i.label}: ${Math.round(i.value).toLocaleString("en-US")}`} style={{ flex: 1, justifyContent: "flex-end", alignItems: "center", gap: 6 }}>
+          <Animated.View
+            style={{ width: "100%", height: Math.max(4, (i.value / max) * 106), borderRadius: 6, backgroundColor: i.value === max ? t.accent : t.fg, opacity: i.value === max ? 1 : 0.28, transformOrigin: "bottom", transform: [{ scaleY: v }] }}
+          />
+          <Text maxFontSizeMultiplier={1} numberOfLines={1} style={{ fontSize: 10, fontWeight: "600", textTransform: "uppercase", color: t.muted }}>
+            {i.label.slice(0, items.length > 8 ? 1 : 3)}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** A thin share bar that grows from the left. */
 export function GrowBar({ pct, track, fill, still }: { pct: number; track: string; fill: string; still: boolean }) {
   const v = useEnter(800, 250, still, false);

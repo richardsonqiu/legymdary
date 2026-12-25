@@ -4,7 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { useFonts } from "expo-font";
 import { View } from "react-native";
-import { GEIST_FONTS } from "../src/ui/fonts";
+import { GEIST_FONTS, SHARE_FACES } from "../src/ui/fonts";
 import { Button } from "../src/ui/Button";
 import { Text } from "../src/ui/Text";
 import { LaunchScreen } from "../src/ui/Logo";
@@ -17,7 +17,7 @@ function Routes() {
   const { ready: authReady, user, offline, retry } = useAuth();
   const theme = useTheme();
   // Keep the native splash up until Geist is loaded, so text never flashes in another font.
-  const [fontsLoaded, fontError] = useFonts(GEIST_FONTS);
+  const [fontsLoaded, fontError] = useFonts({ ...GEIST_FONTS, ...SHARE_FACES });
   const fontsReady = fontsLoaded || !!fontError;
 
   useEffect(() => {
@@ -53,6 +53,7 @@ function Routes() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="timeline" />
           <Stack.Screen name="recap" options={{ animation: "fade", gestureEnabled: false }} />
+          <Stack.Screen name="share" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="account" />
           <Stack.Screen name="garmin" />
           <Stack.Screen name="health" />

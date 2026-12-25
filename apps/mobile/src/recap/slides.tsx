@@ -1,8 +1,8 @@
-import { kg, type RecapResponse } from "@legymdary/shared";
+import { SHARE_PALETTES, isSharePalette, kg, type RecapResponse, type ShareCard } from "@legymdary/shared";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { Text } from "../ui";
-import { CountUp, Copy, GrowBar, In, Kicker, RhythmBars, Serif, THEMES as T, type Theme } from "./parts";
+import { CountUp, Copy, GrowBar, In, Kicker, RhythmBars, Serif, THEMES as T, TrendBars, type Theme } from "./parts";
 
 export type Slide = { key: string; theme: Theme; ghost: string; body: (still: boolean) => ReactNode };
 
@@ -44,7 +44,7 @@ export function buildSlides(r: RecapResponse): Slide[] {
   slides.push({
     key: "intro",
     theme: T.ink,
-    ghost: range.period === "year" ? range.label : range.period === "month" ? range.label.slice(0, 3) : "WEEK",
+    ghost: range.period === "year" ? range.label : range.label.slice(0, 3),
     body: (still) =>
       lines(
         still,
@@ -52,7 +52,7 @@ export function buildSlides(r: RecapResponse): Slide[] {
         <Serif size={52} line={1.1} color={T.ink.fg} style={{ marginTop: 20 }}>
           Your{"\n"}
           <Serif size={52} italic color={T.ink.accent}>
-            {range.period === "week" ? "week" : range.label}
+            {range.label}
           </Serif>
           {"\n"}
           {range.partial ? "so far." : "in review."}
@@ -363,10 +363,87 @@ export function buildSlides(r: RecapResponse): Slide[] {
     });
   }
 
-  return slides;
+  return [...slides, ...(r.extras ?? []).map(trendSlide)];
 }
 
-/** The three numbers on the last slide and in the share text. */
+/** A trend slide: the same card the share image is made from. */
+function trendSlide(c: ShareCard): Slide {
+  const p = SHARE_PALETTES[isSharePalette(c.palette) ? c.palette : "carbon"];
+  const light = ["citron", "paper", "ember", "sun"].includes(c.palette);
+  const t: Theme = { bg: p.bg, fg: p.fg, muted: p.muted, accent: p.accent, ghost: p.tile, light };
+  return {
+    key: c.id,
+    theme: t,
+    ghost: "",
+    body: (still) =>
+      lines(
+        still,
+        <Kicker t={t}>{c.eyebrow}</Kicker>,
+        c.hero ? (
+          <View style={{ marginTop: 16 }}>
+            <Serif size={64} weight="black" fit color={t.fg}>
+              {c.hero.value}
+              {c.hero.unit ? (
+                <Serif size={30} color={t.accent}>
+                  {` ${c.hero.unit}`}
+                </Serif>
+              ) : null}
+            </Serif>
+            <Copy size={18} bold color={t.fg} style={{ marginTop: 4 }}>
+              {c.hero.label}
+            </Copy>
+          </View>
+        ) : (
+          <Serif size={40} color={t.fg} style={{ marginTop: 16 }}>
+            {c.title}
+          </Serif>
+        ),
+        c.bars && (
+          <View style={{ marginTop: 24, gap: 12 }}>
+            <Copy size={12} bold color={t.muted}>
+              {c.barsLabel}
+            </Copy>
+            <TrendBars items={c.bars} t={t} still={still} />
+          </View>
+        ),
+        c.list && (
+          <View style={{ marginTop: 20 }}>
+            {c.list.map((x, k) => (
+              <View key={k} style={{ flexDirection: "row", alignItems: "baseline", gap: 12, borderBottomWidth: 1, borderBottomColor: `${t.fg}22`, paddingVertical: 9 }}>
+                <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={{ flex: 1, fontSize: 15, color: t.fg }}>
+                  {x.label}
+                </Text>
+                <Text maxFontSizeMultiplier={1.15} style={{ fontSize: 15, fontWeight: "700", color: t.accent }}>
+                  {x.value}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ),
+        c.stats.length > 0 && (
+          <View style={{ marginTop: 24, flexDirection: "row", flexWrap: "wrap", columnGap: 32, rowGap: 12 }}>
+            {c.stats.map((x, k) => (
+              <View key={k} accessible>
+                <Serif size={28} weight="black" color={t.fg}>
+                  {x.value}
+                </Serif>
+                <Copy size={13} color={t.muted}>
+                  {x.label}
+                </Copy>
+              </View>
+            ))}
+          </View>
+        ),
+        c.line && (
+          <Copy color={t.muted} style={{ marginTop: 20, maxWidth: 310 }}>
+            {c.line}
+          </Copy>
+        ),
+      ),
+  };
+}
+
+/** The three numbers on the last slide. */
 export function topNumbers(r: RecapResponse): { v: string; l: string }[] {
   return [
     r.training.activeDays ? { v: `${r.training.activeDays}`, l: "active days" } : null,

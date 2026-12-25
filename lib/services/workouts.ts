@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { exercises, garminActivities, sets, templateExercises, templates, workoutExercises, workouts } from "@/db/schema";
+import { exercises, feedLikes, sets, templateExercises, templates, workoutExercises, workouts } from "@/db/schema";
 import { estimate1RM } from "@legymdary/shared";
 import { getRecommendation } from "@/lib/training/history";
 import { userToday } from "@/lib/session";
+import { autoLinkActivity } from "./watch-link";
 import { DATE_RE, clip, safeDate, UserError } from "./util";
 
 /** Throws unless the workout belongs to the user. */
@@ -30,36 +31,6 @@ export async function ownedWorkoutExercise(userId: string, workoutExerciseId: nu
   const row = rows[0];
   if (!row || row.userId !== userId) return null;
   return row.exerciseId;
-}
-
-/**
- * A gym session logged in the app while the watch also recorded it: link it
- * to that day's strength activity (if exactly one isn't linked yet), so the
- * two count as one session and the activity shows the exercises.
- */
-export async function autoLinkActivity(userId: string, workoutId: number) {
-  const [w] = await db
-    .select({ date: workouts.date, linked: workouts.garminActivityId })
-    .from(workouts)
-    .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)))
-    .limit(1);
-  if (!w || w.linked) return;
-  const candidates = await db
-    .select({ activityId: garminActivities.activityId })
-    .from(garminActivities)
-    .where(
-      and(
-        eq(garminActivities.userId, userId),
-        eq(garminActivities.date, w.date),
-        // Two apps' copies of one session: only the shown one can be linked.
-        eq(garminActivities.excluded, false),
-        sql`(${garminActivities.type} like '%strength%' or ${garminActivities.type} like '%weight%' or ${garminActivities.type} = 'hiit')`,
-        sql`not exists (select 1 from ${workouts} x where x.user_id = ${userId} and x.garmin_activity_id = ${garminActivities.activityId})`,
-      ),
-    );
-  if (candidates.length === 1) {
-    await db.update(workouts).set({ garminActivityId: candidates[0].activityId }).where(eq(workouts.id, workoutId));
-  }
 }
 
 export async function createWorkout(userId: string, input: {
@@ -131,6 +102,7 @@ export async function discardWorkout(userId: string, workoutId: number): Promise
   await db
     .delete(workoutExercises)
     .where(eq(workoutExercises.workoutId, workoutId));
+  await db.delete(feedLikes).where(and(eq(feedLikes.ownerId, userId), eq(feedLikes.itemKey, `w:${workoutId}`)));
   await db
     .delete(workouts)
     .where(and(eq(workouts.id, workoutId), eq(workouts.userId, userId)));}

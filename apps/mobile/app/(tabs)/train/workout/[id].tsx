@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRefreshAll, useWorkout } from "../../../../src/api/hooks";
+import { WorkoutShare } from "../../../../src/train/WorkoutShare";
 import { WorkoutSummary } from "../../../../src/train/WorkoutSummary";
 import { WorkoutTools } from "../../../../src/train/WorkoutTools";
 import { Button, EmptyState, QueryBoundary, Screen } from "../../../../src/ui";
@@ -17,7 +18,12 @@ export default function WorkoutDetail() {
         {workout ? (
           <>
             <WorkoutSummary workout={workout} />
-            {workout.finished ? <WorkoutTools key={workout.id} workout={workout} /> : null}
+            {workout.finished ? (
+              <>
+                <WorkoutShare key={`share-${workout.id}`} workout={workout} />
+                <WorkoutTools key={workout.id} workout={workout} />
+              </>
+            ) : null}
           </>
         ) : (
           <EmptyState title="Workout not found" />
