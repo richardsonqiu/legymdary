@@ -1,7 +1,7 @@
 "use client";
 
+import { useGoBack } from "@/components/back";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { SHARE_PALETTES, isSharePalette, type ShareCard } from "@legymdary/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CountUp } from "@/components/CountUp";
@@ -436,7 +436,6 @@ function trendSlide(c: ShareCard): Slide {
 }
 
 export function RecapStory({ recap, links, nextYear }: { recap: Recap; links: { label: string; href: string; on: boolean }[]; nextYear: number | null }) {
-  const router = useRouter();
   const content = recap.hasData ? buildSlides(recap) : [];
   const t = recap.range;
   const outroTheme = THEMES.orange;
@@ -505,7 +504,8 @@ export function RecapStory({ recap, links, nextYear }: { recap: Recap; links: { 
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
   const last = slides.length - 1;
-  const close = useCallback(() => router.push("/stats"), [router]);
+  const goBack = useGoBack();
+  const close = useCallback(() => goBack("/stats"), [goBack]);
   const next = useCallback(() => setI((v) => Math.min(last, v + 1)), [last]);
   const prev = useCallback(() => setI((v) => Math.max(0, v - 1)), []);
 

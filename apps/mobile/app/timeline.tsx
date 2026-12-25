@@ -46,7 +46,7 @@ export default function TimelineScreen() {
         <Pressable
           key={a.label}
           accessibilityRole="button"
-          onPress={() => router.push(a.to)}
+          onPress={() => (a.to === "/food/add" ? router.push(a.to) : router.dismissTo(a.to))}
           style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: t.text, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, opacity: pressed ? 0.8 : 1 })}
         >
           <Icon name={a.icon} size={16} color={t.page} />

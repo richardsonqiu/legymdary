@@ -123,7 +123,7 @@ export default function Account() {
       {c ? <SourcePrefs c={c} /> : null}
 
       <Section title="Plan">
-        <ConnectionRow icon="target" title="Goal and plan" status="Target weight, pace, calories and your details" onPress={() => router.navigate({ pathname: "/progress", params: { tab: "goal" } } as unknown as Href)} />
+        <ConnectionRow icon="target" title="Goal and plan" status="Target weight, pace, calories and your details" onPress={() => router.dismissTo({ pathname: "/progress", params: { tab: "goal" } } as unknown as Href)} />
       </Section>
 
       <Section title="Body scans">

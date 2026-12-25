@@ -45,9 +45,16 @@ export function TodayScores({ s }: { s: TodayScoresInput }) {
     ? [...r.contributors].sort((x, y) => y.weight - x.weight).slice(0, 3)
     : [];
 
+  // Rings and the big card only once there is something to put in them.
+  const synced = s.garminConnected || !!s.appleHealth;
+  const rings = synced || !!r || s.sleepScore != null || s.steps != null;
+  const hero = synced || !!r || s.kcalTarget != null;
+  if (!rings && !hero) return null;
+
   return (
     <section className="space-y-4">
       {/* Score rings */}
+      {rings && (
       <div className="grid grid-cols-5 gap-1">
         <ScoreRing value={r?.score ?? null} label="Readiness" href="/insights" />
         <ScoreRing
@@ -72,10 +79,12 @@ export function TodayScores({ s }: { s: TodayScoresInput }) {
         />
         <ScoreRing value={s.battery} label="Battery" href="/insights" />
       </div>
+      )}
 
       {s.missing && <TodayDataNotice {...s.missing} />}
 
       {/* Readiness (or today's food) card: big number, tick bar, top factors. */}
+      {hero && (
       <Link
         href={r ? "/insights" : "/food"}
         className="glass press relative block overflow-hidden rounded-[28px] border border-zinc-800/70 px-5 pb-5 pt-5"
@@ -108,7 +117,7 @@ export function TodayScores({ s }: { s: TodayScoresInput }) {
                 ? "Shows after your watch or ring syncs a night of sleep."
                 : s.appleHealth
                   ? "Upload a fresh Apple Health export to see last night."
-                  : "Connect Garmin or Oura, or import Apple Health, to see your recovery here."}
+                  : null}
           </p>
         </div>
         {top.length > 0 && (
@@ -123,6 +132,7 @@ export function TodayScores({ s }: { s: TodayScoresInput }) {
           </div>
         )}
       </Link>
+      )}
     </section>
   );
 }

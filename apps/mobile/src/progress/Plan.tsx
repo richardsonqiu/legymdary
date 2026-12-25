@@ -1,7 +1,7 @@
 import { ACTIVITY_LEVELS, addDaysStr, daysBetween, formatMedium, formatShort, kg, paceOptions, planInputFrom, planNotes, recentWeightTrend, trendVerdict, type GoalsDto, type PlanResponse } from "@legymdary/shared";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { useMutation } from "../api/hooks";
+import { deviceToday, useMutation } from "../api/hooks";
 import { invalidateBody, useBodyScans } from "../api/progress";
 import { useAuth } from "../auth";
 import { Stat, StatRow } from "../insights/Stat";
@@ -55,10 +55,7 @@ export function DailyTargets({ data, today }: { data: PlanResponse; today: strin
     return (
       <Card>
         <Text style={{ fontWeight: "500" }}>A few details needed</Text>
-        <Text tone="muted">To calculate your calorie target, add: {plan.missing.join(", ")}.</Text>
-        <Text variant="caption" tone="muted">
-          Adding your body fat % on the Progress tab makes this more accurate.
-        </Text>
+        <Text tone="muted">To get your daily calories, add: {plan.missing.join(", ")}.</Text>
       </Card>
     );
   }
@@ -282,9 +279,10 @@ const numOrNull = (s: string) => {
 const str = (v: number | null | undefined) => (v != null ? String(v) : "");
 
 /** Edit the goal and the details the plan needs. Pace and goal date are set on the pace card, so they are not sent. */
-export function GoalsSheet({ visible, goals, onClose }: { visible: boolean; goals: GoalsDto | null; onClose: () => void }) {
+export function GoalsSheet({ visible, goals, weight, onClose }: { visible: boolean; goals: GoalsDto | null; /** Latest weigh-in; none yet asks for one here. */ weight: number | null; onClose: () => void }) {
   const { api } = useAuth();
   const { run, busy } = useMutation();
+  const [now, setNow] = useState("");
   const [targetWeight, setTargetWeight] = useState(str(goals?.targetWeight));
   const [targetBodyFat, setTargetBodyFat] = useState(str(goals?.targetBodyFat));
   const [heightCm, setHeightCm] = useState(str(goals?.heightCm));
@@ -296,8 +294,10 @@ export function GoalsSheet({ visible, goals, onClose }: { visible: boolean; goal
   const save = async () => {
     const ok = await run(
       "goals",
-      () =>
-        api.saveGoals({
+      async () => {
+        const w = numOrNull(now);
+        if (w != null) await api.logBodyStat({ date: deviceToday(), weight: w });
+        return api.saveGoals({
           sex: sex === "male" || sex === "female" ? sex : null,
           birthYear: numOrNull(birthYear),
           heightCm: numOrNull(heightCm),
@@ -305,7 +305,8 @@ export function GoalsSheet({ visible, goals, onClose }: { visible: boolean; goal
           targetWeight: numOrNull(targetWeight),
           targetBodyFat: numOrNull(targetBodyFat),
           calorieOverride: numOrNull(calories),
-        }),
+        });
+      },
       "Couldn't save goals",
     );
     if (ok) {
@@ -318,6 +319,7 @@ export function GoalsSheet({ visible, goals, onClose }: { visible: boolean; goal
   return (
     <Sheet visible={visible} title="Goals" onClose={onClose}>
       <View style={{ gap: 12, padding: 16, paddingTop: 4 }}>
+        {weight == null ? <TextField label="Your weight now, kg" value={now} onChangeText={setNow} keyboardType="decimal-pad" /> : null}
         <TextField label="Target weight kg" value={targetWeight} onChangeText={setTargetWeight} keyboardType="decimal-pad" />
         <TextField label="Target body fat % (optional)" value={targetBodyFat} onChangeText={setTargetBodyFat} keyboardType="decimal-pad" />
         <Text variant="label">Sex</Text>

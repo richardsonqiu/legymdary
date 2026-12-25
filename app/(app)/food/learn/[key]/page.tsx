@@ -1,7 +1,7 @@
-import Link from "next/link";
+import { BackLink } from "@/components/BackLink";
 import { notFound } from "next/navigation";
 import { PageTransition } from "@/components/PageTransition";
-import { ChevronDownIcon, ChevronLeftIcon } from "@/components/icons";
+import { ChevronDownIcon } from "@/components/icons";
 import { LevelBar } from "@/components/meal/QualityParts";
 import { Card, PageHeader, SectionTitle, type BannerImage } from "@/components/ui";
 import { mealQuality, NUTRIENTS, type NutrientKey, NUTRIENT_INFO } from "@legymdary/shared";
@@ -39,9 +39,7 @@ export default async function NutrientPage({
 
   return (
     <PageTransition className="space-y-5">
-      <Link href={back} transitionTypes={["nav-back"]} className="press -mb-2 inline-flex items-center gap-1 text-sm text-zinc-400">
-        <ChevronLeftIcon className="h-4 w-4" /> {meal ? meal.name : "Food"}
-      </Link>
+      <BackLink href={back} />
       <PageHeader title={info.title} eyebrow="Nutrition" image={info.image as BannerImage} />
 
       {mine && meal && (

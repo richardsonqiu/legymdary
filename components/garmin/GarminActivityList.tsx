@@ -1,3 +1,4 @@
+import { KeptDetails } from "@/components/back";
 import Link from "next/link";
 import { GarminAttribution } from "@/components/garmin/GarminAttribution";
 import { ChevronDownIcon, ChevronRightIcon } from "@/components/icons";
@@ -43,13 +44,13 @@ function Row({ a, when }: { a: GarminActivity; when: string }) {
 /** A row that opens to the ones it adds up. */
 function Fold({ children, ...p }: { title: string; sub: string; kcal: number | null; children: React.ReactNode }) {
   return (
-    <details className="[&[open]>summary>svg]:rotate-180">
+    <KeptDetails name={`${p.title} ${p.sub}`} className="[&[open]>summary>svg]:rotate-180">
       <summary className={`${ROW} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
         <Body {...p} />
         <ChevronDownIcon className="h-4 w-4 shrink-0 text-zinc-600 transition-transform" />
       </summary>
       <ul className="ml-4 mt-2 space-y-2">{children}</ul>
-    </details>
+    </KeptDetails>
   );
 }
 
@@ -102,10 +103,10 @@ export function GarminActivityList({ activities, short = false }: { activities: 
     <div className="space-y-2">
       {groups.length > 0 && list(groups.slice(0, shown))}
       {groups.length > shown && (
-        <details>
+        <KeptDetails name="older activities">
           <summary className="cursor-pointer rounded-xl border border-white/[0.07] px-4 py-3 text-center text-sm text-zinc-300">Show {groups.length - shown} older</summary>
           <div className="mt-2">{list(groups.slice(shown))}</div>
-        </details>
+        </KeptDetails>
       )}
       {walks.length > 0 && (
         <>

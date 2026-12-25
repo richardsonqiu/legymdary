@@ -2,10 +2,10 @@ import { formatPretty, itemsOrWhole, type MealDto, type MealItem } from "@legymd
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Image } from "react-native";
-import { useApi, useFoodActions, useMealPhoto, useMutation } from "../../../../src/api/hooks";
-import { MEAL_LABEL } from "../../../../src/food/MealCard";
-import { MealForm } from "../../../../src/food/MealForm";
-import { Button, QueryBoundary, Screen } from "../../../../src/ui";
+import { useApi, useFoodActions, useMealPhoto, useMutation } from "../../../src/api/hooks";
+import { MEAL_LABEL } from "../../../src/food/MealCard";
+import { MealForm } from "../../../src/food/MealForm";
+import { Button, QueryBoundary, Screen } from "../../../src/ui";
 
 function EditForm({ meal }: { meal: MealDto }) {
   const router = useRouter();

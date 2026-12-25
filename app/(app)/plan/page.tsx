@@ -72,6 +72,24 @@ export default async function PlanPage() {
   const directionLabel =
     plan.direction === "lose" ? "Fat loss" : plan.direction === "gain" ? "Lean gain" : "Maintain";
 
+  const form = (
+    <section>
+      <SectionTitle>Your goal and details</SectionTitle>
+      <GoalsForm goals={goals} currentWeight={body.weight} />
+      <p className="mt-2 text-center text-xs text-zinc-600">Estimates only, not medical advice.</p>
+    </section>
+  );
+  // Nothing to plan with yet: just the form that starts it.
+  if (plan.calorieTarget == null) {
+    return (
+      <PageTransition className="space-y-7">
+        <PageHeader title="Goal" eyebrow="Plan" subtitle="Fill this in to get your daily calories" image="ridge" />
+        {(goals != null || body.weight != null) && <p className="text-sm text-zinc-400">Still needed: {plan.missing.join(", ")}.</p>}
+        {form}
+      </PageTransition>
+    );
+  }
+
   return (
     <PageTransition className="space-y-7">
       <PageHeader
@@ -94,80 +112,70 @@ export default async function PlanPage() {
       {/* Targets */}
       <section>
         <SectionTitle help="maintenance">Daily targets</SectionTitle>
-        {plan.calorieTarget != null ? (
-          <div className="space-y-3">
-            {energy.targetChange && <TargetChangeNote change={energy.targetChange} today={today} />}
-            <div className="grid grid-cols-2 gap-3">
-              <Stat
-                label="Calories"
-                value={`${plan.calorieTarget.toLocaleString("en-US")}`}
-                sub={
-                  plan.usingOverride
-                    ? "custom target"
-                    : plan.dailyDelta
-                      ? `${plan.dailyDelta > 0 ? "+" : ""}${plan.dailyDelta} vs maintenance`
-                      : "maintenance"
-                }
-              />
-              <Stat
-                label={directionLabel}
-                value={
-                  plan.direction === "maintain"
-                    ? "–"
-                    : `${plan.direction === "lose" ? "−" : "+"}${kg(plan.effectiveWeeklyRate)} kg`
-                }
-                sub={plan.direction === "maintain" ? "no weight goal set" : "per week"}
-              />
-            </div>
-            {plan.protein != null && (
-              <div className="grid grid-cols-3 gap-3">
-                <MacroTile label="Protein" value={plan.protein} color="text-sky-300" />
-                <MacroTile label="Carbs" value={plan.carbs} color="text-violet-300" />
-                <MacroTile label="Fat" value={plan.fat} color="text-rose-300" />
-              </div>
-            )}
-            <WhyCard
-              steps={why.steps}
-              macros={why.macros}
-              target={plan.calorieTarget}
-              direction={plan.direction}
+        <div className="space-y-3">
+          {energy.targetChange && <TargetChangeNote change={energy.targetChange} today={today} />}
+          <div className="grid grid-cols-2 gap-3">
+            <Stat
+              label="Calories"
+              value={`${plan.calorieTarget.toLocaleString("en-US")}`}
+              sub={
+                plan.usingOverride
+                  ? "custom target"
+                  : plan.dailyDelta
+                    ? `${plan.dailyDelta > 0 ? "+" : ""}${plan.dailyDelta} vs maintenance`
+                    : "maintenance"
+              }
             />
-            <Card className="space-y-1.5 text-sm">
-              {latestScan?.bmr != null && (
-                <Row label={`BMR · measured (InBody, ${formatShort(latestScan.date)})`} value={`${Math.round(latestScan.bmr).toLocaleString("en-US")} kcal`} />
-              )}
-              {body.weight != null && (
-                <Row
-                  label="Current"
-                  value={`${kg(body.weight)} kg${body.bodyFat != null ? ` · ${kg(body.bodyFat)}%` : ""}`}
-                />
-              )}
-              {plan.goalWeight != null && (
-                <Row
-                  label="Goal"
-                  value={`${kg(plan.goalWeight)} kg${
-                    goals?.targetBodyFat != null ? ` · ${kg(goals.targetBodyFat)}%` : ""
-                  }`}
-                />
-              )}
-              {eta && plan.weeksToGoal != null && (
-                <Row
-                  label="Estimated arrival"
-                  value={`${formatMedium(eta)} (${Math.ceil(plan.weeksToGoal)} wk)`}
-                />
-              )}
-            </Card>
-            <Notes plan={plan} goals={goals} />
+            <Stat
+              label={directionLabel}
+              value={
+                plan.direction === "maintain"
+                  ? "–"
+                  : `${plan.direction === "lose" ? "−" : "+"}${kg(plan.effectiveWeeklyRate)} kg`
+              }
+              sub={plan.direction === "maintain" ? "no weight goal set" : "per week"}
+            />
           </div>
-        ) : (
-          <Card className="text-sm text-zinc-400">
-            <p className="mb-1 font-medium text-zinc-200">A few details needed</p>
-            <p>To calculate your calorie target, add: {plan.missing.join(", ")}.</p>
-            <p className="mt-2 text-xs text-zinc-500">
-              Adding your body fat % on the Progress tab makes this more accurate.
-            </p>
+          {plan.protein != null && (
+            <div className="grid grid-cols-3 gap-3">
+              <MacroTile label="Protein" value={plan.protein} color="text-sky-300" />
+              <MacroTile label="Carbs" value={plan.carbs} color="text-violet-300" />
+              <MacroTile label="Fat" value={plan.fat} color="text-rose-300" />
+            </div>
+          )}
+          <WhyCard
+            steps={why.steps}
+            macros={why.macros}
+            target={plan.calorieTarget}
+            direction={plan.direction}
+          />
+          <Card className="space-y-1.5 text-sm">
+            {latestScan?.bmr != null && (
+              <Row label={`BMR · measured (InBody, ${formatShort(latestScan.date)})`} value={`${Math.round(latestScan.bmr).toLocaleString("en-US")} kcal`} />
+            )}
+            {body.weight != null && (
+              <Row
+                label="Current"
+                value={`${kg(body.weight)} kg${body.bodyFat != null ? ` · ${kg(body.bodyFat)}%` : ""}`}
+              />
+            )}
+            {plan.goalWeight != null && (
+              <Row
+                label="Goal"
+                value={`${kg(plan.goalWeight)} kg${
+                  goals?.targetBodyFat != null ? ` · ${kg(goals.targetBodyFat)}%` : ""
+                }`}
+              />
+            )}
+            {eta && plan.weeksToGoal != null && (
+              <Row
+                label="Estimated arrival"
+                value={`${formatMedium(eta)} (${Math.ceil(plan.weeksToGoal)} wk)`}
+              />
+            )}
           </Card>
-        )}
+          <Notes plan={plan} goals={goals} />
+        </div>
       </section>
 
       {plan.direction !== "maintain" && paces.length > 0 && (
@@ -255,14 +263,7 @@ export default async function PlanPage() {
         </Card>
       </section>
 
-      <section>
-        <SectionTitle>Your goal and details</SectionTitle>
-        <GoalsForm goals={goals} currentWeight={body.weight} />
-        <p className="mt-2 text-center text-xs text-zinc-600">
-          Current weight and body fat come from your latest entries on the Progress tab.
-          Estimates only, not medical advice.
-        </p>
-      </section>
+      {form}
     </PageTransition>
   );
 }

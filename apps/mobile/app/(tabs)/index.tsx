@@ -1,4 +1,4 @@
-import { formatPretty, formatShortSafe, groupActivities, kg } from "@legymdary/shared";
+import { formatPretty, formatShortSafe, groupActivities, isStarting, kg } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { Platform, Pressable, View } from "react-native";
 import { deviceToday, useActiveWorkout, useActivities, useApi, useLastWorkouts, useRefreshAll, useTimeline, useToday } from "../../src/api/hooks";
@@ -19,7 +19,7 @@ import { ActivityGroupRow } from "../../src/train/Activities";
 import { WatchLinkCards } from "../../src/train/WatchLinkCards";
 import { WeekCard } from "../../src/week/WeekCard";
 import { WorkoutSummary } from "../../src/train/WorkoutSummary";
-import { Button, Card, EmptyState, Icon, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, type PhotoName } from "../../src/ui";
+import { Button, Card, Icon, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, Text, type PhotoName } from "../../src/ui";
 
 /** One scene a day, like the web (lib/scenes.ts). */
 const SCENES: PhotoName[] = ["sunrise", "mountains", "ocean", "evening"];
@@ -53,6 +53,9 @@ export default function Home() {
   // Newest first: a watch activity and the last gym session, as on the web.
   const activityFirst = !!activity && (!lastWorkout || activity.date >= lastWorkout.date);
 
+  // Nothing logged yet: the first steps, the week and little else.
+  const starting = !!home.data && isStarting(home.data.guide.onboarding);
+
   return (
     <Screen
       backdrop={sceneFor(date)}
@@ -64,15 +67,22 @@ export default function Home() {
         {d ? <HomeScoresView d={d} /> : null}
       </QueryBoundary>
 
-      {week.data ? <NewBadges ids={week.data.badges.fresh} onSeen={weekActions.seen} /> : null}
+      {/* The welcome badge has its place in the first steps. */}
+      {week.data ? <NewBadges ids={week.data.badges.fresh.filter((id) => id !== "club-1")} onSeen={weekActions.seen} /> : null}
 
       {home.data ? <FirstSteps steps={home.data.guide.onboarding} /> : null}
 
       <WatchLinkCards />
 
       <QueryBoundary loading={week.loading} error={week.error} hasData={week.hasData} onRetry={() => void week.refresh()}>
-        {week.data ? <WeekCard week={week.data} active={active.data?.workout} onStart={() => router.navigate(appHref("/log"))} /> : null}
+        {week.data ? <WeekCard week={week.data} active={active.data?.workout} onStart={() => router.navigate(appHref("/log"))} simple={starting} /> : null}
       </QueryBoundary>
+
+      <StaleBanner error={home.hasData ? home.error : null} onRetry={all.refresh} />
+      {starting ? null : home.data ? <Guide guide={home.data.guide} /> : home.loading ? <SkeletonRows count={1} height={180} /> : null}
+
+      {plan.data ? <NudgeCard plan={plan.data} /> : null}
+      {plan.data ? <ReviewBanner plan={plan.data} /> : null}
 
       {rhythm.data && !rhythm.data.regularity.calibrating && rhythm.data.regularity.score != null ? (
         <RhythmReadyCard label={rhythm.data.regularity.label} score={rhythm.data.regularity.score} action={rhythm.data.regularity.actions[0] ?? null} />
@@ -83,45 +93,24 @@ export default function Home() {
 
       {insights.data?.sleepSummary ? <SleepCard s={insights.data.sleepSummary} /> : null}
 
-      <Section title="Today so far" action="Full timeline →" onAction={() => router.push("/timeline" as Href)}>
-        {timeline.data ? <TimelineList data={timeline.data} limit={3} /> : timeline.loading ? <SkeletonRows count={2} height={88} /> : null}
-      </Section>
-
-      {plan.data ? <NudgeCard plan={plan.data} /> : null}
-      {plan.data ? <ReviewBanner plan={plan.data} /> : null}
-
-      <StaleBanner error={home.hasData ? home.error : null} onRetry={all.refresh} />
-      {home.data ? <Guide guide={home.data.guide} /> : home.loading ? <SkeletonRows count={1} height={260} /> : null}
-
-      {d && !d.wearable ? (
-        <Pressable accessibilityRole="button" onPress={() => router.push("/account" as Href)} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: t.controlBorder, paddingHorizontal: 16, paddingVertical: 12 }}>
-          <Icon name="watch" size={20} color={t.muted2} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontWeight: "700" }}>Connect Garmin or {Platform.OS === "ios" ? "Apple Watch" : "Health Connect"}</Text>
-            <Text variant="caption" style={{ color: t.muted2 }}>
-              See calories in vs out, recovery and your real maintenance calories.
-            </Text>
-          </View>
-        </Pressable>
+      {timeline.data?.events.length ? (
+        <Section title="Today so far" action="Full timeline →" onAction={() => router.push("/timeline" as Href)}>
+          <TimelineList data={timeline.data} limit={3} />
+        </Section>
       ) : null}
 
-      <Section title="Last workout" action="History →" onAction={() => router.navigate({ pathname: "/train", params: { tab: "history" } } as unknown as Href)}>
-        {lastWorkout || activity ? <Button title="Share as a story or post" variant="secondary" icon={<Icon name="share" size={18} color={t.text} />} onPress={() => router.push(shareHref({ kind: "latest" }))} /> : null}
-        {activityFirst ? <ActivityGroupRow g={activity} /> : null}
-        {lastWorkout ? (
-          <Card>
-            <WorkoutSummary workout={lastWorkout} />
-          </Card>
-        ) : null}
-        {activity && !activityFirst ? <ActivityGroupRow g={activity} /> : null}
-        {!lastWorkout && !activity ? (
-          last.loading ? (
-            <SkeletonRows count={1} />
-          ) : (
-            <EmptyState icon="train" title="No workouts yet" description="Log a gym session in Train, or connect Garmin to bring in runs, rides and more." />
-          )
-        ) : null}
-      </Section>
+      {lastWorkout || activity ? (
+        <Section title="Last workout" action="History →" onAction={() => router.navigate({ pathname: "/train", params: { tab: "history" } } as unknown as Href)}>
+          <Button title="Share as a story or post" variant="secondary" icon={<Icon name="share" size={18} color={t.text} />} onPress={() => router.push(shareHref({ kind: "latest" }))} />
+          {activityFirst ? <ActivityGroupRow g={activity} /> : null}
+          {lastWorkout ? (
+            <Card>
+              <WorkoutSummary workout={lastWorkout} />
+            </Card>
+          ) : null}
+          {activity && !activityFirst ? <ActivityGroupRow g={activity} /> : null}
+        </Section>
+      ) : null}
 
       {prs.length > 0 ? (
         <Section title="PRs hit this week" action="All PRs →" onAction={() => router.navigate({ pathname: "/progress", params: { tab: "prs" } } as unknown as Href)}>
@@ -145,6 +134,18 @@ export default function Home() {
             </View>
           ))}
         </Section>
+      ) : null}
+
+      {d && !d.wearable ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push("/account" as Href)} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: t.controlBorder, paddingHorizontal: 16, paddingVertical: 12 }}>
+          <Icon name="watch" size={20} color={t.muted2} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 14, fontWeight: "700" }}>Connect Garmin or {Platform.OS === "ios" ? "Apple Watch" : "Health Connect"}</Text>
+            <Text variant="caption" style={{ color: t.muted2 }}>
+              See calories in vs out, recovery and your real maintenance calories.
+            </Text>
+          </View>
+        </Pressable>
       ) : null}
     </Screen>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { BackCloses } from "@/components/back";
 import { bestSetId, estimate1RM, formatShort, kg, nextSetDefault, sessionSummary, todayStr } from "@legymdary/shared";
 import { ExerciseHowTo } from "@/components/exercise/ExerciseGuide";
 import { useRouter } from "next/navigation";
@@ -165,7 +166,8 @@ export function WorkoutEditor({
   function confirmFinish(share = false) {
     start(async () => {
       await finishWorkout(workout.id);
-      router.push(share ? `/share?kind=workout&id=${workout.id}` : workout.garminActivityId ? `/activities/${workout.garminActivityId}` : "/dashboard");
+      // In place of the finished session, so back goes to where you were before it.
+      router.replace(share ? `/share?kind=workout&id=${workout.id}` : workout.garminActivityId ? `/activities/${workout.garminActivityId}` : "/dashboard");
     });
   }
   async function saveTemplate() {
@@ -444,6 +446,7 @@ export function WorkoutEditor({
 
       {summary && (
         <Portal>
+          <BackCloses onClose={() => setSummary(null)} />
           <div className="animate-backdrop fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center">
             <div role="dialog" aria-label="Workout done" className="animate-sheet pb-safe w-full max-w-md space-y-4 rounded-t-3xl border border-zinc-800 bg-zinc-950 px-5 pb-5 pt-7 text-center sm:rounded-3xl">
               <div className="badge-pop mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-teal-300 to-emerald-500">

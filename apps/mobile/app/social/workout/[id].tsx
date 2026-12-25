@@ -2,13 +2,13 @@ import { formatPretty } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { BackRow } from "../../../../src/account/ui";
-import { useMutation } from "../../../../src/api/hooks";
-import { useSharedWorkout, useSocialActions } from "../../../../src/api/social";
-import { appHref } from "../../../../src/home/links";
-import { Like, ReportSheet, userHref } from "../../../../src/social/parts";
-import { useTheme } from "../../../../src/theme";
-import { Button, Card, confirm, QueryBoundary, Screen, Text } from "../../../../src/ui";
+import { BackRow } from "../../../src/account/ui";
+import { useMutation } from "../../../src/api/hooks";
+import { useSharedWorkout, useSocialActions } from "../../../src/api/social";
+import { appHref } from "../../../src/home/links";
+import { Like, ReportSheet, userHref } from "../../../src/social/parts";
+import { useTheme } from "../../../src/theme";
+import { Button, Card, confirm, QueryBoundary, Screen, Text } from "../../../src/ui";
 
 /** A workout from the library: what is in it, and start, save or thumb it up. */
 export default function SharedWorkoutScreen() {
@@ -58,7 +58,7 @@ export default function SharedWorkoutScreen() {
                 </View>
               ))}
             </Card>
-            <Button title="Start workout" loading={isBusy("start")} onPress={() => void run("start", () => act.startWorkout(id)).then((r) => r && router.navigate(appHref("/log")))} />
+            <Button title="Start workout" loading={isBusy("start")} onPress={() => void run("start", () => act.startWorkout(id)).then((r) => r && router.dismissTo(appHref("/log")))} />
             <Button title={saved ? "Saved to your templates" : "Save template"} variant="secondary" disabled={saved} loading={isBusy("save")} onPress={() => void run("save", () => act.saveWorkout(id)).then((r) => r !== undefined && setSaved(true))} />
             <Pressable accessibilityRole="button" onPress={() => (w.mine ? void remove() : setReporting(true))} style={{ minHeight: 44, justifyContent: "center" }}>
               <Text variant="caption" style={{ textAlign: "center", color: t.muted2, textDecorationLine: "underline" }}>

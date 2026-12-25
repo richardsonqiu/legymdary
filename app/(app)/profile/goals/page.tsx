@@ -1,6 +1,6 @@
 import type { WeekGoals } from "@legymdary/shared";
 import { PageTransition } from "@/components/PageTransition";
-import { BackLink } from "@/components/social/BackLink";
+import { BackLink } from "@/components/BackLink";
 import { PageHeader } from "@/components/ui";
 import { GoalsForm } from "@/components/week/GoalsForm";
 import { hasWeekGoals, getWeek } from "@/lib/services/week";
@@ -15,7 +15,7 @@ export default async function GoalsPage() {
   const now = Object.fromEntries(week.goals.map((g) => [g.key, g.target])) as WeekGoals;
   return (
     <PageTransition className="space-y-4">
-      <BackLink href="/profile" label="Profile" />
+      <BackLink href="/profile" />
       <PageHeader title="Weekly goals" subtitle="Hit one and the week counts towards a badge" />
       <GoalsForm start={week.nextGoals ?? now} first={!chosen} />
     </PageTransition>

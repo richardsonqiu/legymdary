@@ -44,7 +44,7 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
       {fresh && <Discover userId={userId} handle={me.profile.handle} />}
       <nav aria-label="Whose activities" className="flex gap-5 border-b border-zinc-800 text-sm font-medium">
         {(["following", "everyone"] as const).map((s) => (
-          <Link key={s} href={`/social?scope=${s}`} aria-current={s === scope ? "page" : undefined} className={cn("-mb-px border-b-2 pb-2.5", s === scope ? "border-teal-300 text-zinc-50" : "border-transparent text-zinc-500")}>
+          <Link key={s} replace scroll={false} href={`/social?scope=${s}`} aria-current={s === scope ? "page" : undefined} className={cn("-mb-px border-b-2 pb-2.5", s === scope ? "border-teal-300 text-zinc-50" : "border-transparent text-zinc-500")}>
             {s === "following" ? "Following" : "Everyone"}
           </Link>
         ))}

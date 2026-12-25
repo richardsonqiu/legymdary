@@ -12,6 +12,8 @@ export default function TabsLayout() {
   useAutoSync();
   return (
     <Tabs
+      // Android back goes to the tab you were on, not always Home.
+      backBehavior="history"
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: t.page } }}
     >

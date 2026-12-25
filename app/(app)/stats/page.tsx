@@ -11,6 +11,7 @@ import {
   getBodyStats,
   getGoals,
   getLatestBodyStat,
+  getRecentMeals,
   getTrainingOverview,
   getWeeklyCheckin,
   getWeeklyVolume,
@@ -27,7 +28,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Progress" };
 
 export default async function StatsPage() {
-  const [bodyStats, latest, weekly, progress, scans, goals, training, checkin, energy] = await Promise.all([
+  const [bodyStats, latest, weekly, progress, scans, goals, training, checkin, energy, meals] = await Promise.all([
     getBodyStats(),
     getLatestBodyStat(),
     getWeeklyVolume(12),
@@ -37,53 +38,89 @@ export default async function StatsPage() {
     getTrainingOverview(12),
     getWeeklyCheckin(),
     getEnergyContext(),
+    getRecentMeals(1),
   ]);
   const today = await userToday();
   const balance = await balanceOverview(today, bodyStats, energy);
   const hasGym = weekly.some((w) => w.sets > 0) || progress.exercises.length > 0;
 
+  // Each chart waits until it has something to draw.
+  const hasTraining = training.weeks.some((w) => w.gymSessions + w.garminSessions > 0);
+  const hasFood = meals.length > 0;
+  const any = hasTraining || hasFood || bodyStats.length > 0 || scans.length > 0;
+
   return (
     <PageTransition className="space-y-7">
       <PageHeader title="Progress" eyebrow="Trends" subtitle="Body and training over time" image="runner" imagePosition="center 35%" />
 
-      <section>
-        <SectionTitle>Recaps</SectionTitle>
-        <RecapTiles today={today} />
-      </section>
+      {!any && (
+        <section>
+          <SectionTitle>Log body stats</SectionTitle>
+          <BodyStatForm latest={latest} />
+        </section>
+      )}
 
-      <section id="balance" className="scroll-mt-6">
-        <SectionTitle>Calorie balance</SectionTitle>
-        <CalorieBalance data={balance.byPeriod} direction={balance.direction} planDaily={balance.planDaily} verdicts={balance.verdicts} />
-      </section>
+      {(hasFood || hasTraining) && (
+        <section>
+          <SectionTitle>Recaps</SectionTitle>
+          <RecapTiles today={today} />
+        </section>
+      )}
 
-      <section>
-        <SectionTitle>Log body stats</SectionTitle>
-        <BodyStatForm latest={latest} />
-      </section>
+      {hasFood && (
+        <section id="balance" className="scroll-mt-6">
+          <SectionTitle>Calorie balance</SectionTitle>
+          <CalorieBalance data={balance.byPeriod} direction={balance.direction} planDaily={balance.planDaily} verdicts={balance.verdicts} />
+        </section>
+      )}
 
-      <section id="inbody" className="scroll-mt-6">
-        <SectionTitle help="bodyComp">Body composition (InBody)</SectionTitle>
-        <BodyScans scans={scans} targetBodyFat={goals?.targetBodyFat ?? null} />
-      </section>
+      {any && (
+        <section>
+          <SectionTitle>Log body stats</SectionTitle>
+          <BodyStatForm latest={latest} />
+        </section>
+      )}
 
-      <section>
-        <SectionTitle>Body measurements</SectionTitle>
-        <Card>
-          <BodyStatsChart data={bodyStats} />
-        </Card>
-      </section>
+      {scans.length > 0 && (
+        <section id="inbody" className="scroll-mt-6">
+          <SectionTitle help="bodyComp">Body composition (InBody)</SectionTitle>
+          <BodyScans scans={scans} targetBodyFat={goals?.targetBodyFat ?? null} />
+        </section>
+      )}
 
-      <section>
-        <SectionTitle>This week vs last week</SectionTitle>
-        <WeeklyCheckin data={checkin} targets={energy.targets} targetsByDate={energy.targetsByDate} />
-      </section>
+      {bodyStats.length > 0 && (
+        <section>
+          <SectionTitle>Body measurements</SectionTitle>
+          <Card>
+            <BodyStatsChart data={bodyStats} />
+          </Card>
+        </section>
+      )}
 
-      <section>
-        <SectionTitle>Weekly training</SectionTitle>
-        <Card>
-          <TrainingWeeksChart weeks={training.weeks} types={training.types} />
-        </Card>
-      </section>
+      {(hasFood || hasTraining) && (
+        <section>
+          <SectionTitle>This week vs last week</SectionTitle>
+          <WeeklyCheckin data={checkin} targets={energy.targets} targetsByDate={energy.targetsByDate} />
+        </section>
+      )}
+
+      {hasTraining && (
+        <section>
+          <SectionTitle>Weekly training</SectionTitle>
+          <Card>
+            <TrainingWeeksChart weeks={training.weeks} types={training.types} />
+          </Card>
+        </section>
+      )}
+
+      {!scans.length && (
+        <section id="inbody" className="scroll-mt-6">
+          <SectionTitle help="bodyComp">Body composition (InBody)</SectionTitle>
+          <BodyScans scans={scans} targetBodyFat={goals?.targetBodyFat ?? null} />
+        </section>
+      )}
+
+      {!any && <p className="text-center text-sm text-zinc-500">Charts for your weight, food and training appear here as you log.</p>}
 
       {hasGym && (
         <>

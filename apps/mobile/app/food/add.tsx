@@ -12,12 +12,12 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Image, View } from "react-native";
-import { deviceToday, errorMessage, useFoodActions, useMutation } from "../../../src/api/hooks";
-import { useAuth, deviceTimeZone } from "../../../src/auth";
-import { BandBadge, MEAL_LABEL } from "../../../src/food/MealCard";
-import { MealForm } from "../../../src/food/MealForm";
-import { pickMealPhoto, type MealPhoto } from "../../../src/food/photo";
-import { Button, notify, Screen, Segmented, Text, TextField } from "../../../src/ui";
+import { deviceToday, errorMessage, useFoodActions, useMutation } from "../../src/api/hooks";
+import { useAuth, deviceTimeZone } from "../../src/auth";
+import { BandBadge, MEAL_LABEL } from "../../src/food/MealCard";
+import { MealForm } from "../../src/food/MealForm";
+import { pickMealPhoto, type MealPhoto } from "../../src/food/photo";
+import { Button, notify, Screen, Segmented, Text, TextField } from "../../src/ui";
 
 const num = (s: string) => {
   const n = Number(s.replace(",", "."));

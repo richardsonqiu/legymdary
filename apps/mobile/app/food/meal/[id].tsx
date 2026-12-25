@@ -2,14 +2,14 @@ import { advisorFallback, formatPretty, type MealDto } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, View } from "react-native";
-import { deviceToday, useApi, useFoodActions, useMealPhoto, useMutation } from "../../../../src/api/hooks";
-import { BandBadge, MEAL_LABEL, qualityOf } from "../../../../src/food/MealCard";
-import { MealItems } from "../../../../src/food/MealItems";
-import { MealTimeEditor } from "../../../../src/food/MealTimeEditor";
-import { PortionSheet } from "../../../../src/food/PortionSheet";
-import { LevelBar, LevelWord, QualityScale } from "../../../../src/food/QualityParts";
-import { useTheme } from "../../../../src/theme";
-import { Button, Card, Icon, Metric, QueryBoundary, Screen, Section, Text, confirm } from "../../../../src/ui";
+import { deviceToday, useApi, useFoodActions, useMealPhoto, useMutation } from "../../../src/api/hooks";
+import { BandBadge, MEAL_LABEL, qualityOf } from "../../../src/food/MealCard";
+import { MealItems } from "../../../src/food/MealItems";
+import { MealTimeEditor } from "../../../src/food/MealTimeEditor";
+import { PortionSheet } from "../../../src/food/PortionSheet";
+import { LevelBar, LevelWord, QualityScale } from "../../../src/food/QualityParts";
+import { useTheme } from "../../../src/theme";
+import { Button, Card, Icon, Metric, QueryBoundary, Screen, Section, Text, confirm } from "../../../src/ui";
 
 function Photo({ meal }: { meal: MealDto }) {
   const t = useTheme();

@@ -2,15 +2,15 @@ import { MEAL_TYPES, SKIPPABLE_MEALS, addDaysStr, formatPretty, mealBudgets, mea
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { deviceToday, useFoodActions, useMeals, useMenu, useMutation, useRecentMeals, useRefreshAll, useToday } from "../../../src/api/hooks";
-import { BurnRow } from "../../../src/food/BurnRow";
-import { DiaryMealCard } from "../../../src/food/DiaryMealCard";
-import { MEAL_LABEL, MealThumb } from "../../../src/food/MealCard";
-import { MealRhythm } from "../../../src/food/MealRhythm";
-import { usePlan } from "../../../src/api/progress";
-import { BurnBonusCard } from "../../../src/progress/Review";
-import { useTheme } from "../../../src/theme";
-import { Button, Card, Icon, IconButton, EmptyState, MacroSummary, QueryBoundary, Screen, Section, Segmented, Sheet, SkeletonRows, StaleBanner, Text, confirm, useToast, useTones } from "../../../src/ui";
+import { deviceToday, useFoodActions, useMeals, useMenu, useMutation, useRecentMeals, useRefreshAll, useToday } from "../../src/api/hooks";
+import { BurnRow } from "../../src/food/BurnRow";
+import { DiaryMealCard } from "../../src/food/DiaryMealCard";
+import { MEAL_LABEL, MealThumb } from "../../src/food/MealCard";
+import { MealRhythm } from "../../src/food/MealRhythm";
+import { usePlan } from "../../src/api/progress";
+import { BurnBonusCard } from "../../src/progress/Review";
+import { useTheme } from "../../src/theme";
+import { Button, Card, Icon, IconButton, EmptyState, MacroSummary, QueryBoundary, Screen, Section, Segmented, Sheet, SkeletonRows, StaleBanner, Text, confirm, useToast, useTones } from "../../src/ui";
 
 const ZERO = { calories: 0, protein: 0, carbs: 0, fat: 0 };
 
@@ -109,51 +109,51 @@ export default function Food() {
         </View>
       </View>
 
-      <Section title="My menu">
-        <StaleBanner error={menu.hasData ? menu.error : null} onRetry={() => void menu.refresh()} />
-        {menu.data && menu.data.items.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-            {menu.data.items.map((m) => (
-              <Card key={m.id} onPress={() => openMenu(m)} accessibilityLabel={`My menu: ${m.name}`} style={{ width: 150, padding: 10, gap: 6 }}>
-                <MealThumb id={m.id} has={m.hasPhoto} size={64} from="menu" />
-                <Text variant="label" numberOfLines={2}>
-                  {m.name}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {Math.round(m.calories)} kcal · P {Math.round(m.protein)}
-                </Text>
-              </Card>
-            ))}
-          </ScrollView>
-        ) : menu.loading ? (
-          <SkeletonRows count={1} height={150} />
-        ) : (
-          <EmptyState icon="food" title="No saved meals" description="Open a meal you eat often and tap Pin to My menu to log it in one tap." />
-        )}
-      </Section>
+      {menu.data?.items.length ? (
+        <Section title="My menu">
+          <StaleBanner error={menu.hasData ? menu.error : null} onRetry={() => void menu.refresh()} />
+          {menu.data && menu.data.items.length > 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {menu.data.items.map((m) => (
+                <Card key={m.id} onPress={() => openMenu(m)} accessibilityLabel={`My menu: ${m.name}`} style={{ width: 150, padding: 10, gap: 6 }}>
+                  <MealThumb id={m.id} has={m.hasPhoto} size={64} from="menu" />
+                  <Text variant="label" numberOfLines={2}>
+                    {m.name}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    {Math.round(m.calories)} kcal · P {Math.round(m.protein)}
+                  </Text>
+                </Card>
+              ))}
+            </ScrollView>
+          ) : menu.loading ? (
+            <SkeletonRows count={1} height={150} />
+          ) : null}
+        </Section>
+      ) : null}
 
-      <Section title="Eat again">
-        <StaleBanner error={recent.hasData ? recent.error : null} onRetry={() => void recent.refresh()} />
-        {recent.data && recent.data.meals.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-            {recent.data.meals.map((m) => (
-              <Card key={m.id} onPress={() => openAgain(m)} accessibilityLabel={`Eat again: ${m.name}`} style={{ width: 150, padding: 10, gap: 6 }}>
-                <MealThumb id={m.id} has={m.hasPhoto} size={64} />
-                <Text variant="label" numberOfLines={2}>
-                  {m.name}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {Math.round(m.calories)} kcal
-                </Text>
-              </Card>
-            ))}
-          </ScrollView>
-        ) : recent.loading ? (
-          <SkeletonRows count={1} height={120} />
-        ) : (
-          <EmptyState icon="food" title="Nothing yet" description="Meals you log show up here for one-tap logging again." />
-        )}
-      </Section>
+      {recent.data?.meals.length ? (
+        <Section title="Eat again">
+          <StaleBanner error={recent.hasData ? recent.error : null} onRetry={() => void recent.refresh()} />
+          {recent.data && recent.data.meals.length > 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {recent.data.meals.map((m) => (
+                <Card key={m.id} onPress={() => openAgain(m)} accessibilityLabel={`Eat again: ${m.name}`} style={{ width: 150, padding: 10, gap: 6 }}>
+                  <MealThumb id={m.id} has={m.hasPhoto} size={64} />
+                  <Text variant="label" numberOfLines={2}>
+                    {m.name}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    {Math.round(m.calories)} kcal
+                  </Text>
+                </Card>
+              ))}
+            </ScrollView>
+          ) : recent.loading ? (
+            <SkeletonRows count={1} height={120} />
+          ) : null}
+        </Section>
+      ) : null}
 
       <Text variant="caption" accessibilityRole="header" style={{ fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.6, color: theme.muted2, marginTop: 8 }}>
         Meals

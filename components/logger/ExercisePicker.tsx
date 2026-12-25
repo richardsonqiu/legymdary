@@ -1,5 +1,6 @@
 "use client";
 
+import { BackCloses } from "@/components/back";
 import { EQUIPMENT, MUSCLE_GROUPS } from "@legymdary/shared";
 import { Portal } from "@/components/Portal";
 import { useEffect, useMemo, useState, useTransition } from "react";
@@ -49,6 +50,7 @@ export function ExercisePicker({
 
   return (
     <Portal>
+      <BackCloses onClose={creating ? () => setCreating(false) : onClose} />
       <div className="animate-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm">
         <div className="flex max-h-[88vh] w-full max-w-2xl flex-col animate-sheet rounded-t-3xl border-t border-zinc-800 bg-zinc-900">
           {/* Header */}

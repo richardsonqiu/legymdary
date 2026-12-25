@@ -1,5 +1,6 @@
 "use client";
 
+import { BackCloses } from "@/components/back";
 import { useEffect, useState } from "react";
 import { CheckIcon, ForkIcon, PencilIcon, PinIcon, SearchIcon, XIcon } from "@/components/icons";
 import { Button, inputClass } from "@/components/ui";
@@ -25,18 +26,16 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
     };
-  }, [onClose]);
+  }, []);
   return (
     <div
       className="animate-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
       onClick={onClose}
     >
+      <BackCloses onClose={onClose} />
       <div
         role="dialog"
         aria-modal="true"

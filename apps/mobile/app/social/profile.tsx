@@ -2,11 +2,11 @@ import { HANDLE_RE, SHARE_STATS, suggestHandle, type MyProfileResponse, type Sha
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, Switch, View } from "react-native";
-import { BackRow } from "../../../src/account/ui";
-import { useMutation } from "../../../src/api/hooks";
-import { useMyProfile, useSocialActions } from "../../../src/api/social";
-import { useTheme } from "../../../src/theme";
-import { Button, Card, confirm, QueryBoundary, Screen, Section, Text, TextField } from "../../../src/ui";
+import { BackRow } from "../../src/account/ui";
+import { useMutation } from "../../src/api/hooks";
+import { useMyProfile, useSocialActions } from "../../src/api/social";
+import { useTheme } from "../../src/theme";
+import { Button, Card, confirm, QueryBoundary, Screen, Section, Text, TextField } from "../../src/ui";
 
 function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (v: boolean) => void }) {
   const t = useTheme();
@@ -60,7 +60,7 @@ function Form({ me }: { me: MyProfileResponse }) {
   const back = () => (router.canGoBack() ? router.back() : router.replace("/social" as Href));
   const leave = async () => {
     if (!(await confirm({ title: "Leave Social?", message: "Your profile, followers, thumbs up and published workouts are removed. Your training and food data stay.", confirmText: "Leave", destructive: true }))) return;
-    if ((await run("leave", act.leave)) !== undefined) router.replace("/social" as Href);
+    if ((await run("leave", act.leave)) !== undefined) router.dismissTo("/social" as Href);
   };
   return (
     <>

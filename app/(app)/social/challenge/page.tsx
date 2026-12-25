@@ -68,11 +68,11 @@ export default async function ChallengePage({ searchParams }: { searchParams: Pr
       <section className="space-y-3">
         <nav aria-label="Leaderboard" className="flex gap-5 border-b border-zinc-800 text-sm font-medium">
           {scopes.map((s) => (
-            <Link key={s.key} href={link(s.key, last)} aria-current={s.key === scope ? "page" : undefined} className={cn("-mb-px truncate border-b-2 pb-2.5", s.key === scope ? "border-teal-300 text-zinc-50" : "border-transparent text-zinc-500")}>
+            <Link key={s.key} replace scroll={false} href={link(s.key, last)} aria-current={s.key === scope ? "page" : undefined} className={cn("-mb-px truncate border-b-2 pb-2.5", s.key === scope ? "border-teal-300 text-zinc-50" : "border-transparent text-zinc-500")}>
               {s.label}
             </Link>
           ))}
-          <Link href={link(scope, !last)} className="ml-auto shrink-0 text-xs leading-5 text-zinc-400">
+          <Link replace scroll={false} href={link(scope, !last)} className="ml-auto shrink-0 text-xs leading-5 text-zinc-400">
             {last ? "This week" : "Last week"}
           </Link>
         </nav>

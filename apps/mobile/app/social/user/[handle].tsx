@@ -1,13 +1,13 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { BackRow } from "../../../../src/account/ui";
-import { useMutation } from "../../../../src/api/hooks";
-import { useSocialActions, useUserProfile } from "../../../../src/api/social";
-import { BadgeRow } from "../../../../src/badges/parts";
-import { Avatar, DayCard, FollowButton, ReportSheet, SharedWorkoutCard } from "../../../../src/social/parts";
-import { useTheme } from "../../../../src/theme";
-import { Button, Card, Collapsible, confirm, Icon, QueryBoundary, Screen, Section, Text } from "../../../../src/ui";
+import { BackRow } from "../../../src/account/ui";
+import { useMutation } from "../../../src/api/hooks";
+import { useSocialActions, useUserProfile } from "../../../src/api/social";
+import { BadgeRow } from "../../../src/badges/parts";
+import { Avatar, DayCard, FollowButton, ReportSheet, SharedWorkoutCard } from "../../../src/social/parts";
+import { useTheme } from "../../../src/theme";
+import { Button, Card, Collapsible, confirm, Icon, QueryBoundary, Screen, Section, Text } from "../../../src/ui";
 
 /** Someone's profile: the stats they chose to show, recent activities and published workouts. */
 export default function UserScreen() {

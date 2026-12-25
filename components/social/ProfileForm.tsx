@@ -37,7 +37,7 @@ export function ProfileForm({ me }: { me: MyProfileResponse }) {
             if (p) return setSaved(true);
             const friend = invitedBy();
             forgetInvite();
-            router.push(friend && friend !== handle ? `/social/u/${friend}` : "/social");
+            router.replace(friend && friend !== handle ? `/social/u/${friend}` : "/social");
           },
         );
       }}
