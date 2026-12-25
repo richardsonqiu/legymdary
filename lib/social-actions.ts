@@ -1,7 +1,7 @@
 "use server";
 
 import { likeRequestSchema, personActionSchema, profileRequestSchema, publishWorkoutRequestSchema, sharedWorkoutActionSchema, watchLinkRequestSchema, type FeedResponse, type FeedScope, type PersonAction, type SharedWorkoutAction, type WatchLinkRequest } from "@legymdary/shared";
-import { refresh, revalidatePath } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { hideActivity, getFeed, leaveSocial, likeActivity, personAction, publishWorkout, saveProfile, sharedWorkoutAction, startSharedWorkout, unpublishWorkout } from "@/lib/services/social";
 import { RateLimitError, UserError } from "@/lib/services/util";
 import { dismissWatchLink, linkWorkout, unlinkWorkout } from "@/lib/services/watch-link";
@@ -15,7 +15,8 @@ async function run<T extends object | void>(fn: (userId: string) => Promise<T>):
   const userId = await requireUserId();
   try {
     const r = await fn(userId);
-    refresh();
+    // Not refresh(): that only updates the page you are on, and the preloaded tabs would keep showing the old one.
+    revalidatePath("/", "layout");
     return { ok: true, ...(r ?? {}) } as Result<Exclude<T, void>>;
   } catch (e) {
     if (e instanceof UserError || e instanceof RateLimitError) return { error: e.message };
@@ -78,7 +79,6 @@ export async function sharedWorkoutActionAction(id: number, action: SharedWorkou
 export async function startSharedWorkoutAction(id: number): Promise<Result<{ id: number }>> {
   return run(async (userId) => {
     const w = await startSharedWorkout(userId, Number(id), await userToday());
-    revalidatePath("/log");
     return w;
   });
 }

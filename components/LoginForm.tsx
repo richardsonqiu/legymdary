@@ -7,6 +7,7 @@ import { signUp } from "@/app/login/actions";
 import { GoogleIcon } from "@/components/icons";
 import { Button, Card, Field, inputClass } from "@/components/ui";
 import { Logo } from "@/components/brand/Logo";
+import { afterSignIn } from "@/lib/invite";
 
 export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const router = useRouter();
@@ -43,7 +44,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
         if (mode === "signup") setMode("signin");
         return;
       }
-      router.push("/dashboard");
+      router.push(afterSignIn());
       router.refresh();
     });
   }
@@ -69,7 +70,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
               type="button"
               size="lg"
               className="w-full"
-              onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
+              onClick={() => signIn("google", { callbackUrl: afterSignIn() })}
             >
               <GoogleIcon className="h-5 w-5" />
               Continue with Google

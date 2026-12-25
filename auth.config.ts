@@ -16,6 +16,8 @@ export default {
       const isLoggedIn = !!auth?.user;
       const p = nextUrl.pathname;
       const isPublic = p === "/" || p === "/login";
+      // Invite links work signed in or out; the page decides what to show.
+      if (p.startsWith("/i/")) return true;
       if (isLoggedIn) {
         // Signed-in users shouldn't sit on the landing or login screens.
         if (isPublic) return Response.redirect(new URL("/dashboard", nextUrl));

@@ -1,5 +1,6 @@
 import type { Person } from "@legymdary/shared";
 import { PageTransition } from "@/components/PageTransition";
+import { InviteCard } from "@/components/social/InviteCard";
 import { JoinSocial } from "@/components/social/JoinSocial";
 import { PersonRow } from "@/components/social/PersonRow";
 import { SearchBox } from "@/components/social/SearchBox";
@@ -10,7 +11,7 @@ import { requireUserId } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "People" };
 
-export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ q?: string; find?: string }> }) {
   const userId = await requireUserId();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q : "";
@@ -36,7 +37,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   return (
     <PageTransition className="space-y-6">
       <PageHeader title="People" subtitle="Find someone by name or handle" />
-      <SearchBox q={q} placeholder="Search people" />
+      <SearchBox q={q} placeholder="Search people" focus={sp.find === "1"} />
+      {!q && <InviteCard handle={me.profile.handle} />}
       {!q && list("Follow requests", requests, [{ label: "Accept", action: "accept" }, { label: "Decline", action: "decline" }])}
       {q || suggested.length ? (
         <section>

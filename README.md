@@ -64,6 +64,10 @@ your phone at the gym. Every account gets its own private diary.
   single activities hidden, people blocked or reported (`reports` table, for the owner to review). Finished
   workouts can be published to a searchable library ranked by thumbs up, then started or saved as a template;
   weights are never published (`lib/services/social.ts`, `npm run test:social`).
+  Until you follow someone, the feed shows people to follow, workouts to try and everyone's activities. Eight
+  ready-made workouts come from a "One Up" account that nobody can sign in to (`db/starter-workouts.ts`, added on
+  every deploy). Invite links (`/i/<handle>`) open without an account and end on the inviter's profile after
+  sign-up. There is no Facebook or Instagram friend import: Instagram gives apps no friends list.
 - **Share images**: workouts, activities, streaks and every recap slide as a picture for Stories / Reels
   (1080 × 1920), the feed (1080 × 1350) or a square, with templates, typefaces, colours, your own words and a
   photo that stays on the device. One layout (`packages/shared/src/share/layout.ts`) is painted on a canvas on the

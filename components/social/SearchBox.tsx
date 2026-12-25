@@ -7,7 +7,7 @@ import { inputClass } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 /** Search that lives in the URL (?q=), a moment after typing stops. */
-export function SearchBox({ q, placeholder, keep = {} }: { q: string; placeholder: string; keep?: Record<string, string> }) {
+export function SearchBox({ q, placeholder, keep = {}, focus = false }: { q: string; focus?: boolean; placeholder: string; keep?: Record<string, string> }) {
   const router = useRouter();
   const path = usePathname();
   const [value, setValue] = useState(q);
@@ -31,6 +31,7 @@ export function SearchBox({ q, placeholder, keep = {} }: { q: string; placeholde
       <SearchIcon className={cn("pointer-events-none absolute left-3.5 top-3.5 h-5 w-5 text-zinc-500", pending && "animate-pulse")} />
       <input
         type="search"
+        autoFocus={focus}
         aria-label={placeholder}
         placeholder={placeholder}
         value={value}

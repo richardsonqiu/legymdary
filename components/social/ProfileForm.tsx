@@ -4,6 +4,7 @@ import { SHARE_STATS, suggestHandle, type MyProfileResponse, type ShareStat } fr
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Card, Field, inputClass, SectionTitle } from "@/components/ui";
+import { forgetInvite, invitedBy } from "@/lib/invite";
 import { leaveSocialAction, saveProfileAction } from "@/lib/social-actions";
 import { cn } from "@/lib/utils";
 import { useAct } from "./useAct";
@@ -45,7 +46,12 @@ export function ProfileForm({ me }: { me: MyProfileResponse }) {
         e.preventDefault();
         act(
           () => saveProfileAction({ handle, displayName: name, bio: bio.trim() || null, isPrivate, shared }),
-          () => (p ? setSaved(true) : router.push("/social")),
+          () => {
+            if (p) return setSaved(true);
+            const friend = invitedBy();
+            forgetInvite();
+            router.push(friend && friend !== handle ? `/social/u/${friend}` : "/social");
+          },
         );
       }}
     >

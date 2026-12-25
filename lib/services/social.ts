@@ -22,7 +22,7 @@ import {
   type UserProfileResponse,
   type WorkoutSort,
 } from "@legymdary/shared";
-import { and, asc, between, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import {
   blocks,
@@ -47,6 +47,7 @@ import {
   workouts,
   type Profile,
 } from "@/db/schema";
+import { STARTER_USER_ID } from "@/db/starter-workouts";
 import { consistencyDaysFor, prsFor } from "@/lib/queries";
 import { rateLimit, tooMany } from "@/lib/rate-limit";
 import { HOUR, RateLimitError, UserError, clip } from "./util";
@@ -201,13 +202,14 @@ export async function searchPeople(viewer: string, q: string): Promise<Person[]>
   await requireProfile(viewer);
   const term = clip(q, 40).replace(/^@/, "");
   const like = likePattern(term);
+  // Suggestions leave out the app's own account: it has workouts but no activities to follow.
   const rows = await db
     .select(personCols(viewer))
     .from(profiles)
     .where(
       and(
         notBlocked(viewer, profiles.userId),
-        term ? sql`(${profiles.handle} like ${like} escape '\\' or ${profiles.displayName} like ${like} escape '\\')` : sql`${profiles.userId} <> ${viewer}`,
+        term ? sql`(${profiles.handle} like ${like} escape '\\' or ${profiles.displayName} like ${like} escape '\\')` : notInArray(profiles.userId, [viewer, STARTER_USER_ID]),
       ),
     )
     .orderBy(
