@@ -365,6 +365,29 @@ async function main() {
     assert.ok(l.boxes.every((b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= l.w && b.y + b.h <= l.h), JSON.stringify(l.boxes));
     assert.ok(Math.abs(l.boxes[0].x + l.boxes[0].w / 2 - l.w / 2) < 2);
   }
+  // Everything the watch measured can be picked, once each, under headings; the picture starts as before and holds six.
+  {
+    await db.insert(s.garminActivities).values({ userId: "ana", activityId: "991", date: "2023-05-04", startTimeLocal: "2023-05-04 19:38:00", name: "Strength", type: "strength_training", durationSec: 2804, calories: 232, avgHr: 106 });
+    await db.insert(s.garminRaw).values({ userId: "ana", dataset: "activities", key: "991", date: "2023-05-04", payload: JSON.stringify({ activityName: "Strength", activityType: { typeKey: "strength_training" }, duration: 2804, movingDuration: 2200, startTimeLocal: "2023-05-04 19:38:00", calories: 232, averageHR: 106, maxHR: 152, hrTimeInZone_1: 1356, hrTimeInZone_2: 470, hrTimeInZone_3: 130, hrTimeInZone_4: 0, hrTimeInZone_5: 0, aerobicTrainingEffect: 1.6, anaerobicTrainingEffect: 0.8, activityTrainingLoad: 22, trainingEffectLabel: "AEROBIC_BASE", differenceBodyBattery: -4, moderateIntensityMinutes: 28, vigorousIntensityMinutes: 6, waterEstimated: 496 }) });
+    const [c] = shared.shareCardsResponseSchema.parse(await shareCards("ana", { kind: "activity", id: "991", period: "month" }, today)).cards;
+    const { options, start } = shared.shareOptions(c);
+    const val = (l: string) => options.find((o) => o.label === l)?.value;
+    assert.deepEqual([val("Highest heart rate"), val("Training load"), val("Body Battery"), val("Main benefit"), val("Endurance effect"), val("Zone 1, warm-up"), val("Zone 4, threshold")], ["152", "22", "−4", "Aerobic base", "1.6 / 5", "22:36", undefined]);
+    assert.ok(options.length >= 20, `${options.length} options`);
+    assert.equal(new Set(options.map((o) => o.label)).size, options.length, "no number is offered twice");
+    assert.deepEqual(start, ["hero", "s0"]);
+    const heads = shared.groupedOptions(options).map((g) => g.title);
+    assert.equal(new Set(heads).size, heads.length);
+    const nums = options.filter((o) => /^s\d/.test(o.key)).slice(0, shared.MAX_STATS);
+    assert.equal(shared.statsTicked(["hero", "zones", ...nums.map((o) => o.key)]), 6);
+    for (const template of Object.keys(shared.SHARE_TEMPLATES) as (keyof typeof shared.SHARE_TEMPLATES)[])
+      for (const format of Object.keys(shared.SHARE_FORMATS) as (keyof typeof shared.SHARE_FORMATS)[]) {
+        const l = shared.layoutShareCard(c, { ...shared.DEFAULT_DESIGN, template, format, show: ["hero", "zones", ...nums.map((o) => o.key)] });
+        const text = l.nodes.flatMap((n) => (n.t === "text" ? [n.text] : []));
+        for (const n of nums) assert.ok(text.includes(n.value), `${template} ${format} leaves out ${n.label}`);
+        for (const n of l.nodes) if (n.t === "text") assert.ok(n.y <= l.h && n.y > 0, `${template} ${format} ${n.text}`);
+      }
+  }
   // The newest workout or activity is one tap from a picture, and older ones can be picked.
   {
     const got = await shareCards("ana", { kind: "latest", id: null, period: "month" }, today);

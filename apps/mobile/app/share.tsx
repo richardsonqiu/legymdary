@@ -21,6 +21,9 @@ import {
   newImage,
   newText,
   shareOptions,
+  statsTicked,
+  groupedOptions,
+  MAX_STATS,
   snapTilt,
   type Place,
   type Places,
@@ -370,31 +373,43 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
                 ))}
               </Strip>
             ) : null}
-            <View>
-              {options.map((o) => {
-                const on = show.includes(o.key);
-                const full = !on && o.key[0] === "s" && show.filter((x) => x[0] === "s").length >= 6;
-                return (
-                  <Pressable
-                    key={o.key}
-                    accessibilityRole="checkbox"
-                    accessibilityLabel={`${o.label}, ${o.value}`}
-                    accessibilityState={{ checked: on, disabled: full }}
-                    disabled={full}
-                    onPress={() => set({ show: on ? show.filter((x) => x !== o.key) : [...show, o.key] })}
-                    style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: t.border, opacity: full ? 0.4 : 1 }}
-                  >
-                    <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: on ? 0 : 2, borderColor: t.controlBorder, backgroundColor: on ? t.accent : "transparent", alignItems: "center", justifyContent: "center" }}>{on ? <Icon name="check" size={16} color={t.onAccent} /> : null}</View>
-                    <Text numberOfLines={1} style={{ flexShrink: 0, maxWidth: "50%", fontSize: 14, fontWeight: "500" }}>
-                      {o.label}
-                    </Text>
-                    <Text numberOfLines={1} style={{ flex: 1, textAlign: "right", fontSize: 14, color: t.muted2 }}>
-                      {o.value}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            {options.length > MAX_STATS ? (
+              <Text tone="muted" accessibilityLiveRegion="polite" style={{ fontSize: 14 }}>
+                {`${statsTicked(show)} of ${MAX_STATS} ${statsTicked(show) >= MAX_STATS ? "numbers. Untick one to add another." : "numbers picked, next to the big one."}`}
+              </Text>
+            ) : null}
+            {groupedOptions(options).map((g) => (
+              <View key={g.title ?? ""}>
+                {g.title ? (
+                  <Text variant="caption" accessibilityRole="header" style={{ fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5, color: t.muted2 }}>
+                    {g.title}
+                  </Text>
+                ) : null}
+                {g.options.map((o) => {
+                  const on = show.includes(o.key);
+                  const full = !on && o.key[0] === "s" && statsTicked(show) >= MAX_STATS;
+                  return (
+                    <Pressable
+                      key={o.key}
+                      accessibilityRole="checkbox"
+                      accessibilityLabel={`${o.label}, ${o.value}`}
+                      accessibilityState={{ checked: on, disabled: full }}
+                      disabled={full}
+                      onPress={() => set({ show: on ? show.filter((x) => x !== o.key) : [...show, o.key] })}
+                      style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: t.border, opacity: full ? 0.4 : 1 }}
+                    >
+                      <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: on ? 0 : 2, borderColor: t.controlBorder, backgroundColor: on ? t.accent : "transparent", alignItems: "center", justifyContent: "center" }}>{on ? <Icon name="check" size={16} color={t.onAccent} /> : null}</View>
+                      <Text numberOfLines={1} style={{ flexShrink: 0, maxWidth: "50%", fontSize: 14, fontWeight: "500" }}>
+                        {o.label}
+                      </Text>
+                      <Text numberOfLines={1} style={{ flex: 1, textAlign: "right", fontSize: 14, color: t.muted2 }}>
+                        {o.value}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
             {options.length ? null : (
               <Text tone="muted" style={{ fontSize: 14 }}>
                 This picture has no numbers. Add your own text instead.

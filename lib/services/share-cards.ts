@@ -1,7 +1,8 @@
-import { badgeById, challengeFor, isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, sportOf, type ShareCard, type ShareCardsResponse, type Shareable } from "@legymdary/shared";
+import { badgeById, estimate1RM, challengeFor, isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, sportOf, type ShareCard, type ShareCardsResponse, type Shareable } from "@legymdary/shared";
 import { and, asc, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { garminActivities, profiles, sets, workoutExercises, workouts } from "@/db/schema";
+import { garminActivities, garminDaily, profiles, sets, workoutExercises, workouts } from "@/db/schema";
+import { getActivityView, ZONES, type ActivityView } from "@/lib/garmin/activity";
 import { consistencyDaysFor, getMealNames, prsFor } from "@/lib/queries";
 import { buildRecap, recapRange, type Recap, type RecapPeriod } from "@/lib/recap";
 import { card, hm, shortDay } from "@/lib/recap-extras";
@@ -23,7 +24,7 @@ export async function shareCards(userId: string, q: { kind: string; id: string |
     q = { ...q, kind: recent[0].kind, id: recent[0].id };
   }
   const [cards, [p]] = await Promise.all([
-    q.kind === "streaks" ? weekCards(userId, today) : q.kind === "badge" ? badgeCards(userId, q.id ?? "", today) : q.kind === "recap" ? recapShareCards(userId, q.period, today) : q.kind === "workout" ? workoutCards(userId, Number(q.id), today) : q.kind === "activity" ? activityCards(userId, q.id ?? "") : q.kind === "invite" ? inviteCards(userId) : null,
+    q.kind === "streaks" ? weekCards(userId, today) : q.kind === "badge" ? badgeCards(userId, q.id ?? "", today) : q.kind === "recap" ? recapShareCards(userId, q.period, today) : q.kind === "workout" ? workoutCards(userId, Number(q.id), today) : q.kind === "activity" ? activityCards(userId, q.id ?? "", today) : q.kind === "invite" ? inviteCards(userId) : null,
     db.select({ handle: profiles.handle }).from(profiles).where(eq(profiles.userId, userId)).limit(1),
   ]);
   if (!cards) throw new UserError("Nothing to share here.");
@@ -187,6 +188,107 @@ async function weekCards(userId: string, today: string): Promise<ShareCard[]> {
   return hits("move") || hits("food") ? real : [await clubCard(userId, today), ...real];
 }
 
+type More = NonNullable<ShareCard["more"]>;
+const one = (n: number) => `${Math.round(n * 10) / 10}`;
+const clock = (sec: number) => {
+  const s = Math.round(sec);
+  const [h, m] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60)];
+  return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
+};
+/** Rows under one heading, without what was not measured. */
+const group = (title: string, rows: [number | string | null | undefined, (v: never) => string, string][]): More => rows.flatMap(([v, f, label]) => (v == null || v === "" || v === 0 ? [] : [{ value: f(v as never), label, group: title }]));
+
+/** Everything the watch measured, to pick from. Labels are short: they go under the number in the picture. */
+function watchStats(a: ActivityView): More {
+  const zones = a.zonesSec.map((z) => z ?? 0);
+  const total = zones.reduce((n, z) => n + z, 0);
+  const text = (v: string) => v;
+  const unit = (u: string, f: (n: number) => string = nf) => (n: number) => `${f(n)} ${u}`;
+  const reps = a.sets.reduce((n, s) => n + (s.reps ?? 0), 0);
+  const top = Math.max(0, ...a.sets.map((s) => s.maxWeightKg ?? 0));
+  return [
+    ...group("Time and place", [
+      [a.durationSec, clock, "time"],
+      [a.movingSec && a.durationSec && a.movingSec < a.durationSec - 30 ? a.movingSec : null, clock, "moving time"],
+      [a.startLocal?.slice(11, 16), text, "start"],
+      [a.location, text, "place"],
+    ]),
+    ...group("Distance and speed", [
+      [a.distanceKm, unit("km", (n) => `${Math.round(n * 100) / 100}`), "distance"],
+      [a.paceMinPerKm && Number.isFinite(a.paceMinPerKm) ? a.paceMinPerKm * 60 : null, clock, "min per km"],
+      [a.speedKmh, unit("km/h", one), "average speed"],
+      [a.maxSpeedKmh, unit("km/h", one), "top speed"],
+      [a.elevationGain, unit("m"), "climbed"],
+      [a.elevationLoss, unit("m"), "descended"],
+    ]),
+    ...group("Heart", [
+      [a.avgHr, nf, "average heart rate"],
+      [a.maxHr, nf, "highest heart rate"],
+      [a.minHr, nf, "lowest heart rate"],
+      ...ZONES.map((z, i): [number | null, (n: number) => string, string] => [zones[i] >= 30 ? zones[i] : null, clock, `zone ${z.n}, ${z.name.toLowerCase()}`]),
+      [total && zones[3] + zones[4] >= 30 ? Math.round(((zones[3] + zones[4]) / total) * 100) : null, (n: number) => `${n}%`, "in hard zones"],
+    ]),
+    ...group("Effort", [
+      [a.calories, nf, "kcal"],
+      [a.calories && a.durationSec && a.durationSec >= 300 ? a.calories / (a.durationSec / 60) : null, one, "kcal a minute"],
+      [a.load, nf, "training load"],
+      [a.aerobicTE, unit("/ 5", one), "endurance effect"],
+      [a.anaerobicTE, unit("/ 5", one), "power effect"],
+      [a.teLabel ? cap(a.teLabel.toLowerCase()) : null, text, "main benefit"],
+      [(a.intensityModerate ?? 0) + (a.intensityVigorous ?? 0), nf, "intensity minutes"],
+      [a.intensityVigorous, nf, "vigorous minutes"],
+      [a.bodyBatteryImpact, (n: number) => `${n > 0 ? "+" : "−"}${nf(Math.abs(n))}`, "Body Battery"],
+      [a.sweatMl, unit("ml"), "sweat (estimate)"],
+      [a.vo2max, nf, "VO2 max"],
+    ]),
+    ...group("Technique", [
+      [a.cadenceAvg, nf, a.cadenceUnit === "steps/min" ? "steps a minute" : a.cadenceUnit === "strokes/min" ? "strokes a minute" : "pedal turns a minute"],
+      [a.powerAvg, unit("W"), "average power"],
+      [a.powerMax, unit("W"), "highest power"],
+      [a.strideCm, unit("cm"), "stride length"],
+      [a.groundContactMs, unit("ms"), "ground contact"],
+      [a.verticalOscCm, unit("cm", one), "bounce"],
+      [a.tempMax, unit("°C"), "warmest"],
+    ]),
+    ...group("Counted by your watch", [
+      [reps, nf, "reps counted"],
+      [top, unit("kg", kg), "heaviest counted"],
+    ]),
+  ];
+}
+
+const zoneBars = (a: ActivityView | null): Pick<ShareCard, "moreBars"> =>
+  a && a.zonesSec.some((z) => (z ?? 0) >= 60) ? { moreBars: { label: "Minutes in each heart-rate zone", bars: a.zonesSec.map((z, i) => ({ label: `Z${i + 1}`, value: Math.round((z ?? 0) / 60) })) } } : {};
+
+/** How the day and the week around a workout went. */
+async function aroundStats(userId: string, date: string, today: string): Promise<More> {
+  const [[d], h] = await Promise.all([db.select().from(garminDaily).where(and(eq(garminDaily.userId, userId), eq(garminDaily.date, date))).limit(1), weekHistory(userId, today)]);
+  const week = h.weeks.find((w, i) => w.from <= date && (h.weeks[i + 1]?.from ?? "9999") > date);
+  const run = moveRun(h);
+  return [
+    ...group("That day", [
+      [d?.steps, nf, "steps that day"],
+      [d?.activeKcal, nf, "active kcal that day"],
+      [d?.sleepSeconds ? d.sleepSeconds / 60 : null, hm, "sleep the night before"],
+      [d?.sleepScore, nf, "sleep score"],
+      [d?.restingHr, nf, "resting heart rate"],
+      [d?.hrvLastNight, (n: number) => `${nf(n)} ms`, "HRV"],
+    ]),
+    ...group("My week", [
+      [week?.done.move, (n: number) => `${nf(n)} of ${h.goals.move}`, "active days that week"],
+      [week?.points, nf, "points that week"],
+      [run.current >= 2 ? run.current : null, nf, "goal weeks in a row"],
+      [h.weeks.filter((w) => w.hit.move).length, nf, "goal weeks in all"],
+    ]),
+  ];
+}
+
+/** `more` without what the picture already starts with. */
+const beyond = (stats: { value: string; label: string }[], more: More) => {
+  const seen = new Set(stats.map((s) => s.label));
+  return more.filter((m) => !seen.has(m.label) && seen.add(m.label));
+};
+
 async function workoutCards(userId: string, id: number, today: string): Promise<ShareCard[] | null> {
   if (!Number.isInteger(id)) return null;
   const w = await db.query.workouts.findFirst({
@@ -194,10 +296,11 @@ async function workoutCards(userId: string, id: number, today: string): Promise<
     with: { workoutExercises: { orderBy: (f, ops) => ops.asc(f.position), with: { exercise: true, sets: { orderBy: (f) => asc(f.position) } } } },
   });
   if (!w) return null;
-  const [[act], prs, history] = await Promise.all([
+  const [[act], view, prs, around] = await Promise.all([
     w.garminActivityId ? db.select().from(garminActivities).where(and(eq(garminActivities.userId, userId), eq(garminActivities.activityId, w.garminActivityId))).limit(1) : [],
+    w.garminActivityId ? getActivityView(userId, w.garminActivityId) : null,
     prsFor(userId),
-    weekHistory(userId, today),
+    aroundStats(userId, w.date, today),
   ]);
   const ex = w.workoutExercises.flatMap((we) => {
     const s = we.sets.filter((x) => !x.isWarmup);
@@ -219,26 +322,38 @@ async function workoutCards(userId: string, id: number, today: string): Promise<
   const eyebrow = longDay(w.date);
   const reps = w.workoutExercises.reduce((n, we) => n + we.sets.reduce((m, x) => m + (x.isWarmup ? 0 : x.reps), 0), 0);
   const heavy = w.workoutExercises.flatMap((we) => we.sets.filter((x) => !x.isWarmup && x.weight > 0).map((x) => ({ name: we.exercise.name, weight: x.weight }))).sort((a, b) => b.weight - a.weight)[0];
-  const now = history.weeks[history.weeks.length - 1];
-  const more = [
-    { value: nf(ex.length), label: ex.length === 1 ? "exercise" : "exercises" },
-    { value: nf(reps), label: "reps" },
-    ...(heavy ? [{ value: `${kg(heavy.weight)} kg`, label: `heaviest, ${heavy.name}` }] : []),
-    ...(act?.avgHr ? [{ value: nf(act.avgHr), label: "average heart rate" }] : []),
-    ...(w.date >= now.from ? [{ value: nf(now.done.move), label: `active days this week, goal ${history.goals.move}` }] : []),
-  ];
+  const muscles = [...new Map(w.workoutExercises.map((we) => [we.exercise.muscleGroup, 0])).keys()];
+  const most = [...ex].sort((a, b) => b.volume - a.volume)[0];
+  const strongest = w.workoutExercises.flatMap((we) => we.sets.filter((x) => !x.isWarmup && x.weight > 0 && x.reps > 0).map((x) => ({ name: we.exercise.name, e1rm: estimate1RM(x.weight, x.reps) }))).sort((a, b) => b.e1rm - a.e1rm)[0];
+  const kilos = (n: number) => `${kg(n)} kg`;
+  const more = beyond(stats, [
+    ...group("Lifting", [
+      [ex.length, nf, ex.length === 1 ? "exercise" : "exercises"],
+      [reps, nf, "reps"],
+      [heavy?.weight, kilos, `heaviest, ${heavy?.name}`],
+      [strongest?.e1rm, (n: number) => kilos(Math.round(n)), `1RM (estimate), ${strongest?.name}`],
+      [ex.length > 1 ? most.volume : null, (n: number) => `${nf(n)} kg`, `on ${most.name}`],
+      [reps && volume ? volume / reps : null, (n: number) => `${one(n)} kg`, "average a rep"],
+      [minutes && volume ? volume / minutes : null, (n: number) => `${nf(n)} kg`, "lifted a minute"],
+      [muscles.length, nf, muscles.length === 1 ? "muscle group" : "muscle groups"],
+      [prs.filter((p) => p.date === w.date && ex.some((e) => e.id === p.exerciseId)).length, nf, "personal records"],
+    ]),
+    ...(view ? watchStats(view) : []),
+    ...around,
+  ]);
   // What you logged are sets, so strength, unless the watch says something else.
   const seen = act ? sportOf(act.type, act.name) : "other";
   const sport = seen === "other" || seen === "cardio" ? "strength" : seen;
-  const out = [volume > 0 ? card({ id: "volume", sport, palette: "carbon", eyebrow, title: w.name, hero: { value: nf(volume), unit: "kg", label: `${w.name}: total lifted` }, stats, list, more }) : card({ id: "volume", sport, palette: "carbon", eyebrow, title: w.name, stats, list, more })];
+  const out = [volume > 0 ? card({ id: "volume", sport, palette: "carbon", eyebrow, title: w.name, hero: { value: nf(volume), unit: "kg", label: `${w.name}: total lifted` }, stats, list, more, ...zoneBars(view) }) : card({ id: "volume", sport, palette: "carbon", eyebrow, title: w.name, stats, list, more, ...zoneBars(view) })];
   const pr = prs.filter((p) => p.date === w.date && ex.some((e) => e.id === p.exerciseId)).sort((a, b) => b.e1rm - a.e1rm)[0];
-  if (pr) out.push(card({ id: "pr", sport, palette: "sun", eyebrow: "New personal record", title: pr.exerciseName, hero: pr.weight > 0 ? { value: kg(pr.weight), unit: `kg × ${pr.reps}`, label: pr.exerciseName } : { value: `${pr.reps}`, unit: "reps", label: pr.exerciseName }, stats, line: `Set on ${eyebrow}.` }));
+  if (pr) out.push(card({ id: "pr", sport, palette: "sun", eyebrow: "New personal record", title: pr.exerciseName, hero: pr.weight > 0 ? { value: kg(pr.weight), unit: `kg × ${pr.reps}`, label: pr.exerciseName } : { value: `${pr.reps}`, unit: "reps", label: pr.exerciseName }, stats, more, line: `Set on ${eyebrow}.` }));
   return out;
 }
 
-async function activityCards(userId: string, id: string): Promise<ShareCard[] | null> {
+async function activityCards(userId: string, id: string, today: string): Promise<ShareCard[] | null> {
   const [a] = await db.select().from(garminActivities).where(and(eq(garminActivities.userId, userId), eq(garminActivities.activityId, id))).limit(1);
   if (!a) return null;
+  const [view, around] = await Promise.all([getActivityView(userId, id), aroundStats(userId, a.date, today)]);
   const min = (a.durationSec ?? 0) / 60;
   const km = (a.distanceM ?? 0) / 1000;
   const foot = /run|walk|hik/i.test(a.type ?? "");
@@ -250,8 +365,9 @@ async function activityCards(userId: string, id: string): Promise<ShareCard[] | 
   ];
   const eyebrow = `${cap(a.type ?? "Workout")} · ${shortDay(a.date)}`;
   const hero = km >= 0.5 ? { value: `${Math.round(km * 100) / 100}`, unit: "km", label: a.name } : min ? { value: hm(min), unit: "", label: a.name } : null;
-  const more = [...(a.avgHr ? [{ value: nf(a.avgHr), label: "average heart rate" }] : []), ...(a.startTimeLocal ? [{ value: a.startTimeLocal.slice(11, 16), label: "start" }] : [])];
-  return [card({ id: "main", sport: sportOf(a.type, a.name), palette: foot ? "flame" : "carbon", eyebrow, title: a.name, hero, stats: km >= 0.5 ? [...time, ...rest] : rest, more })];
+  const stats = km >= 0.5 ? [...time, ...rest] : rest;
+  const more = beyond(stats, [...(view ? watchStats(view) : []), ...around]);
+  return [card({ id: "main", sport: sportOf(a.type, a.name), palette: foot ? "flame" : "carbon", eyebrow, title: a.name, hero, stats, more, ...zoneBars(view) })];
 }
 
 async function recapShareCards(userId: string, period: RecapPeriod, today: string): Promise<ShareCard[] | null> {

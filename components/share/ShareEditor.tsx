@@ -22,6 +22,9 @@ import {
   newImage,
   newText,
   shareOptions,
+  statsTicked,
+  groupedOptions,
+  MAX_STATS,
   snapTilt,
   type Place,
   type Places,
@@ -285,7 +288,7 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
         <h1 className="text-xl font-semibold tracking-tight">Share</h1>
         <div className="flex gap-1 rounded-full bg-zinc-800/60 p-1" role="group" aria-label="Size">
           {(Object.keys(SHARE_FORMATS) as ShareFormat[]).map((k) => (
-            <button key={k} type="button" aria-pressed={design.format === k} onClick={() => set({ format: k })} className={cn("press h-8 rounded-full px-3 text-xs font-medium", design.format === k ? "bg-citron text-carbon" : "text-zinc-400")}>
+            <button key={k} type="button" aria-pressed={design.format === k} onClick={() => set({ format: k })} className={cn("press h-8 whitespace-nowrap rounded-full px-2.5 text-xs font-medium sm:px-3", design.format === k ? "bg-citron text-carbon" : "text-zinc-400")}>
               {SHARE_FORMATS[k].label}
             </button>
           ))}
@@ -396,22 +399,35 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
                   options={cards.map((c) => ({ value: c.id, label: c.title, hint: c.eyebrow }))}
                 />
               )}
-              <ul className="divide-y divide-zinc-800/70">
-                {options.map((o) => {
-                  const on = show.includes(o.key);
-                  const full = !on && o.key[0] === "s" && show.filter((k) => k[0] === "s").length >= 6;
-                  return (
-                    <li key={o.key}>
-                      <label className={cn("flex min-h-12 cursor-pointer items-center gap-3 py-1.5", full && "opacity-40")}>
-                        <input type="checkbox" className="peer sr-only" checked={on} disabled={full} onChange={() => set({ show: on ? show.filter((k) => k !== o.key) : [...show, o.key] })} />
-                        <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-teal-300", on ? "border-transparent bg-citron text-carbon" : "border-zinc-600")}>{on && <CheckIcon className="h-4 w-4" strokeWidth={3} />}</span>
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium">{o.label}</span>
-                        <span className="max-w-[55%] shrink-0 truncate text-right text-sm tabular-nums text-zinc-500">{o.value}</span>
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
+              {options.length > MAX_STATS && (
+                <p className="sticky -top-4 z-10 -mx-4 bg-zinc-950 px-4 py-2 text-sm text-zinc-400 md:mx-0 md:px-0" aria-live="polite">
+                  <span className="font-semibold tabular-nums text-zinc-100">
+                    {statsTicked(show)} of {MAX_STATS}
+                  </span>{" "}
+                  {statsTicked(show) >= MAX_STATS ? "numbers. Untick one to add another." : "numbers picked, next to the big one."}
+                </p>
+              )}
+              {groupedOptions(options).map((g) => (
+                <section key={g.title ?? ""}>
+                  {g.title && <h2 className="mt-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">{g.title}</h2>}
+                  <ul className="divide-y divide-zinc-800/70">
+                    {g.options.map((o) => {
+                      const on = show.includes(o.key);
+                      const full = !on && o.key[0] === "s" && statsTicked(show) >= MAX_STATS;
+                      return (
+                        <li key={o.key}>
+                          <label className={cn("relative flex min-h-12 cursor-pointer items-center gap-3 py-1.5", full && "opacity-40")}>
+                            <input type="checkbox" className="peer sr-only" checked={on} disabled={full} onChange={() => set({ show: on ? show.filter((k) => k !== o.key) : [...show, o.key] })} />
+                            <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-teal-300", on ? "border-transparent bg-citron text-carbon" : "border-zinc-600")}>{on && <CheckIcon className="h-4 w-4" strokeWidth={3} />}</span>
+                            <span className="min-w-0 flex-1 truncate text-sm font-medium">{o.label}</span>
+                            <span className="max-w-[55%] shrink-0 truncate text-right text-sm tabular-nums text-zinc-500">{o.value}</span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
               {!options.length && <p className="text-sm text-zinc-500">This picture has no numbers. Add your own text instead.</p>}
             </div>
           )}
