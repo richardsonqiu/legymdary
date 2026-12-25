@@ -5,7 +5,6 @@ import {
   MAX_IMAGES,
   SHARE_FORMATS,
   SHARE_PALETTES,
-  SHARE_PRESETS,
   SHARE_TYPES,
   TEXT_COLORS,
   TEXT_SIZE,
@@ -13,6 +12,12 @@ import {
   designFor,
   formatShort,
   layoutShareCard,
+  lookOf,
+  presetsFor,
+  sportFor,
+  SPORTS,
+  SPORT_KEYS,
+  type SharePreset,
   newImage,
   newText,
   shareOptions,
@@ -121,15 +126,13 @@ async function redraw(a: ImagePicker.ImagePickerAsset, max: number): Promise<Pho
 const GAP = 12;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** A design's own look, with the card's colours where it doesn't bring any. */
-const lookOf = (i: number, card: ShareCard) => ({ ...SHARE_PRESETS[i].set, palette: SHARE_PRESETS[i].set.palette ?? designFor(card).palette });
 type Look = ReturnType<typeof lookOf>;
 /** Everything that stays when you swipe to another design. */
 type Kept = Omit<ShareDesign, keyof Look>;
 
 /** A design next to the open one: the same words and pictures, placed its own way. */
-const Side = memo(function Side({ i, card, kept, places, uri, files, width }: { i: number; card: ShareCard; kept: Kept; places?: Places; uri: string | null; files: Record<string, string>; width: number }) {
-  const layout = useMemo(() => layoutShareCard(card, arrange(card, { ...kept, ...lookOf(i, card) }, places)), [card, kept, i, places]);
+const Side = memo(function Side({ preset, card, kept, places, uri, files, width }: { preset: SharePreset; card: ShareCard; kept: Kept; places?: Places; uri: string | null; files: Record<string, string>; width: number }) {
+  const layout = useMemo(() => layoutShareCard(card, arrange(card, { ...kept, ...lookOf(preset, card) }, places)), [card, kept, preset, places]);
   return <ShareSvg layout={layout} uri={uri} images={files} width={width} />;
 });
 
@@ -156,9 +159,11 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
   const made = useRef(0);
   const set = (d: Partial<Kept>) => setKept((v) => ({ ...v, ...d }));
   const setText = (id: string, d: Partial<ShareText>) => setKept((v) => ({ ...v, texts: v.texts.map((x) => (x.id === id ? { ...x, ...d } : x)) }));
-  const here = SHARE_PRESETS[at].key;
+  const presets = useMemo(() => presetsFor(cards[0], kept.sport), [cards, kept.sport]);
+  const sport = sportFor(card, kept.sport);
+  const here = presets[at].key;
   const places = placed[here];
-  const design: ShareDesign = useMemo(() => arrange(card, { ...kept, ...lookOf(at, card), ...tweak }, places), [kept, at, card, tweak, places]);
+  const design: ShareDesign = useMemo(() => arrange(card, { ...kept, ...lookOf(presets[at], card), ...tweak }, places), [kept, presets, at, card, tweak, places]);
   const layout = useMemo(() => layoutShareCard(card, design), [card, design]);
   const { options, start } = shareOptions(card);
   const show = kept.show ?? start;
@@ -185,7 +190,7 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
   const step = width + GAP;
   const go = (i: number, animated = true) => rail.current?.scrollTo({ x: i * step, animated });
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const i = clamp(Math.round(e.nativeEvent.contentOffset.x / step), 0, SHARE_PRESETS.length - 1);
+    const i = clamp(Math.round(e.nativeEvent.contentOffset.x / step), 0, presets.length - 1);
     if (i === at) return;
     setAt(i);
     setTweak({});
@@ -207,7 +212,7 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
         const p = await redraw(a, 2000);
         setPhoto(p);
         set({ photo: { w: p.w, h: p.h }, zoom: 1, panX: 0, panY: 0 });
-        if (!photo && at === 0) go(SHARE_PRESETS.findIndex((x) => x.key === "photo"));
+        if (!photo && here === "bands") go(presets.findIndex((x) => x.key === "photo"));
       },
       "Couldn't open that photo",
     );
@@ -283,7 +288,7 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
       <ScrollView
         ref={rail}
         horizontal
-        accessibilityLabel={`Designs. ${SHARE_PRESETS[at].label}, ${at + 1} of ${SHARE_PRESETS.length}`}
+        accessibilityLabel={`Designs. ${presets[at].label}, ${at + 1} of ${presets.length}`}
         showsHorizontalScrollIndicator={false}
         scrollEnabled={!held && !active && !(photo && tab === "images")}
         snapToInterval={step}
@@ -293,7 +298,7 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
         style={{ flexGrow: 0, height }}
         contentContainerStyle={{ gap: GAP, paddingHorizontal: (screen.width - width) / 2 }}
       >
-        {SHARE_PRESETS.map((p, i) => {
+        {presets.map((p, i) => {
           const here = i === at;
           const near = Math.abs(i - at) <= 1;
           return (
@@ -304,9 +309,9 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
               accessibilityLabel={`${p.label} design`}
               disabled={here}
               onPress={() => go(i)}
-              style={{ width, height, borderRadius: 16, overflow: "hidden", opacity: here ? 1 : 0.45, backgroundColor: SHARE_PALETTES[lookOf(i, card).palette].bg }}
+              style={{ width, height, borderRadius: 16, overflow: "hidden", opacity: here ? 1 : 0.45, backgroundColor: SHARE_PALETTES[lookOf(p, card).palette].bg }}
             >
-              {here ? <ShareSvg svgRef={svg} layout={layout} uri={photo?.uri ?? null} images={files} width={width} /> : near ? <Side i={i} card={card} kept={kept} places={placed[p.key]} uri={photo?.uri ?? null} files={files} width={width} /> : null}
+              {here ? <ShareSvg svgRef={svg} layout={layout} uri={photo?.uri ?? null} images={files} width={width} /> : near ? <Side preset={p} card={card} kept={kept} places={placed[p.key]} uri={photo?.uri ?? null} files={files} width={width} /> : null}
               {here ? (
                 <StickerLayer
                   layout={layout}
@@ -320,7 +325,7 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
                   }}
                   onPlace={place}
                   onBackground={set}
-                  onSwipe={(by) => go(clamp(at + by, 0, SHARE_PRESETS.length - 1))}
+                  onSwipe={(by) => go(clamp(at + by, 0, presets.length - 1))}
                   onHold={setHeld}
                 />
               ) : null}
@@ -329,9 +334,9 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
         })}
       </ScrollView>
       <Text style={{ textAlign: "center", fontSize: 14, fontWeight: "500", paddingVertical: 8 }}>
-        {SHARE_PRESETS[at].label}{" "}
+        {presets[at].label}{" "}
         <Text style={{ fontSize: 14, color: t.muted2 }}>
-          {at + 1} of {SHARE_PRESETS.length}
+          {at + 1} of {presets.length}
         </Text>
       </Text>
       <View style={{ paddingHorizontal: 16 }}>
@@ -447,11 +452,24 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
           )
         ) : tab === "style" ? (
           <>
+            {design.template === "sport" ? (
+              <Strip>
+                <Chip on={design.sportColors} onPress={() => setTweak({ ...tweak, sportColors: true })}>
+                  Sport colours
+                </Chip>
+                {/* The one in use first, so it is in view. */}
+                {[sport, ...SPORT_KEYS.filter((x) => x !== sport)].map((x) => (
+                  <Chip key={x} on={x === sport} onPress={() => set({ sport: x })}>
+                    {SPORTS[x].label}
+                  </Chip>
+                ))}
+              </Strip>
+            ) : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 10 }}>
               {keys(SHARE_PALETTES).map((x: SharePalette) => {
-                const on = design.palette === x;
+                const on = !design.sportColors && design.palette === x;
                 return (
-                  <Pressable key={x} accessibilityRole="button" accessibilityLabel={SHARE_PALETTES[x].label} accessibilityState={{ selected: on }} onPress={() => setTweak({ ...tweak, palette: x })} style={{ width: "16.66%", alignItems: "center" }}>
+                  <Pressable key={x} accessibilityRole="button" accessibilityLabel={SHARE_PALETTES[x].label} accessibilityState={{ selected: on }} onPress={() => setTweak({ ...tweak, palette: x, sportColors: false })} style={{ width: "16.66%", alignItems: "center" }}>
                     <View style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", borderWidth: on ? 3 : 1, borderColor: on ? t.accent : t.controlBorder, backgroundColor: SHARE_PALETTES[x].bg }}>
                       <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: SHARE_PALETTES[x].accent }} />
                     </View>

@@ -1,4 +1,4 @@
-import { badgeById, challengeFor, isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, type ShareCard, type ShareCardsResponse, type Shareable } from "@legymdary/shared";
+import { badgeById, challengeFor, isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, sportOf, type ShareCard, type ShareCardsResponse, type Shareable } from "@legymdary/shared";
 import { and, asc, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { garminActivities, profiles, sets, workoutExercises, workouts } from "@/db/schema";
@@ -227,9 +227,12 @@ async function workoutCards(userId: string, id: number, today: string): Promise<
     ...(act?.avgHr ? [{ value: nf(act.avgHr), label: "average heart rate" }] : []),
     ...(w.date >= now.from ? [{ value: nf(now.done.move), label: `active days this week, goal ${history.goals.move}` }] : []),
   ];
-  const out = [volume > 0 ? card({ id: "volume", palette: "carbon", eyebrow, title: w.name, hero: { value: nf(volume), unit: "kg", label: `${w.name}: total lifted` }, stats, list, more }) : card({ id: "volume", palette: "carbon", eyebrow, title: w.name, stats, list, more })];
+  // What you logged are sets, so strength, unless the watch says something else.
+  const seen = act ? sportOf(act.type, act.name) : "other";
+  const sport = seen === "other" || seen === "cardio" ? "strength" : seen;
+  const out = [volume > 0 ? card({ id: "volume", sport, palette: "carbon", eyebrow, title: w.name, hero: { value: nf(volume), unit: "kg", label: `${w.name}: total lifted` }, stats, list, more }) : card({ id: "volume", sport, palette: "carbon", eyebrow, title: w.name, stats, list, more })];
   const pr = prs.filter((p) => p.date === w.date && ex.some((e) => e.id === p.exerciseId)).sort((a, b) => b.e1rm - a.e1rm)[0];
-  if (pr) out.push(card({ id: "pr", palette: "sun", eyebrow: "New personal record", title: pr.exerciseName, hero: pr.weight > 0 ? { value: kg(pr.weight), unit: `kg × ${pr.reps}`, label: pr.exerciseName } : { value: `${pr.reps}`, unit: "reps", label: pr.exerciseName }, stats, line: `Set on ${eyebrow}.` }));
+  if (pr) out.push(card({ id: "pr", sport, palette: "sun", eyebrow: "New personal record", title: pr.exerciseName, hero: pr.weight > 0 ? { value: kg(pr.weight), unit: `kg × ${pr.reps}`, label: pr.exerciseName } : { value: `${pr.reps}`, unit: "reps", label: pr.exerciseName }, stats, line: `Set on ${eyebrow}.` }));
   return out;
 }
 
@@ -248,7 +251,7 @@ async function activityCards(userId: string, id: string): Promise<ShareCard[] | 
   const eyebrow = `${cap(a.type ?? "Workout")} · ${shortDay(a.date)}`;
   const hero = km >= 0.5 ? { value: `${Math.round(km * 100) / 100}`, unit: "km", label: a.name } : min ? { value: hm(min), unit: "", label: a.name } : null;
   const more = [...(a.avgHr ? [{ value: nf(a.avgHr), label: "average heart rate" }] : []), ...(a.startTimeLocal ? [{ value: a.startTimeLocal.slice(11, 16), label: "start" }] : [])];
-  return [card({ id: "main", palette: foot ? "flame" : "carbon", eyebrow, title: a.name, hero, stats: km >= 0.5 ? [...time, ...rest] : rest, more })];
+  return [card({ id: "main", sport: sportOf(a.type, a.name), palette: foot ? "flame" : "carbon", eyebrow, title: a.name, hero, stats: km >= 0.5 ? [...time, ...rest] : rest, more })];
 }
 
 async function recapShareCards(userId: string, period: RecapPeriod, today: string): Promise<ShareCard[] | null> {

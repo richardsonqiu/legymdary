@@ -108,6 +108,9 @@ your phone at the gym. Every account gets its own private diary.
 - **Weekly goals** (`packages/shared/src/week.ts`): move, log food and stay on budget, each on a number of
   days you choose, so rest days cost nothing. One missed week in four keeps a run alive. A first choice counts
   at once; changes start on Monday.
+- **Sport designs**: a shared workout starts on a design drawn for its kind (a pool, a pickleball court, a running
+  track), with a medal for anything unknown. `packages/shared/src/share/sports.ts` holds each sport's words to match,
+  colours and drawing; the Style tab can switch sport or use another colour set.
 - **Share images**: up to six of your own images on a design, plus a background photo. Drag to move, pull a
   corner or pinch to resize, turn two fingers to tilt (`packages/shared/src/share/gesture.ts`). Each design keeps its
   own placement and first puts images where they cover the least (`arrange`). *Make a story* on Social, Home and after a

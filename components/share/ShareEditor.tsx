@@ -7,7 +7,6 @@ import {
   MAX_IMAGES,
   SHARE_FORMATS,
   SHARE_PALETTES,
-  SHARE_PRESETS,
   SHARE_TYPES,
   TEXT_COLORS,
   TEXT_SIZE,
@@ -15,6 +14,13 @@ import {
   designFor,
   formatShort,
   layoutShareCard,
+  lookOf,
+  presetsFor,
+  sportFor,
+  SPORTS,
+  SPORT_KEYS,
+  type SharePreset,
+  type SportKey,
   newImage,
   newText,
   shareOptions,
@@ -94,15 +100,13 @@ function Slider({ label, value, min, max, onChange }: { label: string; value: nu
   );
 }
 
-/** A design's own look, with the card's colours where it doesn't bring any. */
-const lookOf = (i: number, card: ShareCard) => ({ ...SHARE_PRESETS[i].set, palette: SHARE_PRESETS[i].set.palette ?? designFor(card).palette });
 type Look = ReturnType<typeof lookOf>;
 /** Everything that stays when you swipe to another design. */
 type Kept = Omit<ShareDesign, keyof Look>;
 
 /** A design next to the open one: the same words and pictures, placed its own way. */
-const Side = memo(function Side({ i, kept, places, ...p }: { i: number; kept: Kept; places?: Places; card: ShareCard; photo: Photo | null; pictures: Pictures; ready: boolean }) {
-  const design = useMemo(() => arrange(p.card, { ...kept, ...lookOf(i, p.card) }, places), [p.card, kept, i, places]);
+const Side = memo(function Side({ preset, kept, places, ...p }: { preset: SharePreset; kept: Kept; places?: Places; card: ShareCard; photo: Photo | null; pictures: Pictures; ready: boolean }) {
+  const design = useMemo(() => arrange(p.card, { ...kept, ...lookOf(preset, p.card) }, places), [p.card, kept, preset, places]);
   return <Preview {...p} design={design} width={360} className="block h-full w-full" />;
 });
 
@@ -128,9 +132,10 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
   const rail = useRef<HTMLDivElement>(null);
   const made = useRef(0);
   const set = (d: Partial<Kept>) => setKept((v) => ({ ...v, ...d }));
-  const here = SHARE_PRESETS[at].key;
+  const presets = useMemo(() => presetsFor(cards[0], kept.sport), [cards, kept.sport]);
+  const here = presets[at].key;
   const places = placed[here];
-  const design: ShareDesign = useMemo(() => arrange(card, { ...kept, ...lookOf(at, card), ...tweak }, places), [kept, at, card, tweak, places]);
+  const design: ShareDesign = useMemo(() => arrange(card, { ...kept, ...lookOf(presets[at], card), ...tweak }, places), [kept, presets, at, card, tweak, places]);
   const layout = useMemo(() => layoutShareCard(card, design), [card, design]);
   const f = SHARE_FORMATS[design.format];
   const { options, start } = shareOptions(card);
@@ -209,7 +214,7 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
       const p = await readPhoto(file);
       setPhoto(p);
       set({ photo: { w: p.w, h: p.h }, zoom: 1, panX: 0, panY: 0 });
-      if (!photo && at === 0) go(SHARE_PRESETS.findIndex((x) => x.key === "photo"));
+      if (!photo && here === "bands") go(presets.findIndex((x) => x.key === "photo"));
     } catch {
       setNote("That picture couldn't be opened. Try a JPG or PNG.");
     } finally {
@@ -302,12 +307,12 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
             e.preventDefault();
-            go(clamp(at + (e.key === "ArrowRight" ? 1 : -1), 0, SHARE_PRESETS.length - 1));
+            go(clamp(at + (e.key === "ArrowRight" ? 1 : -1), 0, presets.length - 1));
           }}
           className="no-scrollbar relative -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto py-1 outline-none [--ph:42dvh] [--pw:76vw] md:mx-0 md:[--ph:68dvh] md:[--pw:22rem]"
           style={{ ["--w" as string]: `min(calc(var(--ph) * ${f.w / f.h}), var(--pw))`, paddingInline: "calc((100% - var(--w)) / 2)" }}
         >
-          {SHARE_PRESETS.map((p, i) => {
+          {presets.map((p, i) => {
             const here = i === at;
             return (
               <div
@@ -319,12 +324,12 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
                 aria-label={p.label}
                 onClick={() => !here && go(i)}
                 className={cn("relative shrink-0 snap-center overflow-hidden rounded-2xl transition-[opacity,box-shadow]", here ? "shadow-[0_10px_28px_rgba(0,0,0,0.28)]" : "cursor-pointer opacity-45")}
-                style={{ width: "var(--w)", aspectRatio: `${f.w} / ${f.h}`, background: SHARE_PALETTES[lookOf(i, card).palette].bg }}
+                style={{ width: "var(--w)", aspectRatio: `${f.w} / ${f.h}`, background: SHARE_PALETTES[lookOf(p, card).palette].bg }}
               >
                 {here ? (
                   <Preview card={card} design={design} photo={photo} pictures={pictures} ready={ready} width={720} className="block h-full w-full" />
                 ) : (
-                  Math.abs(i - at) <= 2 && <Side i={i} kept={kept} places={placed[p.key]} card={card} photo={photo} pictures={pictures} ready={ready} />
+                  Math.abs(i - at) <= 2 && <Side preset={p} kept={kept} places={placed[p.key]} card={card} photo={photo} pictures={pictures} ready={ready} />
                 )}
                 {here && (
                   <StickerLayer
@@ -338,7 +343,7 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
                     }}
                     onPlace={place}
                     onBackground={set}
-                    onSwipe={(by) => go(clamp(at + by, 0, SHARE_PRESETS.length - 1))}
+                    onSwipe={(by) => go(clamp(at + by, 0, presets.length - 1))}
                   />
                 )}
               </div>
@@ -350,9 +355,9 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
             <ChevronLeftIcon className="h-5 w-5" />
           </button>
           <p className="w-40 text-center text-sm font-medium" aria-live="polite">
-            {SHARE_PRESETS[at].label} <span className="font-normal tabular-nums text-zinc-500">{at + 1} of {SHARE_PRESETS.length}</span>
+            {presets[at].label} <span className="font-normal tabular-nums text-zinc-500">{at + 1} of {presets.length}</span>
           </p>
-          <button type="button" aria-label="Next design" disabled={at === SHARE_PRESETS.length - 1} onClick={() => go(at + 1)} className="press flex h-10 w-10 items-center justify-center rounded-full text-zinc-400 disabled:opacity-25">
+          <button type="button" aria-label="Next design" disabled={at === presets.length - 1} onClick={() => go(at + 1)} className="press flex h-10 w-10 items-center justify-center rounded-full text-zinc-400 disabled:opacity-25">
             <ChevronRightIcon className="h-5 w-5" />
           </button>
         </div>
@@ -473,9 +478,23 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
             ))}
           {tab === "Style" && (
             <div className="space-y-4">
+              {design.template === "sport" && (
+                <div className="flex gap-2">
+                  <select aria-label="Sport" className={inputClass} value={sportFor(card, kept.sport)} onChange={(e) => set({ sport: e.target.value as SportKey })}>
+                    {SPORT_KEYS.map((k) => (
+                      <option key={k} value={k}>
+                        {SPORTS[k].label}
+                      </option>
+                    ))}
+                  </select>
+                  <Chip on={design.sportColors} onClick={() => setTweak({ ...tweak, sportColors: true })}>
+                    Sport colours
+                  </Chip>
+                </div>
+              )}
               <div className="grid grid-cols-6 gap-2" role="group" aria-label="Colours">
                 {(Object.keys(SHARE_PALETTES) as SharePalette[]).map((k) => (
-                  <button key={k} type="button" aria-label={SHARE_PALETTES[k].label} aria-pressed={design.palette === k} onClick={() => setTweak({ ...tweak, palette: k })} className={cn(swatch(design.palette === k), "mx-auto h-12 w-12")} style={{ background: SHARE_PALETTES[k].bg }}>
+                  <button key={k} type="button" aria-label={SHARE_PALETTES[k].label} aria-pressed={!design.sportColors && design.palette === k} onClick={() => setTweak({ ...tweak, palette: k, sportColors: false })} className={cn(swatch(!design.sportColors && design.palette === k), "mx-auto h-12 w-12")} style={{ background: SHARE_PALETTES[k].bg }}>
                     <span className="h-4 w-4 rounded-full" style={{ background: SHARE_PALETTES[k].accent }} />
                   </button>
                 ))}
