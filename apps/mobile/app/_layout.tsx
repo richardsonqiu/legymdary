@@ -6,6 +6,7 @@ import { useFonts } from "expo-font";
 import { View } from "react-native";
 import { GEIST_FONTS, SHARE_FACES } from "../src/ui/fonts";
 import { Button } from "../src/ui/Button";
+import { DialogHost } from "../src/ui/confirm";
 import { Text } from "../src/ui/Text";
 import { LaunchScreen } from "../src/ui/Logo";
 import { AuthProvider, useAuth } from "../src/auth";
@@ -73,6 +74,7 @@ export default function RootLayout() {
     <ThemeProvider>
       <AuthProvider>
         <Routes />
+        <DialogHost />
       </AuthProvider>
     </ThemeProvider>
   );

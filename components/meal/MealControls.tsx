@@ -5,9 +5,14 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { PencilIcon, TrashIcon } from "@/components/icons";
 import { buttonClass } from "@/components/ui";
+import { Select, TimeField } from "@/components/pickers";
+import { confirmAction } from "@/components/dialogs";
 import { deleteMeal, setMealTime } from "@/lib/actions";
 import { fmtClock, MEAL_TYPES } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
+
+/** A picker that sits in a card of its own, so without a box. */
+const BARE = "mt-0.5 h-7 w-full text-base font-semibold";
 
 /** Meal type chips and the time it was eaten. */
 export function MealTimeEditor({ id, mealType, minutes, estimated }: { id: number; mealType: string; minutes: number; estimated: boolean }) {
@@ -32,34 +37,33 @@ export function MealTimeEditor({ id, mealType, minutes, estimated }: { id: numbe
     <div className="grid grid-cols-2 gap-2">
       <label className="rounded-2xl border border-zinc-800/70 bg-zinc-900 px-3 py-2.5">
         <span className="block text-[10px] uppercase tracking-wide text-zinc-500">Meal type</span>
-        <select
+        <Select
+          label="Meal type"
           value={type}
           disabled={pending}
-          onChange={(e) => {
-            setType(e.target.value);
-            save(e.target.value, time);
+          onChange={(t) => {
+            setType(t);
+            save(t, time);
           }}
-          className="mt-0.5 w-full bg-transparent text-base font-semibold capitalize outline-none"
-        >
-          {MEAL_TYPES.map((t) => (
-            <option key={t} value={t} className="bg-zinc-900">
-              {t.charAt(0).toUpperCase() + t.slice(1)}
-            </option>
-          ))}
-        </select>
+          bare
+          className={BARE}
+          options={MEAL_TYPES.map((t) => ({ value: t as string, label: t.charAt(0).toUpperCase() + t.slice(1) }))}
+        />
       </label>
       <label className="rounded-2xl border border-zinc-800/70 bg-zinc-900 px-3 py-2.5">
         <span className="block text-[10px] uppercase tracking-wide text-zinc-500">
           Time{estimated ? " (guessed)" : ""}
         </span>
-        <input
-          type="time"
+        <TimeField
+          label="Time eaten"
           value={time}
           disabled={pending}
-          onChange={(e) => setTime(e.target.value)}
-          onBlur={() => time !== fmtClock(minutes) && save(type, time)}
-          className={cn("mt-0.5 w-full bg-transparent text-base font-semibold tabular-nums outline-none", estimated && "text-zinc-400")}
-          aria-label="Time eaten"
+          onChange={(t) => {
+            setTime(t);
+            save(type, t);
+          }}
+          bare
+          className={cn(BARE, estimated && "text-zinc-400")}
         />
       </label>
       {error && <p className="col-span-2 text-sm text-amber-300">{error}</p>}
@@ -77,8 +81,8 @@ export function MealActions({ id, back, editHref }: { id: number; back: string; 
       </Link>
       <button
         disabled={pending}
-        onClick={() => {
-          if (!window.confirm("Delete this meal?")) return;
+        onClick={async () => {
+          if (!(await confirmAction("Delete this meal?", { action: "Delete" }))) return;
           start(async () => {
             await deleteMeal(id);
             router.replace(back);

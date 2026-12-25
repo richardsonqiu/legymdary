@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Button, Card, inputClass } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
+import { DateField } from "@/components/pickers";
 import { setGoalPace } from "@/lib/actions";
 import { type PaceOption, formatMedium } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
@@ -93,14 +94,7 @@ export function PaceChooser({
       <div className={cn("rounded-2xl border px-4 py-3", selected === "date" ? "border-teal-300/60 bg-teal-300/10" : "border-white/[0.08]")}>
         <div className="mb-2 text-sm font-semibold">Or pick your own date</div>
         <div className="flex gap-2">
-          <input
-            type="date"
-            value={date}
-            min={today}
-            onChange={(e) => setDate(e.target.value)}
-            className={cn(inputClass, "h-11 flex-1")}
-            aria-label="Goal date"
-          />
+          <DateField label="Goal date" value={date} min={today} onChange={setDate} className="h-11 flex-1" />
           <Button variant="secondary" className="h-11" disabled={pending || !date} onClick={() => apply({ targetDate: date })}>
             Use date
           </Button>

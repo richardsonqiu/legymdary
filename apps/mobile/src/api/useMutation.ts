@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Alert } from "react-native";
+import { notify } from "../ui/confirm";
 import { errorMessage } from "./useApi";
 
 /**
@@ -13,7 +13,7 @@ export function useMutation() {
     try {
       return await fn();
     } catch (e) {
-      Alert.alert(errorTitle, errorMessage(e));
+      notify(errorTitle, errorMessage(e));
       return undefined;
     } finally {
       setBusy((b) => { const i = b.indexOf(key); return i < 0 ? b : [...b.slice(0, i), ...b.slice(i + 1)]; });

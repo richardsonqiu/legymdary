@@ -10,6 +10,8 @@ import {
   inputClass,
   PageHeader,
 } from "@/components/ui";
+import { DateField } from "@/components/pickers";
+import { confirmAction } from "@/components/dialogs";
 import {
   createWorkout,
   deleteTemplate,
@@ -59,8 +61,8 @@ export function StartWorkout({
     });
   }
 
-  function removeTemplate(t: TemplateSummary) {
-    if (!confirm(`Delete template “${t.name}”?`)) return;
+  async function removeTemplate(t: TemplateSummary) {
+    if (!(await confirmAction(`Delete “${t.name}”?`, { message: "Workouts you already logged from it stay.", action: "Delete" }))) return;
     start(async () => {
       await deleteTemplate(t.id);
       router.refresh();
@@ -118,12 +120,7 @@ export function StartWorkout({
           />
         </Field>
         <Field label="Date">
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className={inputClass}
-          />
+          <DateField label="Date" value={date} onChange={setDate} />
         </Field>
         <Button
           size="lg"

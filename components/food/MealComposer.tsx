@@ -6,6 +6,7 @@ import { AmountPicker } from "@/components/food/AmountPicker";
 import { ItemExplanation } from "@/components/food/ItemExplanation";
 import { Portal } from "@/components/Portal";
 import { Button, Field, inputClass } from "@/components/ui";
+import { TimeField } from "@/components/pickers";
 import { analyzeMeal, saveMeal, saveMenuItem, updateMeal } from "@/lib/actions";
 import { baseOf, fmtClock, isDrink, MEAL_TYPES, SLOT_MINUTES, sumMacros, withEaten, withTypedMacro, emptyMealItem, type MealItem, type MealType } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
@@ -307,13 +308,7 @@ export function MealComposer({
                   Time eaten
                   <span className="block text-[11px] text-zinc-500">Used for your meal timing</span>
                 </span>
-                <input
-                  type="time"
-                  value={shownTime}
-                  onChange={(e) => e.target.value && setTime(e.target.value)}
-                  aria-label="Time eaten"
-                  className="rounded-lg bg-transparent px-2 py-1 text-base font-medium tabular-nums text-zinc-100 outline-none focus:ring-2 focus:ring-teal-300/25"
-                />
+                <TimeField label="Time eaten" value={shownTime} onChange={setTime} bare className="h-10 shrink-0 text-base font-medium" />
               </label>
             )}
 

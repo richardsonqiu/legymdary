@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LockIcon } from "@/components/icons";
 import { Button } from "@/components/ui";
+import { askText, confirmAction } from "@/components/dialogs";
 import { personActionAction } from "@/lib/social-actions";
 import { Avatar } from "./Avatar";
 import { useAct } from "./useAct";
@@ -15,8 +16,8 @@ export function FollowButton({ handle, relation, isPrivate }: { handle: string; 
   const { act, pending, error } = useAct();
   if (rel === "self") return null;
   const on = rel !== "none";
-  function toggle() {
-    if (rel === "following" && isPrivate && !confirm("Unfollow? They will have to accept you again.")) return;
+  async function toggle() {
+    if (rel === "following" && isPrivate && !(await confirmAction("Unfollow?", { message: "They will have to accept you again.", action: "Unfollow" }))) return;
     act(() => personActionAction(handle, on ? "unfollow" : "follow"), () => setRel(on ? "none" : isPrivate ? "requested" : "following"));
   }
   return (
@@ -80,7 +81,9 @@ export function PersonMenu({ handle }: { handle: string }) {
           size="sm"
           variant="danger"
           disabled={pending}
-          onClick={() => confirm(`Block @${handle}? You won't see each other anywhere on Social.`) && act(() => personActionAction(handle, "block"), () => router.push("/social/people"))}
+          onClick={async () => {
+            if (await confirmAction(`Block @${handle}?`, { message: "You won't see each other anywhere on Social.", action: "Block" })) act(() => personActionAction(handle, "block"), () => router.push("/social/people"));
+          }}
         >
           Block
         </Button>
@@ -88,9 +91,9 @@ export function PersonMenu({ handle }: { handle: string }) {
           size="sm"
           variant="danger"
           disabled={pending}
-          onClick={() => {
-            const reason = prompt("What is wrong with this account?");
-            if (reason?.trim()) act(() => personActionAction(handle, "report", reason), () => setDone("Reported. Thank you."));
+          onClick={async () => {
+            const reason = await askText("What is wrong with this account?", { placeholder: "Spam, rude, pretending to be someone", action: "Report" });
+            if (reason) act(() => personActionAction(handle, "report", reason), () => setDone("Reported. Thank you."));
           }}
         >
           Report

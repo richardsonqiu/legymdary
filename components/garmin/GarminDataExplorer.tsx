@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { RefreshIcon } from "@/components/icons";
 import { Button, Card, inputClass } from "@/components/ui";
+import { Select } from "@/components/pickers";
 import { retryGarminDataset, runGarminImportStep, setGarminHistoryDays } from "@/lib/actions";
 import type { ImportStatus } from "@/lib/garmin/raw-import";
 import { cn } from "@/lib/utils";
@@ -91,23 +92,18 @@ export function GarminDataExplorer({
           <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-zinc-500">
             Detailed history (per-day data, heart rate, sleep, HRV…)
           </span>
-          <select
+          <Select
+            label="Detailed history"
             value={historyDays}
             disabled={running || pending}
-            onChange={(e) =>
+            onChange={(days) =>
               start(async () => {
-                await setGarminHistoryDays(Number(e.target.value));
+                await setGarminHistoryDays(days);
                 router.refresh();
               })
             }
-            className={cn(inputClass, "px-2.5")}
-          >
-            {DEPTHS.map((d) => (
-              <option key={d} value={d}>
-                {d === 730 ? "2 years" : d === 365 ? "1 year" : `${d} days`}
-              </option>
-            ))}
-          </select>
+            options={DEPTHS.map((d) => ({ value: d as number, label: d === 730 ? "2 years" : d === 365 ? "1 year" : `${d} days` }))}
+          />
           <span className="mt-1 block text-xs text-zinc-600">
             Daily summaries, sleep, HRV, Body Battery, steps, weigh-ins and activities always cover 1 year.
           </span>
@@ -235,17 +231,7 @@ export function GarminDataExplorer({
           <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Raw viewer</h2>
           <Card className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
-              <select
-                value={viewDataset}
-                onChange={(e) => setViewDataset(e.target.value)}
-                className={cn(inputClass, "px-2.5 text-sm")}
-              >
-                {viewable.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
+              <Select label="Raw data" value={viewDataset} onChange={setViewDataset} className="px-2.5 text-sm" options={viewable.map((d) => ({ value: d.id, label: d.label }))} />
               <input
                 value={viewKey}
                 onChange={(e) => setViewKey(e.target.value)}

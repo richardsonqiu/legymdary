@@ -19,6 +19,7 @@ import {
   tooltipStyle,
 } from "@/components/charts/common";
 import { EmptyState } from "@/components/ui";
+import { Select } from "@/components/pickers";
 import { BarsIcon } from "@/components/icons";
 import type { ProgressPoint } from "@/lib/queries";
 import { addDaysStr, formatMedium, formatShort, kg, todayStr } from "@legymdary/shared";
@@ -30,9 +31,6 @@ const METRICS: { label: string; value: Metric; unit: string }[] = [
   { label: "Volume", value: "volume", unit: "kg" },
   { label: "Est 1RM", value: "bestE1rm", unit: "kg" },
 ];
-
-const selectClass =
-  "h-11 w-full rounded-xl border border-zinc-700 bg-zinc-950/60 px-3 text-sm font-medium text-zinc-100 outline-none focus:border-zinc-500";
 
 export function ExerciseProgressChart({
   exercises,
@@ -66,17 +64,7 @@ export function ExerciseProgressChart({
 
   return (
     <div className="space-y-3">
-      <select
-        value={exerciseId}
-        onChange={(e) => setExerciseId(Number(e.target.value))}
-        className={selectClass}
-      >
-        {exercises.map((e) => (
-          <option key={e.id} value={e.id}>
-            {e.name}
-          </option>
-        ))}
-      </select>
+      <Select label="Exercise" value={exerciseId} onChange={setExerciseId} className="h-11 text-sm font-medium" options={exercises.map((e) => ({ value: e.id, label: e.name }))} />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Segmented

@@ -32,6 +32,7 @@ import {
   InfoIcon,
 } from "@/components/icons";
 import { Button, Card, SectionTitle } from "@/components/ui";
+import { confirmAction } from "@/components/dialogs";
 import type { Meal, SavedMeal } from "@/db/schema";
 import { deleteMeal, logMenuItem, pinMeal, relogMeal, removeMenuItem, skipMeal, unskipMeal } from "@/lib/actions";
 import { prepareMealPhoto } from "@/lib/image";
@@ -259,8 +260,8 @@ export function FoodDiary({
     setComposer(editInit(m));
   }
 
-  function onDelete(m: Meal) {
-    if (!confirm(`Delete “${m.name}”?`)) return;
+  async function onDelete(m: Meal) {
+    if (!(await confirmAction(`Delete “${m.name}”?`, { action: "Delete" }))) return;
     startDelete(async () => {
       await deleteMeal(m.id);
       router.refresh();

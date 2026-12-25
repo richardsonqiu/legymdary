@@ -9,6 +9,8 @@ import { RestTimer, type RestTimerHandle } from "@/components/logger/RestTimer";
 import { Portal } from "@/components/Portal";
 import { PlusIcon, TrashIcon, TrophyIcon, XIcon, TargetIcon, CheckIcon, WatchIcon } from "@/components/icons";
 import { Button, Card, EmptyState, Tag } from "@/components/ui";
+import { DateField } from "@/components/pickers";
+import { askText, confirmAction } from "@/components/dialogs";
 import type { Exercise } from "@/db/schema";
 import {
   addExerciseToWorkout,
@@ -103,9 +105,8 @@ export function WorkoutEditor({
     router.refresh();
     return {};
   }
-  function removeExercise(id: number, hasSets: boolean) {
-    if (hasSets && !confirm("Remove this exercise and its logged sets?"))
-      return;
+  async function removeExercise(id: number, hasSets: boolean) {
+    if (hasSets && !(await confirmAction("Remove this exercise?", { message: "Its logged sets are removed too.", action: "Remove" }))) return;
     start(async () => {
       await removeWorkoutExercise(id);
       router.refresh();
@@ -167,19 +168,19 @@ export function WorkoutEditor({
       router.push(share ? `/share?kind=workout&id=${workout.id}` : workout.garminActivityId ? `/activities/${workout.garminActivityId}` : "/dashboard");
     });
   }
-  function saveTemplate() {
-    const tplName = prompt("Template name:", workout.name);
-    if (!tplName?.trim()) return;
+  async function saveTemplate() {
+    const tplName = await askText("Name this template", { initial: workout.name, action: "Save" });
+    if (!tplName) return;
     start(async () => {
       const res = await saveWorkoutAsTemplate(workout.id, tplName);
       setToast({
-        text: "error" in res ? res.error : `Saved template “${tplName.trim()}”`,
+        text: "error" in res ? res.error : `Saved template “${tplName}”`,
       });
     });
   }
 
-  function discard() {
-    if (!confirm("Discard this workout and all its sets?")) return;
+  async function discard() {
+    if (!(await confirmAction("Discard this workout?", { message: "All its sets are deleted.", action: "Discard" }))) return;
     start(async () => {
       await discardWorkout(workout.id);
       router.refresh();
@@ -215,13 +216,7 @@ export function WorkoutEditor({
           aria-label="Workout name"
           className="w-full border-b border-transparent bg-transparent text-xl font-semibold tracking-tight outline-none focus:border-zinc-700"
         />
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => saveDate(e.target.value)}
-          aria-label="Workout date"
-          className="bg-transparent text-sm text-zinc-400 outline-none"
-        />
+        <DateField label="Workout date" value={date} onChange={saveDate} bare className="h-8 text-sm text-zinc-400" />
         <div className="grid grid-cols-3 gap-2 pt-1">
           <Mini label="exercises" value={`${workout.exerciseCount}`} />
           <Mini label="sets" value={`${workout.totalSets}`} />

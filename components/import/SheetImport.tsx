@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { CheckIcon, DownloadIcon, SheetIcon, TrashIcon } from "@/components/icons";
 import { Button, Card, SectionTitle } from "@/components/ui";
+import { confirmAction } from "@/components/dialogs";
 import { finishSheetImport, importSheetBatch, removeSheetImport, startSheetImport } from "@/lib/actions";
 import { activityLabel, exerciseKey, parseSheets, type ImportCardio, type ImportSession, type ParsedImport } from "@/lib/sheet-import/format";
 import { readSpreadsheet, SheetFileError } from "@/lib/sheet-import/read";
@@ -105,9 +106,9 @@ export function SheetImport({ library, past }: { library: string[]; past: PastIm
     }
   }
 
-  function onRemove(p: PastImport) {
+  async function onRemove(p: PastImport) {
     const what = [p.workouts ? plural(p.workouts, "workout") : null, p.activities ? plural(p.activities, "activity", "activities") : null].filter(Boolean).join(" and ");
-    if (!confirm(`Remove the ${what} imported from “${p.fileName}”? This can't be undone.`)) return;
+    if (!(await confirmAction(`Remove the ${what} imported from “${p.fileName}”?`, { message: "This can't be undone.", action: "Remove" }))) return;
     setRemoveId(p.id);
     startRemove(async () => {
       await removeSheetImport(p.id);
