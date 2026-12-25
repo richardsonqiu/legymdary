@@ -23,7 +23,9 @@ export const shareCardSchema = z.object({
   /** A closing sentence. */
   line: z.string().nullable(),
   /** Further numbers to pick in the editor; off until ticked. */
-  more: z.array(row).optional(),
+  more: z.array(row.extend({ /** Heading it stands under in the editor. */ group: z.string().optional() })).optional(),
+  /** A chart to pick in the editor; off until ticked. */
+  moreBars: z.object({ label: z.string(), bars: z.array(z.object({ label: z.string(), value: z.number() })) }).optional(),
   /** A badge (badges.ts) drawn in place of the big number. */
   badge: z.string().optional(),
   /** What kind of workout it is (share/sports.ts), for the design drawn for it. */

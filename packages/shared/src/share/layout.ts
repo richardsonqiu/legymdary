@@ -521,19 +521,30 @@ function rings(cx: number, cy: number, r: number, color: string): ShareNode[] {
   return [1, 0.74, 0.5, 0.28].map((k) => ({ t: "circle" as const, cx, cy, r: r * k, stroke: color, sw: 3, opacity: 0.28 }));
 }
 
-const MAX_STATS = 6;
-export type ShareOption = { key: string; label: string; value: string };
+/** The most numbers one picture holds beside the big one. */
+export const MAX_STATS = 6;
+export type ShareOption = { key: string; label: string; value: string; /** Heading in the editor; none for what the picture starts with. */ group?: string };
+/** How many small numbers are ticked. */
+export const statsTicked = (show: string[]) => show.filter((k) => /^s\d/.test(k)).length;
+/** Options under their headings, in order. */
+export function groupedOptions(options: ShareOption[]): { title: string | null; options: ShareOption[] }[] {
+  const out = new Map<string | null, ShareOption[]>();
+  for (const o of options) out.set(o.group ?? null, [...(out.get(o.group ?? null) ?? []), o]);
+  return [...out].map(([title, list]) => ({ title, options: list }));
+}
 /** Everything a card can say, for the editor's checklist, and what is ticked to begin with. */
 export function shareOptions(card: ShareCard): { options: ShareOption[]; start: string[] } {
-  const stats = [...card.stats, ...(card.more ?? [])].map((s, i) => ({ key: `s${i}`, label: s.label.replace(/^\w/, (c) => c.toUpperCase()), value: s.value }));
+  const all: { value: string; label: string; group?: string }[] = [...card.stats, ...(card.more ?? [])];
+  const stats = all.map((s, i) => ({ key: `s${i}`, label: s.label.replace(/^\w/, (c) => c.toUpperCase()), value: s.value, ...(s.group ? { group: s.group } : {}) }));
   const options = [
     ...(card.hero && !card.badge ? [{ key: "hero", label: "Big number", value: `${card.hero.value} ${card.hero.unit}`.trim() }] : []),
     ...stats,
     ...(card.list?.length ? [{ key: "list", label: "List", value: card.list.length === 1 ? card.list[0].label : `${card.list[0].label} and ${card.list.length - 1} more` }] : []),
     ...(card.bars?.length || card.grid?.length ? [{ key: "chart", label: "Chart", value: card.bars?.length ? card.barsLabel : "Your days" }] : []),
+    ...(card.moreBars ? [{ key: "zones", label: "Chart", value: card.moreBars.label }] : []),
     ...(card.line ? [{ key: "line", label: "Closing line", value: card.line }] : []),
   ];
-  return { options, start: options.map((o) => o.key).filter((k) => !(k[0] === "s" && Number(k.slice(1)) >= card.stats.length)) };
+  return { options, start: options.map((o) => o.key).filter((k) => k !== "zones" && !(k[0] === "s" && Number(k.slice(1)) >= card.stats.length)) };
 }
 /** The card with only the ticked items on it. */
 function picked(card: ShareCard, show: string[] | null): ShareCard {
@@ -544,7 +555,8 @@ function picked(card: ShareCard, show: string[] | null): ShareCard {
     hero: card.badge || on("hero") ? card.hero : null,
     stats: [...card.stats, ...(card.more ?? [])].filter((_, i) => on(`s${i}`)).slice(0, MAX_STATS),
     list: on("list") ? card.list : null,
-    bars: on("chart") ? card.bars : null,
+    bars: on("zones") && card.moreBars ? card.moreBars.bars : on("chart") ? card.bars : null,
+    barsLabel: on("zones") && card.moreBars ? card.moreBars.label : card.barsLabel,
     grid: on("chart") ? card.grid : null,
     line: on("line") ? card.line : null,
   };
@@ -966,7 +978,7 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
 
   if (d.template === "bands") {
     // One full-width stripe per number; the photo takes the place of the headline's.
-    const rows = [...(card.hero ? [{ value: `${card.hero.value}${card.hero.unit ? ` ${card.hero.unit}` : ""}`, label: countOf(card), hero: true }] : []), ...c.stats.slice(0, card.hero ? 4 : 5).map((x) => ({ ...x, hero: false }))];
+    const rows = [...(card.hero ? [{ value: `${card.hero.value}${card.hero.unit ? ` ${card.hero.unit}` : ""}`, label: countOf(card), hero: true }] : []), ...c.stats.map((x) => ({ ...x, hero: false }))];
     const skins = [
       { bg: p.accent, fg: contrast(p.accent) },
       { bg: p.fg, fg: contrast(p.fg) },
@@ -1029,7 +1041,7 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
           label(l, card.eyebrow, 26 * s, ink.accent),
           card.badge ? heroOf(l, card, 240 * s, ink.fg, ink.fg) : null,
           display(l, c.title, 78 * s, 2, ink.fg),
-          stats(l, [...(c.number && !card.badge ? [{ value: `${c.number.value} ${c.number.unit}`.trim(), label: c.number.label === c.title ? "total" : countOf(card) }] : []), ...c.stats].slice(0, MAX_STATS), 0.9 * s),
+          stats(l, [...(c.number && !card.badge ? [{ value: `${c.number.value} ${c.number.unit}`.trim(), label: c.number.label === c.title ? "total" : countOf(card) }] : []), ...c.stats], 0.9 * s),
           c.list ? list(l, card.list!, Math.min(rows, 3), s * 0.9) : null,
           d.caption || d.show?.includes("line") ? para(l, c.line || " ", 32 * s, ink.muted, 2) : null,
         ].filter((b) => !b || b.h > 0),
