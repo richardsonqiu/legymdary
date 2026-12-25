@@ -446,6 +446,40 @@ async function main() {
     assert.ok(!streaks.some((c: { id: string }) => c.id === "club"), "past the first goal week it is only on the badge");
     await db.delete(s.users).where(eq(s.users.id, "new"));
   }
+  // Every kind of workout an app can send gets the design drawn for it.
+  {
+    assert.equal(shared.shareCardSchema.parse(workout[0]).sport, "strength");
+    const [first, ...rest] = shared.presetsFor(workout[0]);
+    assert.deepEqual([first.label, rest.length], ["Strength", shared.SHARE_PRESETS.length]);
+    assert.equal(shared.presetsFor(yc[0]), shared.SHARE_PRESETS);
+    const is: Record<string, string> = {
+      swimming: "lap_swimming swimming water_fitness", openwater: "open_water_swimming", pickleball: "pickleball", padel: "padel paddle_tennis", tennis: "tennis tennis_v2", tabletennis: "table_tennis", badminton: "badminton", squash: "squash racquetball", basketball: "basketball",
+      americanfootball: "american_football football_american", rugby: "rugby australian_football football_australian", soccer: "soccer", baseball: "baseball softball", cricket: "cricket", volleyball: "volleyball beach_volleyball", handball: "handball", lacrosse: "lacrosse", hockey: "hockey ice_hockey roller_hockey", curling: "curling", golf: "golf", bowling: "bowling",
+      boxing: "boxing", kickboxing: "kickboxing", wrestling: "wrestling", fencing: "fencing", martialarts: "martial_arts mixed_martial_arts", taichi: "tai_chi", breathing: "breathwork guided_breathing mind_and_body meditation", pilates: "pilates", barre: "barre", yoga: "yoga", stretching: "flexibility cooldown preparation_and_recovery stretching", gymnastics: "gymnastics calisthenics", dance: "dance social_dance cardio_dance dancing dance_inspired_training",
+      climbing: "climbing rock_climbing indoor_climbing bouldering mountaineering", stairs: "stairs stair_climbing floor_climbing step_training", elliptical: "elliptical", jumprope: "jump_rope", hiit: "hiit high_intensity_interval_training mixed_metabolic_cardio_training boot_camp", functional: "functional_strength_training core_training cross_training exercise_class", strength: "strength_training traditional_strength_training weightlifting",
+      cycling: "cycling road_biking e_bike_fitness biking", mountainbiking: "mountain_biking gravel_cycling bmx", indoorcycling: "indoor_cycling biking_stationary virtual_ride hand_cycling", motorsport: "motorcycling motor_sports", equestrian: "equestrian_sports horseback_riding", rowing: "rowing indoor_rowing rowing_machine", paddling: "paddling paddle_sports kayaking stand_up_paddleboarding", sailing: "sailing", surfing: "surfing surfing_sports kiteboarding windsurfing", waterpolo: "water_polo", watersports: "water_sports", diving: "underwater_diving scuba_diving",
+      skiing: "skiing downhill_skiing resort_skiing snow_sports", crosscountryski: "cross_country_skiing backcountry_skiing", snowboarding: "snowboarding", snowshoeing: "snowshoeing", skating: "ice_skating", rollerskating: "skating_sports inline_skating skating", frisbee: "disc_sports disc_golf frisbee_disc", archery: "archery hunting", fishing: "fishing", paragliding: "paragliding", wheelchair: "wheelchair wheelchair_walk_pace wheelchair_run_pace", gaming: "fitness_gaming play",
+      running: "running street_running", treadmill: "treadmill_running", trailrunning: "trail_running", trackandfield: "track_and_field", triathlon: "swim_bike_run multi_sport transition", walking: "walking casual_walking", hiking: "hiking", cardio: "cardio mixed_cardio indoor_cardio", housework: "gardening house_work", other: "other",
+    };
+    for (const [key, types] of Object.entries(is)) for (const t of types.split(" ")) assert.equal(shared.sportOf(t), key, t);
+    assert.deepEqual(shared.SPORT_KEYS.filter((k) => !(k in is)), [], "every sport is reached by some type");
+    assert.equal(shared.sportOf("other", "Pickleball with Sam"), "pickleball");
+    assert.equal(shared.sportOf("Pickup skills"), "other");
+    assert.equal(new Set(shared.SPORT_KEYS.map((k) => shared.SPORTS[k].label)).size, shared.SPORT_KEYS.length);
+    for (const sport of shared.SPORT_KEYS)
+      for (const format of Object.keys(shared.SHARE_FORMATS) as (keyof typeof shared.SHARE_FORMATS)[]) {
+        const l = shared.layoutShareCard({ ...workout[0], sport }, { ...shared.DEFAULT_DESIGN, ...shared.lookOf(shared.presetsFor({ ...workout[0], sport })[0], workout[0]), format });
+        const pic = shared.arrange({ ...workout[0], sport }, { ...shared.DEFAULT_DESIGN, template: "sport", format, sport, images: [shared.newImage("i1", { w: 1200, h: 800 })] });
+        if (format === "story") {
+          const placed = shared.layoutShareCard({ ...workout[0], sport }, pic).boxes[0];
+          assert.ok(l.nodes.every((n) => n.t !== "text" || n.y - n.size > placed.y + placed.h - 30), `${sport}: an added image stays off the words`);
+        }
+        for (const n of l.nodes) {
+          if (n.t === "path") assert.ok(!/NaN|undefined|e-/.test(n.d), `${sport} ${format}: ${n.d}`);
+          if (n.t === "text") assert.ok(n.x >= 30 && n.x <= l.w - 30 && n.y >= 30 && n.y <= l.h - 24, `${sport} ${format}: ${n.text}`);
+        }
+      }
+  }
   assert.ok(shared.SHARE_PRESETS.length >= 10);
   const full = { ...workout[0], id: "all", more: undefined, stats: [...workout[0].stats, ...(workout[0].more ?? [])] };
   let laid = 0;

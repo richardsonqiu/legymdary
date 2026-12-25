@@ -2,6 +2,7 @@ import type { ShareCard } from "../api/share";
 import { badgeArt, badgeById } from "../badges";
 import { LOGO } from "../logo";
 import { FONT_METRICS } from "./metrics";
+import { isSport, SPORTS, sportEdge, sportScene, type SportColors, type SportKey } from "./sports";
 
 /**
  * Share images. Everything is laid out here into plain shapes with fixed
@@ -40,6 +41,7 @@ export const SHARE_TEMPLATES = {
   bands: { label: "Bands", hint: "A stripe of colour for every number" },
   echo: { label: "Echo", hint: "The number, over and over" },
   quiet: { label: "Quiet", hint: "Small stats, room for a photo and your own text" },
+  sport: { label: "Sport", hint: "Drawn for your kind of workout" },
 } as const;
 export type ShareTemplate = keyof typeof SHARE_TEMPLATES;
 
@@ -93,6 +95,10 @@ export type ShareDesign = {
   handle: string | null;
   /** Ticked items (shareOptions keys); null is the card's own choice. */
   show: string[] | null;
+  /** The sport to draw instead of the workout's own. */
+  sport: SportKey | null;
+  /** In the sport's own colours, not `palette`. */
+  sportColors: boolean;
   /** Your own images on top, like stickers in a story; under your text. */
   images: ShareImage[];
   /** Your own text on top, like in a story. */
@@ -153,12 +159,15 @@ export const DEFAULT_DESIGN: ShareDesign = {
   caption: null,
   handle: null,
   show: null,
+  sport: null,
+  sportColors: false,
   images: [],
   texts: [],
 };
 
 /** One-tap looks: a template with colours and type that suit it. */
-export const SHARE_PRESETS: { key: string; label: string; set: Pick<ShareDesign, "template" | "type" | "align"> & { palette: SharePalette | null } }[] = [
+export type SharePreset = { key: string; label: string; set: Pick<ShareDesign, "template" | "type" | "align"> & { palette: SharePalette | null; sportColors?: boolean } };
+export const SHARE_PRESETS: SharePreset[] = [
   { key: "bands", label: "Bands", set: { template: "bands", type: "impact", palette: "flame", align: "left" } },
   { key: "bold", label: "Bold", set: { template: "bold", type: "modern", palette: null, align: "left" } },
   { key: "photo", label: "Photo", set: { template: "photo", type: "modern", palette: "carbon", align: "left" } },
@@ -172,6 +181,17 @@ export const SHARE_PRESETS: { key: string; label: string; set: Pick<ShareDesign,
   { key: "scrapbook", label: "Scrapbook", set: { template: "frame", type: "hand", palette: "sun", align: "center" } },
   { key: "cover", label: "Cover", set: { template: "photo", type: "editorial", palette: "night", align: "center" } },
 ];
+
+/** The sport a card is drawn for: your pick, else the workout's own. */
+export const sportFor = (card: ShareCard, picked: SportKey | null): SportKey => picked ?? (isSport(card.sport) ? card.sport : "other");
+/** The designs for a card: a workout starts with the one drawn for its sport. */
+export function presetsFor(card: ShareCard, sport: SportKey | null = null): SharePreset[] {
+  if (!card.sport) return SHARE_PRESETS;
+  const s = SPORTS[sportFor(card, sport)];
+  return [{ key: "sport", label: s.label, set: { template: "sport", type: s.type, palette: null, align: "left", sportColors: true } }, ...SHARE_PRESETS];
+}
+/** A design's own look, with the card's colours where it doesn't bring any. */
+export const lookOf = (p: SharePreset, card: ShareCard) => ({ ...p.set, sportColors: !!p.set.sportColors, palette: p.set.palette ?? designFor(card).palette });
 
 /* ---------------- Text ---------------- */
 
@@ -587,6 +607,11 @@ export function arrange(card: ShareCard, d: ShareDesign, places: Places = {}): S
   const set = (id: string) => places[id]?.x != null;
   if (![...images, ...texts].every((i) => set(i.id))) {
     const busy = obstacles(template(picked(card, d.show), d).nodes, W, H);
+    if (d.template === "sport") {
+      // The words stand together under the scene, so your images stay up there.
+      const top = Math.min(...busy.map((r) => r.y)) - 20;
+      busy.push({ x: 0, y: top, w: W, h: H - top });
+    }
     const taken: Rect[] = [...images.filter((i) => set(i.id)).map((i) => imageBlock(i, W, H).box), ...texts.filter((t) => set(t.id)).map((t) => textBlock(t, W, H).box)];
     const room = { x: 84, y: top * 0.55, w: W - 168, h: H - (top + bottom) * 0.55 };
     for (const i of images) {
@@ -604,6 +629,9 @@ export function arrange(card: ShareCard, d: ShareDesign, places: Places = {}): S
   }
   return { ...d, images: images.map((i, n) => ({ i, z: places[i.id]?.z ?? n - 1000 })).sort((a, b) => a.z - b.z).map((x) => x.i), texts };
 }
+
+/** `t` of the way from one colour to the other. */
+const mix = (a: string, b: string, t: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("")}`;
 
 type Rect = { x: number; y: number; w: number; h: number };
 /** What a design has worth reading: words, the logo, charts and the badge. */
@@ -757,6 +785,30 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
           ...(framed ? fit(boxH * 0.8, (s) => heroOf({ ...l, align: "center" }, card, 460 * s, p.fg, p.fg)).draw(PAD, boxTop + boxH * 0.1) : rings(W / 2, boxTop + boxH / 2, Math.min(inner, boxH) * 0.42, p.accent)),
         ];
     return done([...bg, ...box, ...block.draw(PAD, y0), ...footer(d, type, plain, PAD, inner, bottom)]);
+  }
+
+  if (d.template === "sport") {
+    const key = sportFor(card, d.sport);
+    const sport = SPORTS[key];
+    const c0: SportColors = d.sportColors ? sport.c : { ground: mix(p.bg, p.accent, 0.4), line: mix(p.bg, p.accent, 0.68), a: p.accent, b: p.fg, bg: p.bg, fg: p.fg, accent: p.accent };
+    const ink: Ink = d.sportColors ? { fg: c0.fg, muted: mix(c0.fg, c0.bg, 0.3), accent: c0.accent, tile: c0.ground, bg: c0.bg } : plain;
+    const l: Look = { ink, type, w: inner, align: d.align };
+    const end = bottom - FOOT - 56;
+    const least = d.format === "story" ? 860 : d.format === "feed" ? 560 : 420;
+    const block = fit(end - least - 84, (s, rows) =>
+      spaced(
+        [
+          label(l, card.eyebrow, 30 * s, ink.accent),
+          card.hero ? heroOf(l, card, 250 * s, ink.fg, ink.accent) : display(l, c.title, 130 * s, 2, ink.fg),
+          card.hero ? para({ ...l, type: { ...type, body: type.strong } }, d.title ?? card.hero.label, 40 * s, ink.fg, 2) : null,
+          ...details(l, card, d, s, Math.min(rows, 4), { chartH: 200, line: d.caption != null || !!d.show?.includes("line") }),
+        ],
+        36 * s,
+      ),
+    );
+    const y0 = end - block.h;
+    const edge = y0 - 84;
+    return done([...(d.photo ? photoIn(d, 0, 0, W, edge + 60, 0) : []), ...sportScene(key, c0, W, edge, !!d.photo), ...sportEdge(sport.edge, c0, W, H, edge), ...block.draw(PAD, y0), ...footer(d, type, ink, PAD, inner, bottom)]);
   }
 
   if (d.template === "bento") {

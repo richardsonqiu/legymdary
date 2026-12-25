@@ -26,6 +26,8 @@ export const shareCardSchema = z.object({
   more: z.array(row).optional(),
   /** A badge (badges.ts) drawn in place of the big number. */
   badge: z.string().optional(),
+  /** What kind of workout it is (share/sports.ts), for the design drawn for it. */
+  sport: z.string().optional(),
 });
 export type ShareCard = z.infer<typeof shareCardSchema>;
 
