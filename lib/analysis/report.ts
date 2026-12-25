@@ -1,8 +1,8 @@
 import { plainText } from "@legymdary/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { dailyReports } from "@/db/schema";
+import { dailyReports, garminActivities, ouraConnections, sourceDaily } from "@/db/schema";
 import { structuredCall } from "@/lib/ai/structured";
 import { buildAnalysis, type DayCard } from "@/lib/analysis/service";
 
@@ -47,6 +47,36 @@ How to write:
 - Health: no diagnoses. Only for repeated low SpO2 or a strong illness signal in flags, suggest seeing a doctor.
 Voice: write like a good trainer texting a client. Short, plain sentences. Everyday words. No em dashes, no semicolons, no filler ("it's worth noting", "overall", "remember that"), no pep talk. Say the number, then what to do.`;
 
+/**
+ * Oura's API agreement doesn't let its data go to an AI model, so for anyone with an Oura Ring the
+ * model gets only what can't come from it: food, logged lifts, the plan, scans and Garmin's Body Battery.
+ */
+export async function cardForAi(userId: string, card: DayCard): Promise<DayCard> {
+  const [[daily], [activity], [link]] = await Promise.all([
+    db.select({ x: sourceDaily.id }).from(sourceDaily).where(and(eq(sourceDaily.userId, userId), eq(sourceDaily.source, "oura"))).limit(1),
+    db.select({ x: garminActivities.activityId }).from(garminActivities).where(and(eq(garminActivities.userId, userId), like(garminActivities.activityId, "oura-%"))).limit(1),
+    db.select({ x: ouraConnections.userId }).from(ouraConnections).where(eq(ouraConnections.userId, userId)).limit(1),
+  ]);
+  if (!daily && !activity && !link) return card;
+  const blank = <T extends object>(o: T) => Object.fromEntries(Object.keys(o).map((k) => [k, null])) as T;
+  const { date, eatenKcal, protein, carbs, fat, meals, skippedMeals, fullyLogged, lastMeal, alcohol, strengthSets, strengthVolumeKg } = card.yesterday;
+  return {
+    ...card,
+    readiness: null,
+    lastNight: blank(card.lastNight),
+    sleep: null,
+    sleepDebtHours: null,
+    sleepConsistency: null,
+    yesterday: { ...blank(card.yesterday), activities: [], date, eatenKcal, protein, carbs, fat, meals, skippedMeals, fullyLogged, lastMeal, alcohol, strengthSets, strengthVolumeKg },
+    load: null,
+    trends7d: { ...blank(card.trends7d), weight: card.trends7d.weight, intakeKcal: card.trends7d.intakeKcal },
+    energy7d: { ...card.energy7d, avgNetKcal: null, impliedKgPerWeek: null },
+    plan: { ...card.plan, vo2max: null },
+    patterns: [],
+    flags: [],
+  };
+}
+
 export async function getStoredReport(userId: string, date: string) {
   const [row] = await db
     .select()
@@ -62,8 +92,8 @@ export async function generateDailyReport(
   userId: string,
   date: string,
 ): Promise<{ ok: true; report: Report; model: string } | { ok: false; error: string }> {
-  const { card } = await buildAnalysis(userId, date);
-  if (!card.readiness && card.lastNight.sleepHours == null && card.yesterday.meals === 0 && card.yesterday.load === 0) {
+  const card = await cardForAi(userId, (await buildAnalysis(userId, date)).card);
+  if (!card.readiness && card.lastNight.sleepHours == null && card.yesterday.meals === 0 && !card.yesterday.load && !card.yesterday.strengthSets) {
     return { ok: false, error: "Not enough data for this day yet. Sync Garmin or log a meal first." };
   }
   const res = await structuredCall({
@@ -98,7 +128,7 @@ export async function askAboutDay(
   question: string,
   card?: DayCard,
 ): Promise<{ ok: true; answer: string } | { ok: false; error: string }> {
-  const c = card ?? (await buildAnalysis(userId, date)).card;
+  const c = await cardForAi(userId, card ?? (await buildAnalysis(userId, date)).card);
   const res = await structuredCall({
     userId,
     feature: "daily_qa",

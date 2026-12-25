@@ -3,6 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { useApi, useMutation } from "../api/hooks";
 import { PKEYS } from "../api/progress";
+import { useAi } from "../account/Consent";
 import { useAuth } from "../auth";
 import { Button, Card, Section, Text, TextField } from "../ui";
 
@@ -55,14 +56,15 @@ export function CoachBrief({ date }: { date: string }) {
   const { api } = useAuth();
   const stored = useApi(`${PKEYS.insights}:report:${date}`, (a) => a.report(date));
   const { run, isBusy } = useMutation();
+  const withAi = useAi();
   const [made, setMade] = useState<DailyReportDto | null>(null);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState<string | null>(null);
   const report = made ?? stored.data?.report ?? null;
 
-  const make = () => void run("make", () => api.makeReport(date), "Couldn't make the brief").then((r) => r?.report && setMade(r.report));
+  const make = () => void run("make", () => withAi(() => api.makeReport(date)), "Couldn't make the brief").then((r) => r?.report && setMade(r.report));
   const ask = () =>
-    void run("ask", () => api.ask(date, question.trim()), "Couldn't answer that").then((r) => {
+    void run("ask", () => withAi(() => api.ask(date, question.trim())), "Couldn't answer that").then((r) => {
       if (r) setAnswer(r.answer);
     });
 

@@ -9,13 +9,14 @@ import { Button } from "../src/ui/Button";
 import { DialogHost } from "../src/ui/confirm";
 import { Text } from "../src/ui/Text";
 import { LaunchScreen } from "../src/ui/Logo";
+import { ConsentScreen } from "../src/account/Consent";
 import { AuthProvider, useAuth } from "../src/auth";
 import { ThemeProvider, useTheme } from "../src/theme";
 
 void SplashScreen.preventAutoHideAsync();
 
 function Routes() {
-  const { ready: authReady, user, offline, retry } = useAuth();
+  const { ready: authReady, user, consent, offline, retry } = useAuth();
   const theme = useTheme();
   // Keep the native splash up until Geist is loaded, so text never flashes in another font.
   const [fontsLoaded, fontError] = useFonts({ ...GEIST_FONTS, ...SHARE_FACES });
@@ -46,6 +47,15 @@ function Routes() {
       </View>
     );
   }
+  // Nobody uses the app before agreeing to the terms and to us keeping health data.
+  if (user && consent && !(consent.terms && consent.health)) {
+    return (
+      <>
+        <StatusBar style={theme.dark ? "light" : "dark"} />
+        <ConsentScreen />
+      </>
+    );
+  }
   return (
     <>
       <StatusBar style={theme.dark ? "light" : "dark"} />
@@ -56,6 +66,7 @@ function Routes() {
           <Stack.Screen name="recap" options={{ animation: "fade", gestureEnabled: false }} />
           <Stack.Screen name="share" options={{ animation: "slide_from_bottom" }} />
           <Stack.Screen name="account" />
+          <Stack.Screen name="privacy" />
           <Stack.Screen name="goals" />
           <Stack.Screen name="badges" />
           <Stack.Screen name="garmin" />

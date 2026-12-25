@@ -154,6 +154,8 @@ export default function Account() {
         </Card>
       </Section>
 
+      <ConnectionRow icon="info" title="Privacy and data" status="AI, policies, delete account" onPress={() => go("/privacy")} />
+
       <Button title="Sign out" variant="secondary" icon={<Icon name="logout" size={18} color={t.text} />} onPress={() => void onSignOut()} />
       {p ? <Muted>Signed in as {user?.email}</Muted> : null}
     </Screen>

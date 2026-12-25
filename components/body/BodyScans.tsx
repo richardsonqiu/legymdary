@@ -14,6 +14,7 @@ import { DateField } from "@/components/pickers";
 import { confirmAction } from "@/components/dialogs";
 import type { BodyScan } from "@/db/schema";
 import { deleteBodyScan, extractBodyScansAction, saveBodyScans } from "@/lib/actions";
+import { withAi } from "@/components/legal/with-ai";
 import type { ExtractedScan } from "@/lib/body-scan-ai";
 import { compareScans, leanMass, parseSegments, SEGMENT_LABEL, SEGMENTS, segmentBalance, formatMedium, formatShort } from "@legymdary/shared";
 import { prepareScreenshotTiles } from "@/lib/image";
@@ -288,7 +289,7 @@ function AddScanSheet({ mode, onClose, onSaved }: { mode: "upload" | "manual"; o
       setStatus("Preparing screenshots…");
       const tiles = (await Promise.all(files.map(prepareScreenshotTiles))).flat().slice(0, 20);
       setStatus(`Reading ${tiles.length} image section${tiles.length > 1 ? "s" : ""} with AI…`);
-      const res = await extractBodyScansAction(tiles);
+      const res = await withAi(() => extractBodyScansAction(tiles));
       if (!res.ok) setError(res.error);
       else {
         setScans(res.scans);

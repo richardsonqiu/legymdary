@@ -7,9 +7,9 @@ import { createPasswordAccount } from "@/lib/signup";
 export async function POST(request: Request) {
   const parsed = await parseBody(request, loginRequestSchema);
   if ("response" in parsed) return parsed.response;
-  const { email, password, deviceName } = parsed.data;
+  const { email, password, deviceName, terms } = parsed.data;
 
-  const r = await createPasswordAccount(email, password, request.headers);
+  const r = await createPasswordAccount(email, password, request.headers, terms);
   if (!r.ok) return jsonError(r.error, r.error.startsWith("Too many") ? 429 : 400);
 
   const { token, expiresAt } = await createApiToken(r.user.id, deviceName);

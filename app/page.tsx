@@ -217,6 +217,15 @@ export default function LandingPage() {
       <footer className="px-5 pb-10 text-center text-xs text-zinc-500">
         <Logo className="text-2xl text-zinc-300" />
         <p className="mt-1">{SLOGAN}</p>
+        <p className="mt-3">
+          <Link href="/terms" className="underline-offset-2 hover:underline">
+            Terms
+          </Link>
+          {" · "}
+          <Link href="/privacy" className="underline-offset-2 hover:underline">
+            Privacy Policy
+          </Link>
+        </p>
       </footer>
     </div>
   );

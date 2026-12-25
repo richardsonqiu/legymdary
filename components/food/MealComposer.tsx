@@ -9,6 +9,7 @@ import { ItemExplanation } from "@/components/food/ItemExplanation";
 import { Portal } from "@/components/Portal";
 import { Button, Field, inputClass } from "@/components/ui";
 import { TimeField } from "@/components/pickers";
+import { withAi } from "@/components/legal/with-ai";
 import { analyzeMeal, saveMeal, saveMenuItem, updateMeal } from "@/lib/actions";
 import { baseOf, fmtClock, isDrink, MEAL_TYPES, SLOT_MINUTES, sumMacros, withEaten, withTypedMacro, emptyMealItem, type MealItem, type MealType } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
@@ -75,7 +76,7 @@ export function MealComposer({
     if (!canRun) return;
     setStatus({ kind: "analyzing" });
     try {
-      const res = await analyzeMeal({ image: init.analysisImage ?? null, hint });
+      const res = await withAi(() => analyzeMeal({ image: init.analysisImage ?? null, hint }));
       if ("error" in res) {
         setStatus({ kind: "error", message: res.error });
         return;

@@ -31,6 +31,7 @@ import { resolveDays, savePrefs } from "@/lib/sources";
 import { revokeToken } from "@/lib/oura/client";
 import { deleteOuraData, syncOuraForUser } from "@/lib/oura/sync";
 import { requireUserId, userToday } from "@/lib/session";
+import { aiRefusal } from "@/lib/consent";
 import { rateLimit, tooMany } from "@/lib/rate-limit";
 import * as bodySvc from "@/lib/services/body";
 import * as foodSvc from "@/lib/services/food";
@@ -531,6 +532,8 @@ export async function extractBodyScansAction(
   images: string[],
 ): Promise<{ ok: true; scans: ExtractedScan[]; notes: string } | { ok: false; error: string }> {
   const userId = await requireUserId();
+  const off = await aiRefusal(userId);
+  if (off) return { ok: false, error: off };
   const limit = await rateLimit(`ai:scan:${userId}`, 20, DAY);
   if (!limit.ok) return { ok: false, error: "Daily scan limit reached. Try again tomorrow." };
   const list = (Array.isArray(images) ? images : []).slice(0, 20);

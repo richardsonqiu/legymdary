@@ -1,11 +1,14 @@
 "use client";
 
+import { LEGAL_VERSION, MIN_AGE } from "@legymdary/shared";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useState, useTransition } from "react";
 import { signUp } from "@/app/login/actions";
 import { GoogleIcon } from "@/components/icons";
 import { Button, Card, Field, inputClass } from "@/components/ui";
+import { TermsTick } from "@/components/legal/Consent";
 import { Logo } from "@/components/brand/Logo";
 import { afterSignIn } from "@/lib/invite";
 
@@ -14,6 +17,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -22,7 +26,7 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
     setError(null);
     start(async () => {
       if (mode === "signup") {
-        const res = await signUp({ email, password });
+        const res = await signUp({ email, password, terms: agreed ? LEGAL_VERSION : "" });
         if (res.error) {
           setError(res.error);
           return;
@@ -106,12 +110,13 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
               className={inputClass}
             />
           </Field>
+          {mode === "signup" && <TermsTick on={agreed} onChange={setAgreed} minAge={MIN_AGE} />}
           {error && <p className="text-sm text-zinc-300">{error}</p>}
           <Button
             type="submit"
             size="lg"
             className="w-full"
-            disabled={pending || !email || !password}
+            disabled={pending || !email || !password || (mode === "signup" && !agreed)}
           >
             {pending
               ? "Please wait…"
@@ -137,6 +142,15 @@ export function LoginForm({ googleEnabled }: { googleEnabled: boolean }) {
           </button>
         </p>
       </Card>
+      <p className="mt-5 text-center text-xs text-zinc-500">
+        <Link href="/terms" className="underline-offset-2 hover:underline">
+          Terms
+        </Link>
+        {" · "}
+        <Link href="/privacy" className="underline-offset-2 hover:underline">
+          Privacy Policy
+        </Link>
+      </p>
     </div>
   );
 }

@@ -33,6 +33,7 @@ export default async function ProfilePage() {
     { href: "/plan", icon: TargetIcon, title: "Goal and plan", sub: "Target weight, pace and calories" },
     { href: "/connect", icon: PlugIcon, title: "Watches and apps", sub: "Garmin, Apple Health, Oura, imports" },
     { href: "/connect#export", icon: DownloadIcon, title: "Export my data", sub: "Workouts, food, body and watch data" },
+    { href: "/profile/privacy", icon: LockIcon, title: "Privacy and data", sub: "AI, policies, delete account" },
   ];
   return (
     <PageTransition className="space-y-7">

@@ -18,6 +18,7 @@
     "test:health-status": "tsx scripts/test-health-status.ts",
     "test:garmin": "tsx --import ./scripts/api-smoke-preload.mjs scripts/test-garmin-apple.ts",
     "test:social": "tsx --import ./scripts/api-smoke-preload.mjs scripts/test-social-api.ts",
+    "test:account": "tsx --import ./scripts/api-smoke-preload.mjs scripts/test-account.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx db/migrate.ts",
     "db:seed": "tsx db/seed.ts",
