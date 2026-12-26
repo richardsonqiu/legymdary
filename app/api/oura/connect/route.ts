@@ -1,3 +1,4 @@
+import { DIRECT_SYNC } from "@legymdary/shared";
 import { randomBytes } from "node:crypto";
 import { authorizeUrl, ouraConfigured } from "@/lib/oura/client";
 import { ouraRedirectUri, STATE_COOKIE } from "@/lib/oura/redirect";
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user?.id) return Response.redirect(new URL("/login", request.url));
   const back = new URL("/oura", request.url);
-  if (!ouraConfigured()) {
+  if (!DIRECT_SYNC.oura || !ouraConfigured()) {
     back.searchParams.set("error", "not_configured");
     return Response.redirect(back);
   }

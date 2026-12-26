@@ -22,7 +22,7 @@ export function noNightMessage(o: {
   const one = o.sources.length === 1;
   const older = o.lastNight && o.lastNight < o.date ? o.lastNight : null;
   if (!o.sources.length) {
-    return { title: "No watch or ring connected", body: "Connect Garmin, Oura, Apple Health or Health Connect to see readiness and sleep.", lastNight: null };
+    return { title: "No watch or ring connected", body: "Connect Apple Health or Health Connect in the One Up phone app to see readiness and sleep.", lastNight: null };
   }
   if (o.date !== o.today) {
     return { title: "No sleep recorded this night", body: `Nothing from ${list} for ${formatPretty(o.date)}.`, lastNight: older };

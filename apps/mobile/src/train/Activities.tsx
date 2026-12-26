@@ -98,7 +98,7 @@ export function Activities({ source, title = "Activities" }: { source?: string; 
       ) : (
         <QueryBoundary loading={false} error={q.error} hasData={q.hasData} onRetry={() => void q.refresh()}>
           {list.length + walks.length === 0 ? (
-            <EmptyState icon="train" title="No synced workouts" description="Runs, rides and other workouts from Garmin or your phone's health app show here after a sync." />
+            <EmptyState icon="train" title="No synced workouts" description="Runs, rides and other workouts from your phone's health app show here after a sync." />
           ) : (
             (all ? list : list.slice(0, SHOWN)).map((g) => <ActivityGroupRow key={g.key} g={g} />)
           )}

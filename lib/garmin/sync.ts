@@ -1,3 +1,4 @@
+import { DIRECT_SYNC } from "@legymdary/shared";
 import { and, eq, lt, or, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -263,6 +264,7 @@ export async function syncGarminForUser(
 
 /** Users whose last successful sync is older than `staleMs` (for cron). */
 export async function staleGarminUsers(staleMs: number): Promise<string[]> {
+  if (!DIRECT_SYNC.garmin) return [];
   const cutoff = new Date(Date.now() - staleMs);
   const rows = await db
     .select({ userId: garminConnections.userId })

@@ -10,6 +10,7 @@ import { mkdtempSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DIRECT_SYNC } from "@legymdary/shared";
 
 const dir = mkdtempSync(join(tmpdir(), "legymdary-garmin-"));
 process.env.DATABASE_URL = `file:${join(dir, "e2e.db")}`;
@@ -61,6 +62,8 @@ type Handler = (req: Request, ctx: never) => Promise<Response>;
 
 async function main() {
   await new Promise<void>((r) => server.listen(PORT, "127.0.0.1", r));
+  // Direct Garmin sync is switched off in the app; its code is kept, so keep it working.
+  DIRECT_SYNC.garmin = true;
   const { db } = await import("@/db");
   const schema = await import("@/db/schema");
   const { migrate } = await import("drizzle-orm/libsql/migrator");

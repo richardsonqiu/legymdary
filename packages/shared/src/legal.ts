@@ -1,7 +1,7 @@
 /* What the consent screens on the web and the phone say. The Terms and Privacy Policy themselves are web pages (lib/legal.ts). */
 
 /** Date of the current Terms and Privacy Policy. Changing it asks everyone to agree again. */
-export const LEGAL_VERSION = "2026-12-25";
+export const LEGAL_VERSION = "2026-12-26";
 export const MIN_AGE = 16;
 
 export const CONSENT_COPY = {
@@ -10,15 +10,15 @@ export const CONSENT_COPY = {
   terms: `I'm ${MIN_AGE} or older and I agree to the Terms and the Privacy Policy.`,
   healthTitle: "Keep my health data",
   health: "One Up stores what you log and sync: workouts, food, weight, sleep and heart rate. It needs this to work. We never sell it or use it for ads.",
-  aiTitle: "Use AI features",
-  ai: "Reads your meal photos and scans, and writes your coach brief. For this, the photo, your description or that day's numbers go to Anthropic, the company behind Claude. Optional.",
+  aiTitle: "Use One Up AI",
+  ai: "Reads your meal photos and scans, and writes your coach brief. For this, the photo, your description or that day's numbers are sent to an outside AI company that powers it. Optional.",
 } as const;
 
 /** The exact error every AI route gives while AI is off, so the apps can offer to turn it on. */
-export const AI_OFF = "AI features are off. Turn them on in Profile, under Privacy and data.";
+export const AI_OFF = "One Up AI is off. Turn it on in Profile, under Privacy and data.";
 export const AI_ASK = {
-  title: "Turn on AI features?",
-  message: "Your photo, description or that day's numbers go to Anthropic, the company behind Claude, to make the estimate or brief. You can turn this off in Profile.",
+  title: "Turn on One Up AI?",
+  message: "Your photo, description or that day's numbers are sent to an outside AI company that powers One Up AI, to make the estimate or brief. You can turn this off in Profile.",
   action: "Turn on",
 } as const;
 

@@ -1,3 +1,4 @@
+import { DIRECT_SYNC, PAUSED_SYNC } from "@legymdary/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { bodyStats, garminActivities, garminConnections, garminDatasets, garminRaw, sourceDaily } from "@/db/schema";
@@ -11,6 +12,7 @@ import { HOUR, RateLimitError } from "./util";
 /** Connect, sync and disconnect Garmin. Used by the web's server actions and /api/v1/garmin (the apps). */
 
 export async function connectGarmin(userId: string, apiKey: string): Promise<{ ok: true; sync: SyncResult } | { error: string }> {
+  if (!DIRECT_SYNC.garmin) return { error: PAUSED_SYNC.error };
   const limit = await rateLimit(`garmin:connect:${userId}`, 10, HOUR);
   if (!limit.ok) return { error: tooMany(limit.retryAfterSec) };
   const key = apiKey?.trim();
@@ -43,6 +45,7 @@ export async function connectGarmin(userId: string, apiKey: string): Promise<{ o
 }
 
 export async function syncGarminNow(userId: string): Promise<SyncResult> {
+  if (!DIRECT_SYNC.garmin) return { ok: false, days: 0, activities: 0, weighIns: 0, warnings: [], error: PAUSED_SYNC.error };
   const limit = await rateLimit(`garmin:sync:${userId}`, 20, HOUR);
   if (!limit.ok) throw new RateLimitError(tooMany(limit.retryAfterSec), limit.retryAfterSec);
   return syncGarminForUser(userId, { days: 7 });

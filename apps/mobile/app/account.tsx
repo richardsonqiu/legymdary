@@ -1,4 +1,4 @@
-import { AUTO_RULE, BADGES, CATEGORIES, CATEGORY_INFO, DEVICE_LABEL, formatPretty, type ConnectionsResponse, type Device } from "@legymdary/shared";
+import { AUTO_RULE, DIRECT_SYNC, BADGES, CATEGORIES, CATEGORY_INFO, DEVICE_LABEL, formatPretty, type ConnectionsResponse, type Device } from "@legymdary/shared";
 import { File, Paths } from "expo-file-system";
 import { useRouter, type Href } from "expo-router";
 import * as Sharing from "expo-sharing";
@@ -177,6 +177,7 @@ function Sources({ c }: { c: ConnectionsResponse }) {
       : "Not set up";
   return (
     <View style={{ gap: 8 }}>
+      {DIRECT_SYNC.garmin ? (
       <ConnectionRow
         icon="watch"
         title="Garmin"
@@ -185,6 +186,7 @@ function Sources({ c }: { c: ConnectionsResponse }) {
         note={g ? undefined : "Syncs calories burned, sleep, recovery and activities on its own"}
         onPress={() => router.push("/garmin" as Href)}
       />
+      ) : null}
       <ConnectionRow
         icon={ios ? "apple" : "heart"}
         title={ios ? "Apple Health" : "Health Connect"}
@@ -193,9 +195,16 @@ function Sources({ c }: { c: ConnectionsResponse }) {
         note={phone ? undefined : ios ? "Apple Watch and iPhone data, synced from this phone" : "Data from your phone and watch apps"}
         onPress={() => router.push("/health" as Href)}
       />
+      {DIRECT_SYNC.oura ? (
       <ConnectionRow icon="ring" title="Oura Ring" on={c.oura} status={c.oura ? "Connected. Open on web" : "Not connected. Open on web"} note="Set up and manage on the website" onPress={() => void Linking.openURL(`${API_URL}/oura`)} />
+      ) : null}
+      {DIRECT_SYNC.garmin ? (
       <ConnectionRow icon="sheet" title="All Garmin data" status="Open on web" note="Browse every day Garmin sent" onPress={() => void Linking.openURL(`${API_URL}/garmin/data`)} />
-      {g && phone ? <Muted>{AUTO_RULE}</Muted> : <Muted>Wear a Garmin and use {ios ? "Apple Health" : "Health Connect"}? Connect both: nothing is counted twice.</Muted>}
+      ) : null}
+      {(c.paused ?? []).map((d) => (
+        <ConnectionRow key={d} icon={d === "oura" ? "ring" : "watch"} title={d === "oura" ? "Oura" : "Garmin"} on={false} status="Sync has ended. Your history is kept" note="Manage or delete it on the website" onPress={() => void Linking.openURL(`${API_URL}/${d}`)} />
+      ))}
+      <Muted>{DIRECT_SYNC.garmin && g && phone ? AUTO_RULE : `Wear a Garmin, Oura or another device? Turn on ${ios ? "Apple Health" : "Health Connect"} in its app, and One Up reads it from there.`}</Muted>
     </View>
   );
 }

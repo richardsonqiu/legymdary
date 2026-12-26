@@ -80,8 +80,9 @@ export function SourcePrefsCard({ prefs, devices }: { prefs: Prefs; devices: Dev
         );
       })}
       <p className="text-[11px] text-zinc-500">
-        {AUTO_RULE} Stress and Body Battery always come from Garmin
-        {devices.includes("oura") ? "; temperature, SpO2 and Oura's readiness always come from Oura" : ""}.
+        {AUTO_RULE}
+        {devices.includes("garmin") && " Stress and Body Battery always come from Garmin."}
+        {devices.includes("oura") && " Temperature, SpO2 and Oura's readiness always come from Oura."}
       </p>
       {error && <p className="text-sm text-amber-300">{error}</p>}
     </Card>

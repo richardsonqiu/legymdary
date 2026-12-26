@@ -11,7 +11,7 @@ export const GLOSSARY = {
   strain: "How hard yesterday was on your body, 0–21. Most training days land between 8 and 16.",
   loadRatio:
     "Your last week of training compared with your last month. 0.8–1.3 is the sweet spot; above 1.5 means you ramped up fast, which raises injury risk.",
-  energy: "Calories eaten minus calories burned (from Garmin). Negative = you're in a deficit (losing), positive = surplus (gaining).",
+  energy: "Calories eaten minus calories burned (from your watch). Negative = you're in a deficit (losing), positive = surplus (gaining).",
   patterns: "Links we found in your own history, like 'late dinners go with worse sleep'. They show what tends to happen together, not what causes what.",
   maintenance:
     "The calories that would keep your weight the same. Eat below it to lose fat, above it to gain. We measure it from your food log and weight trend when we can.",

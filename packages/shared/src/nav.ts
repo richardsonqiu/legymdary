@@ -1,3 +1,4 @@
+import { DIRECT_SYNC } from "./features";
 /**
  * App navigation: 5 bottom tabs (the most a phone shows comfortably), each a group of related pages shown as
  * sub-tabs at the top. A page belongs to the group whose `match` prefixes it.
@@ -68,8 +69,8 @@ export const CONNECT: NavGroup = {
   match: ["/connect", "/garmin", "/oura", "/apple-health"],
   tabs: [
     { href: "/connect", label: "All" },
-    { href: "/garmin", label: "Garmin" },
-    { href: "/oura", label: "Oura" },
+    ...(DIRECT_SYNC.garmin ? [{ href: "/garmin", label: "Garmin" }] : []),
+    ...(DIRECT_SYNC.oura ? [{ href: "/oura", label: "Oura" }] : []),
     { href: "/apple-health", label: "Apple" },
     { href: "/connect/import", label: "File" },
   ],

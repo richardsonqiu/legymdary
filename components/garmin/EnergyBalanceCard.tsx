@@ -101,7 +101,7 @@ export function EnergyBalanceCard({ rows }: { rows: EnergyRow[] }) {
 
       <div className="flex items-center gap-4 text-[11px] text-zinc-500">
         <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-emerald-400" />Eaten</span>
-        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-zinc-500" />Burned (Garmin)</span>
+        <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-zinc-500" />Burned</span>
       </div>
 
       {avgNet != null ? (

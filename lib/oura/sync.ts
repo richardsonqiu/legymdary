@@ -13,6 +13,7 @@
  *
  * Which device is used for what is decided afterwards by resolveDays().
  */
+import { DIRECT_SYNC } from "@legymdary/shared";
 import { and, eq, isNull, like, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { garminActivities, garminRaw, ouraConnections, sourceDaily } from "@/db/schema";
@@ -106,6 +107,7 @@ async function optional<T>(p: Promise<T[]>, warnings: string[], label: string): 
 }
 
 export async function syncOuraForUser(userId: string, opts: { days?: number } = {}): Promise<OuraSyncResult> {
+  if (!DIRECT_SYNC.oura) throw new Error("Oura sync is switched off.");
   const today = todayStr();
   try {
     const token = await accessToken(userId);
@@ -370,6 +372,7 @@ export async function syncOuraForUser(userId: string, opts: { days?: number } = 
 
 /** Users whose Oura data is older than `staleMs` (for the daily cron). */
 export async function staleOuraUsers(staleMs: number): Promise<string[]> {
+  if (!DIRECT_SYNC.oura) return [];
   const rows = await db
     .select({ userId: ouraConnections.userId })
     .from(ouraConnections)

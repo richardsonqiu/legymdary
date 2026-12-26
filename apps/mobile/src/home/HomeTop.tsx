@@ -5,6 +5,7 @@ import { Avatar } from "../social/parts";
 import { useTheme } from "../theme";
 import { Card, FactorChip, Logo, Pill, ScoreRing, Text, TickBar, toneWord, useTones } from "../ui";
 import { RECOVERY } from "./links";
+import { SyncEnded } from "./SyncEnded";
 import { TodayNotice } from "./TodayNotice";
 
 const ADVICE: Record<"push" | "normal" | "easy", string> = {
@@ -96,6 +97,7 @@ export function HomeScoresView({ d }: { d: TodayResponse }) {
       </View>
       ) : null}
 
+      {d.syncEnded ? <SyncEnded /> : null}
       {s ? <TodayNotice today={d.date} scores={s} /> : null}
 
       {big ? (

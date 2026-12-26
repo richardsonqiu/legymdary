@@ -39,6 +39,8 @@ export const connectionsResponseSchema = z.object({
   /** A ring connected on the web. The apps don't manage it, but it can appear as a source. */
   oura: z.boolean(),
   prefs: prefsSchema,
+  /** Devices whose direct sync has ended and whose history is still here. */
+  paused: z.array(z.string()).optional(),
 });
 export type ConnectionsResponse = z.infer<typeof connectionsResponseSchema>;
 

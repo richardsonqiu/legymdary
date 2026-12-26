@@ -1,3 +1,4 @@
+import { DIRECT_SYNC } from "@legymdary/shared";
 import { cache } from "react";
 import {
   and,
@@ -999,6 +1000,7 @@ export type GarminStatus = {
 /** Connection status without any secrets. */
 /** Cached per request: several components on a page share it. */
 export const getGarminStatus = cache(async function getGarminStatus(): Promise<GarminStatus | null> {
+  if (!DIRECT_SYNC.garmin) return null;
   const userId = await requireUserId();
   const [row] = await db
     .select({
@@ -1165,6 +1167,7 @@ export type OuraStatus = {
 
 /** Oura connection status without tokens. Cached per request. */
 export const getOuraStatus = cache(async function getOuraStatus(): Promise<OuraStatus | null> {
+  if (!DIRECT_SYNC.oura) return null;
   const userId = await requireUserId();
   const [row] = await db
     .select({

@@ -18,14 +18,14 @@ export function TrainingWeeksChart({ weeks, types }: { weeks: TrainingWeek[]; ty
   if (totalSessions === 0) {
     return (
       <p className="rounded-xl border border-dashed border-zinc-800 px-4 py-10 text-center text-sm text-zinc-500">
-        Log a workout or connect Garmin to see your weekly training.
+        Log a workout or connect your watch to see your weekly training.
       </p>
     );
   }
   const data = weeks.map((w) => ({
     week: w.week,
     Gym: metric === "minutes" ? w.gymMin : w.gymSessions,
-    Garmin: metric === "minutes" ? w.garminMin : w.garminSessions,
+    Watch: metric === "minutes" ? w.garminMin : w.garminSessions,
   }));
   const last4 = weeks.slice(-4);
   const avgMin = Math.round(last4.reduce((a, w) => a + w.gymMin + w.garminMin, 0) / last4.length);
@@ -42,7 +42,7 @@ export function TrainingWeeksChart({ weeks, types }: { weeks: TrainingWeek[]; ty
               <span className="h-2.5 w-2.5 rounded-sm" style={{ background: GYM }} /> Gym (logged here)
             </span>
             <span className="flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: GARMIN }} /> Garmin
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: GARMIN }} /> Watch
             </span>
           </div>
         </div>
@@ -76,13 +76,13 @@ export function TrainingWeeksChart({ weeks, types }: { weeks: TrainingWeek[]; ty
               formatter={(v, n) => [metric === "minutes" ? `${v} min` : `${v}`, n]}
             />
             <Bar dataKey="Gym" stackId="t" fill={GYM} radius={[0, 0, 0, 0]} />
-            <Bar dataKey="Garmin" stackId="t" fill={GARMIN} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="Watch" stackId="t" fill={GARMIN} radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </ChartFrame>
       {types.length > 0 && (
         <div>
-          <div className="mb-1.5 text-[11px] uppercase tracking-wide text-zinc-500">Garmin activities · last 90 days</div>
+          <div className="mb-1.5 text-[11px] uppercase tracking-wide text-zinc-500">Watch activities · last 90 days</div>
           <ul className="divide-y divide-zinc-800/70 text-sm">
             {types.slice(0, 6).map((t) => (
               <li key={t.type} className="flex items-baseline justify-between gap-3 py-1.5">

@@ -36,7 +36,7 @@ export function TodayFoodCard({
       />
       {!!bonusByDate?.[today] && (
         <p className="-mt-2 text-xs text-emerald-300/80">
-          +{bonusByDate[today]} kcal added for today&apos;s extra activity (Garmin)
+          +{bonusByDate[today]} kcal added for today&apos;s extra activity
         </p>
       )}
       <Link href="/food" transitionTypes={["nav-forward"]} className={buttonClass("secondary", "md", "w-full")}>

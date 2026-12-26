@@ -58,7 +58,7 @@ export function ConsentScreen() {
   const [health, setHealth] = useState(false);
   const [ai, setAi] = useState(consent?.ai ?? false);
   const save = async () => {
-    const c = await run("save", () => api.saveConsent({ ...(askTerms ? { terms: LEGAL_VERSION } : {}), health: true, ai }), "Couldn't save");
+    const c = await run("save", () => api.saveConsent({ ...(askTerms ? { terms: consent?.version ?? LEGAL_VERSION } : {}), health: true, ai }), "Couldn't save");
     if (c) setConsent(c);
   };
   const remove = async () => {

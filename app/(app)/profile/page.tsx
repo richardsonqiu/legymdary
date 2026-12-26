@@ -31,7 +31,7 @@ export default async function ProfilePage() {
   const rows = [
     { href: "/social/profile", icon: PeopleIcon, title: "What others see", sub: p ? `${p.shared.length + (p.showBadges ? 1 : 0)} things shared${p.isPrivate ? ", private account" : ""}` : "Nothing yet" },
     { href: "/plan", icon: TargetIcon, title: "Goal and plan", sub: "Target weight, pace and calories" },
-    { href: "/connect", icon: PlugIcon, title: "Watches and apps", sub: "Garmin, Apple Health, Oura, imports" },
+    { href: "/connect", icon: PlugIcon, title: "Watches and apps", sub: "Apple Health, Health Connect, imports" },
     { href: "/connect#export", icon: DownloadIcon, title: "Export my data", sub: "Workouts, food, body and watch data" },
     { href: "/profile/privacy", icon: LockIcon, title: "Privacy and data", sub: "AI, policies, delete account" },
   ];
