@@ -36,6 +36,8 @@ import { scheduleOuraSync } from "@/lib/oura/background";
 import { NudgePopup } from "@/components/nudge/NudgePopup";
 import { RhythmReadyCard } from "@/components/meal/RhythmReadyCard";
 import { Timeline } from "@/components/timeline/Timeline";
+import { SyncEndedNotice } from "@/components/connect/PausedSource";
+import { pausedSources } from "@/lib/paused-sources";
 import { WatchLinkCards } from "@/components/WatchLinkCards";
 import { getWatchLinkPrompts } from "@/lib/services/watch-link";
 import { getTimeline } from "@/lib/services/timeline";
@@ -93,6 +95,7 @@ export default async function DashboardPage() {
   const { card, todaySynced } = user?.id
     ? await homeRecovery(user.id, energy, serverToday)
     : { card: null, todaySynced: false };
+  const syncEnded = user?.id ? (await pausedSources(user.id)).length > 0 : false;
   const [timeline, watchPrompts] = user?.id
     ? await Promise.all([getTimeline(user.id, serverToday, serverToday, { card }), getWatchLinkPrompts(user.id, serverToday)])
     : [null, []];
@@ -114,7 +117,7 @@ export default async function DashboardPage() {
     battery: card?.bodyBattery?.wake ?? null,
     garminConnected: !!energy.garmin || !!energy.oura || energy.healthConnect,
     missing:
-      energy.wearable && card?.lastNight.sleepScore == null && card?.lastNight.sleepHours == null
+      recoverySources(energy).length > 0 && card?.lastNight.sleepScore == null && card?.lastNight.sleepHours == null
         ? { today: serverToday, sources: recoverySources(energy), todaySynced }
         : null,
     appleHealth: !energy.garmin && !energy.oura && !!energy.appleHealth,
@@ -148,6 +151,8 @@ export default async function DashboardPage() {
 
       {/* The welcome badge has its place in the first steps. */}
       <NewBadges key={fresh.join()} ids={fresh} />
+
+      {syncEnded && <SyncEndedNotice />}
 
       <FirstSteps g={guide} />
 
@@ -284,7 +289,7 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      {!energy.wearable && (
+      {!recoverySources(energy).length && !syncEnded && (
         <Link
           href="/connect"
           transitionTypes={["nav-forward"]}
@@ -292,7 +297,7 @@ export default async function DashboardPage() {
         >
           <WatchIcon className="h-5 w-5 shrink-0 text-zinc-500" />
           <span>
-            <b>Connect Garmin or Apple Watch</b>
+            <b>Connect your watch or ring</b>
             <span className="block text-xs text-zinc-500">
               See calories in vs out, recovery and your real maintenance
               calories.

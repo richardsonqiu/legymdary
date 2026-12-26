@@ -1,17 +1,27 @@
-import { userToday } from "@/lib/session";
+import { PausedSource } from "@/components/connect/PausedSource";
+import { pausedSources } from "@/lib/paused-sources";
+import { requireUserId, userToday } from "@/lib/session";
 import Link from "next/link";
 import { PageTransition } from "@/components/PageTransition";
 import { GarminActivityList } from "@/components/garmin/GarminActivityList";
 import { GarminConnect } from "@/components/garmin/GarminConnect";
 import { PageHeader, SectionTitle } from "@/components/ui";
 import { getGarminActivities, getGarminStatus } from "@/lib/queries";
-import { sourceOfKey } from "@legymdary/shared";
+import { DIRECT_SYNC, sourceOfKey } from "@legymdary/shared";
 import { addDaysStr } from "@legymdary/shared";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Garmin" };
 
 export default async function GarminPage() {
+  if (!DIRECT_SYNC.garmin) {
+    return (
+      <PageTransition className="space-y-7">
+        <PageHeader title="Garmin" subtitle="Your history from Garmin" />
+        <PausedSource device="garmin" hasData={(await pausedSources(await requireUserId())).includes("garmin")} />
+      </PageTransition>
+    );
+  }
   const today = (await userToday());
   const [status, activities] = await Promise.all([
     getGarminStatus(),

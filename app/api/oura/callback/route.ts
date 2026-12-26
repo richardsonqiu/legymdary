@@ -1,3 +1,4 @@
+import { DIRECT_SYNC } from "@legymdary/shared";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { exchangeCode, OuraError } from "@/lib/oura/client";
@@ -35,6 +36,7 @@ export async function GET(request: Request) {
 
   const user = await getSessionUser();
   if (!user?.id) return Response.redirect(new URL("/login", request.url));
+  if (!DIRECT_SYNC.oura) return done({});
   const state = url.searchParams.get("state") ?? "";
   const expected = cookie(request, STATE_COOKIE);
   if (!expected || !state || !same(state, expected) || !state.endsWith(`.${user.id}`)) {

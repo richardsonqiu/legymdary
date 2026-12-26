@@ -50,8 +50,7 @@ export function AiBrief({
   if (!aiReady) {
     return (
       <Card className="text-sm text-zinc-400">
-        The AI brief needs <code>ANTHROPIC_API_KEY</code> set on the server. All the numbers below
-        still work without it.
+        The AI brief isn&apos;t available right now. All the numbers below still work without it.
       </Card>
     );
   }

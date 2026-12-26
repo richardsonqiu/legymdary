@@ -5,13 +5,23 @@ import { OuraExtrasCard } from "@/components/oura/OuraExtrasCard";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
 import { ouraConfigured } from "@/lib/oura/client";
 import { getGarminActivities, getOuraExtras, getOuraStatus } from "@/lib/queries";
-import { userToday } from "@/lib/session";
-import { sourceOfKey, addDaysStr } from "@legymdary/shared";
+import { PausedSource } from "@/components/connect/PausedSource";
+import { pausedSources } from "@/lib/paused-sources";
+import { requireUserId, userToday } from "@/lib/session";
+import { DIRECT_SYNC, sourceOfKey, addDaysStr } from "@legymdary/shared";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Oura" };
 
 export default async function OuraPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  if (!DIRECT_SYNC.oura) {
+    return (
+      <PageTransition className="space-y-7">
+        <PageHeader title="Oura" subtitle="Your history from Oura" />
+        <PausedSource device="oura" hasData={(await pausedSources(await requireUserId())).includes("oura")} />
+      </PageTransition>
+    );
+  }
   const sp = await searchParams;
   const flash = sp.connected === "1" ? "connected" : typeof sp.error === "string" ? sp.error.slice(0, 20) : null;
   const today = await userToday();

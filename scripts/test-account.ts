@@ -38,10 +38,10 @@ async function main() {
   /* ---- Consent ---- */
   const ana = await signUp("ana@example.test", LEGAL_VERSION);
   const ben = await signUp("ben@example.test"); // an older phone app
-  assert.deepEqual((await call(ana.token, "me", "GET")).json.consent, { terms: true, health: false, ai: null });
-  assert.deepEqual((await call(ben.token, "me", "GET")).json.consent, { terms: false, health: false, ai: null });
+  assert.deepEqual((await call(ana.token, "me", "GET")).json.consent, { terms: true, health: false, ai: null, version: LEGAL_VERSION });
+  assert.deepEqual((await call(ben.token, "me", "GET")).json.consent, { terms: false, health: false, ai: null, version: LEGAL_VERSION });
   assert.equal((await call(ben.token, "me/consent", "POST", { terms: "1999-01-01" })).json.terms, false, "an old version is not agreement");
-  assert.deepEqual((await call(ana.token, "me/consent", "POST", { health: true, ai: false })).json, { terms: true, health: true, ai: false });
+  assert.deepEqual((await call(ana.token, "me/consent", "POST", { health: true, ai: false })).json, { terms: true, health: true, ai: false, version: LEGAL_VERSION });
 
   /* ---- AI off means no request leaves ---- */
   const analyze = (t: string) => call(t, "meals/analyze", "POST", { image: null, hint: "chicken rice" });
@@ -66,6 +66,21 @@ async function main() {
   assert.equal(safe.yesterday.steps, null);
   assert.deepEqual([safe.trends7d.sleepHours, safe.trends7d.hrv, safe.trends7d.steps, safe.load, safe.patterns, safe.flags], [null, null, null, null, [], []]);
   assert.equal(safe.yesterday.eatenKcal, card.yesterday.eatenKcal);
+
+  /* ---- Garmin and Oura are switched off: no connecting, keys gone, history kept ---- */
+  await db.insert(s.garminConnections).values({ userId: ana.user.id, apiKeyEnc: "x", keyHint: "abcd", status: "ok" } as typeof s.garminConnections.$inferInsert);
+  await db.insert(s.ouraConnections).values({ userId: ana.user.id, accessTokenEnc: "x", refreshTokenEnc: "x", expiresAt: new Date(), scopes: "" } as typeof s.ouraConnections.$inferInsert);
+  assert.match((await call(ana.token, "garmin", "POST", { apiKey: "a".repeat(40) })).json.error, /has ended/);
+  assert.equal((await call(ana.token, "garmin/sync", "POST", {})).json.ok, false);
+  const links = (await call(ana.token, "connections", "GET")).json;
+  assert.deepEqual([links.garmin, links.oura, links.paused], [null, false, ["oura"]]);
+  const { execFileSync } = await import("node:child_process");
+  const retire = (env: object) => execFileSync("npx", ["tsx", "scripts/retire-connections.ts"], { env: { ...process.env, ...env } });
+  retire({ VERCEL: "1", VERCEL_ENV: "preview" });
+  assert.equal((await db.select().from(s.garminConnections)).length, 1, "a preview build deletes nothing");
+  retire({ VERCEL: "1", VERCEL_ENV: "production" });
+  assert.equal((await db.select().from(s.garminConnections)).length + (await db.select().from(s.ouraConnections)).length, 0);
+  assert.equal((await db.select().from(s.sourceDaily)).length, 1, "the history stays");
 
   /* ---- Deleting: something in every table, for both, then one leaves ---- */
   const a = ana.user.id;

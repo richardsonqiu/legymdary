@@ -1,5 +1,6 @@
 "use server";
 
+import { DIRECT_SYNC, PAUSED_SYNC } from "@legymdary/shared";
 import { cleanPrefs } from "@legymdary/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -426,6 +427,7 @@ export async function disconnectGarmin(deleteData: boolean): Promise<void> {
 
 /** Runs one time-boxed step of the "import everything" job. Call repeatedly until done. */
 export async function runGarminImportStep(): Promise<ImportStatus | { error: string }> {
+  if (!DIRECT_SYNC.garmin) return { error: PAUSED_SYNC.error };
   const userId = await requireUserId();
   const limit = await rateLimit(`garmin:import:${userId}`, 120, HOUR);
   if (!limit.ok) return { error: tooMany(limit.retryAfterSec) };
@@ -717,6 +719,7 @@ export async function removeSheetImport(importId: number): Promise<{ ok: true } 
 /* ------------------------------------------------------------------ */
 
 export async function syncOuraNow(): Promise<{ ok: true; days: number; nights: number; workouts: number } | { error: string }> {
+  if (!DIRECT_SYNC.oura) return { error: PAUSED_SYNC.error };
   const userId = await requireUserId();
   const limit = await rateLimit(`oura:manual:${userId}`, 6, HOUR);
   if (!limit.ok) return { error: tooMany(limit.retryAfterSec) };

@@ -3,6 +3,7 @@ import { hasHealthConnectData } from "@/lib/apple-health/store";
 import { scheduleGarminSync } from "@/lib/garmin/background";
 import { getAppleHealthStatus, getGarminStatus, getOuraStatus, getSourcePrefs } from "@/lib/queries";
 import { rateLimit, tooMany } from "@/lib/rate-limit";
+import { pausedSources } from "@/lib/paused-sources";
 import { body, ok, route } from "@/lib/services/http";
 import { HOUR, RateLimitError } from "@/lib/services/util";
 import { resolveDays, savePrefs } from "@/lib/sources";
@@ -33,6 +34,7 @@ export const GET = route(async (_request, { userId }) => {
     healthConnect,
     oura: !!oura,
     prefs,
+    paused: await pausedSources(userId),
   };
   return ok(res);
 });

@@ -1,3 +1,4 @@
+import { DIRECT_SYNC } from "@legymdary/shared";
 import { BackLink } from "@/components/BackLink";
 import { formatPretty } from "@legymdary/shared";
 import Link from "next/link";
@@ -251,7 +252,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
           <Row label="Temperature" value={a.tempMin != null || a.tempMax != null ? `${r(a.tempMin) ?? "–"}–${r(a.tempMax) ?? "–"} °C` : null} />
           <Row label="Sweat loss (estimate)" value={a.sweatMl != null ? `${r(a.sweatMl)} ml` : null} hint="Roughly how much to drink back" />
         </Card>
-        {!fromApple && !fromSheet && !fromOura && (
+        {DIRECT_SYNC.garmin && !fromApple && !fromSheet && !fromOura && (
           <a href={`/api/garmin/fit/${a.id}`} className="mt-2 block text-center text-xs text-zinc-500 underline">
             Download original .FIT file
           </a>

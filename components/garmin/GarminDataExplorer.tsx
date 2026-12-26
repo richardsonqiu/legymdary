@@ -211,7 +211,7 @@ export function GarminDataExplorer({
         <Card className="space-y-2">
           <a href="/api/garmin/inventory" className="block rounded-lg px-1 py-1.5 text-sm hover:bg-zinc-800">
             📋 Data inventory (Markdown): every field, coverage and value ranges, personal identifiers
-            redacted. <b>Share this with Claude to design your analysis.</b>
+            redacted. <b>Share this to design your analysis.</b>
           </a>
           <a href="/api/garmin/inventory?format=json" className="block rounded-lg px-1 py-1.5 text-sm hover:bg-zinc-800">
             📋 Data inventory (JSON)

@@ -140,7 +140,7 @@ export default function Home() {
         <Pressable accessibilityRole="button" onPress={() => router.push("/account" as Href)} style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: 1, borderStyle: "dashed", borderColor: t.controlBorder, paddingHorizontal: 16, paddingVertical: 12 }}>
           <Icon name="watch" size={20} color={t.muted2} />
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontWeight: "700" }}>Connect Garmin or {Platform.OS === "ios" ? "Apple Watch" : "Health Connect"}</Text>
+            <Text style={{ fontSize: 14, fontWeight: "700" }}>Connect {Platform.OS === "ios" ? "Apple Health" : "Health Connect"}</Text>
             <Text variant="caption" style={{ color: t.muted2 }}>
               See calories in vs out, recovery and your real maintenance calories.
             </Text>

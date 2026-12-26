@@ -16,7 +16,7 @@ export function ReadinessHero({ r }: { r: DayCard["readiness"] }) {
         <p className="font-medium text-zinc-200">Readiness unlocks soon</p>
         <p className="mt-1">
           It compares last night&apos;s HRV, resting HR and sleep with your own baseline, which needs
-          about 10–14 nights of Garmin data.
+          about 10–14 nights of sleep data.
         </p>
       </Card>
     );

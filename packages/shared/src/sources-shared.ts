@@ -3,6 +3,8 @@
  * Server-side storage and resolving live in lib/sources.ts.
  */
 
+import { DIRECT_SYNC } from "./features";
+
 export const DEVICES = ["garmin", "oura", "apple", "health_connect"] as const;
 export type Device = (typeof DEVICES)[number];
 export const CATEGORIES = ["sleep", "recovery", "activity", "workouts"] as const;
@@ -13,7 +15,9 @@ export const DEFAULT_PREFS: Prefs = { sleep: "auto", recovery: "auto", activity:
 
 /** What "Auto" does, in the words both apps show. */
 export const AUTO_RULE =
-  "Nothing is counted twice. On Auto, Apple Health is used first, and Garmin when it has more for that day or workout.";
+  DIRECT_SYNC.garmin
+  ? "Nothing is counted twice. On Auto, Apple Health is used first, and Garmin when it has more for that day or workout."
+  : "Nothing is counted twice. On Auto, One Up picks the source with the most for that day or workout.";
 
 export const DEVICE_LABEL: Record<Device, string> = { garmin: "Garmin", oura: "Oura", apple: "Apple Health", health_connect: "Health Connect" };
 export const CATEGORY_INFO: Record<Category, { label: string; covers: string }> = {

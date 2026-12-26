@@ -164,7 +164,8 @@ export const getEnergyContext = cache(async (): Promise<EnergyContext> => {
     oura,
     healthConnect,
     // Phone health sync (Health Connect) counts too: its nights feed Readiness and Sleep.
-    wearable: !!garmin || !!appleHealth || !!oura || healthConnect,
+    // So does recent history from a device that no longer syncs.
+    wearable: !!garmin || !!appleHealth || !!oura || healthConnect || garminDays.length > 0,
     goals,
     body,
     plan,

@@ -1,3 +1,4 @@
+import { DIRECT_SYNC } from "@legymdary/shared";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { garminConnections } from "@/db/schema";
@@ -10,6 +11,7 @@ import { getSessionUser } from "@/lib/session";
 export async function GET(_req: Request, ctx: { params: Promise<{ activityId: string }> }) {
   const user = await getSessionUser();
   if (!user?.id) return new Response("Not signed in", { status: 401 });
+  if (!DIRECT_SYNC.garmin) return new Response("Garmin sync has ended.", { status: 410 });
   const { activityId } = await ctx.params;
   if (!/^\d{1,20}$/.test(activityId)) return new Response("Bad activity id", { status: 400 });
   const [conn] = await db

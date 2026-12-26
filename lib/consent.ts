@@ -11,7 +11,7 @@ export async function getConsent(userId: string): Promise<ConsentDto | null> {
     .leftJoin(consents, eq(consents.userId, users.id))
     .where(eq(users.id, userId))
     .limit(1);
-  return row ? { terms: row.terms === LEGAL_VERSION, health: !!row.health, ai: row.ai } : null;
+  return row ? { terms: row.terms === LEGAL_VERSION, health: !!row.health, ai: row.ai, version: LEGAL_VERSION } : null;
 }
 
 export async function saveConsent(userId: string, c: ConsentRequest): Promise<void> {

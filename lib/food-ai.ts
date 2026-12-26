@@ -252,7 +252,7 @@ async function attempt(
   } catch (err) {
     // A bad key is the same for every model — don't bother retrying.
     if (err instanceof Anthropic.AuthenticationError) {
-      return { kind: "fatal", error: "The server's Anthropic API key was rejected." };
+      return { kind: "fatal", error: "One Up AI isn't available right now." };
     }
     if (err instanceof Anthropic.PermissionDeniedError) {
       return { kind: "fatal", error: "This API key can't use the AI model." };
@@ -295,7 +295,7 @@ export async function analyzeMealImage(input: {
       ok: false,
       usage: [],
       error:
-        "AI analysis isn't configured. Set ANTHROPIC_API_KEY on the server, or enter the meal manually.",
+        "One Up AI isn't available right now. Enter the meal by hand.",
     };
   }
 

@@ -16,7 +16,7 @@ export const PRIVACY: LegalSection[] = [
         "We keep what you log and sync so the app can show it back to you.",
         "We don't sell your data, show ads or use trackers.",
         "Others see only what you choose to share. Every stat starts off.",
-        "AI features are optional and use Anthropic's Claude.",
+        "One Up AI is optional.",
         "You can export your data or delete your account yourself, any time.",
       ],
     ],
@@ -28,11 +28,12 @@ export const PRIVACY: LegalSection[] = [
       [
         "Account: your email, name and a scrambled (hashed) password. With Google sign-in, your name, email and picture from Google.",
         "What you log: workouts, meals and small meal photos, weight, waist, body fat, body scans, goals, sex, birth year, height and activity level.",
-        "What you connect: steps, calories, sleep, heart rate, heart rate variability, breathing, blood oxygen, weight and activities from Garmin, Oura, Apple Health or Health Connect. Only the sources you connect, and we only read from them.",
+        "What you connect: steps, calories, sleep, heart rate, heart rate variability, breathing, blood oxygen, weight, body fat and activities from Apple Health or Health Connect, including what your watch, ring or scale puts there. Only what you allow, and we only read, never write.",
         "Social: your handle, bio, country if you pick one, follows, likes, published workouts, blocks and reports.",
         "Technical: your IP address and email are used to limit repeated sign-in attempts, and our host keeps short-term server logs.",
       ],
-      "Garmin's activity records can include where an activity took place, such as its starting point. We keep it with the record and never show it to other people. We don't ask for your phone's location, contacts or advertising ID.",
+      "We don't ask for your phone's location, contacts or advertising ID.",
+      "Garmin and Oura: One Up used to connect to them directly. That has ended and we deleted those keys. If you used it, the history it brought in stays until you delete it in Connections or delete your account. Old Garmin activity records can include where an activity started; we never show that to other people.",
     ],
   },
   {
@@ -40,18 +41,18 @@ export const PRIVACY: LegalSection[] = [
     title: "Your health data",
     body: [
       "Much of the above is health data: food, body measurements, sleep, heart rate and training. We keep it only because you said yes, and only to run the features you see: your diary, targets, recovery, trends, badges and recaps.",
-      "We never sell it, use it for ads or marketing, or give it to insurers, employers or data brokers. Data from Apple Health and Health Connect follows the same rules, and we never write to them or store it in iCloud.",
-      "The app can't work without this data, so to take back your yes, disconnect a source and delete its data, or delete your account. This section is also our consumer health data privacy policy for places that ask for one, such as Washington State.",
+      "We never sell it, use it for ads or marketing, or give it to insurers, employers or data brokers. Data from Apple Health and Health Connect follows the same rules, and we never write to them or store it in iCloud. You can stop sharing any time in your phone's Apple Health or Health Connect settings.",
+      "The app can't work without this data, so to take back your yes, stop sharing in your phone's health settings and delete that data in Connections, or delete your account. This section is also our consumer health data privacy policy for places that ask for one, such as Washington State.",
     ],
   },
   {
     id: "ai",
-    title: "AI features",
+    title: "One Up AI",
     body: [
-      "If you turn AI on, we send these to Anthropic, the company behind Claude:",
+      "One Up AI runs on technology from an outside AI company. If you turn it on, we send that company:",
       ["Meal estimates: the photo or your description.", "Body scans: the screenshots you pick.", "Coach brief and questions: that day's numbers, such as sleep, food, training and body data, and your question."],
-      "We don't send your name or email. Anthropic's business terms say it doesn't train its models on this, and its standard is to delete it within 30 days unless the law or a safety review needs longer. Data from an Oura Ring is never sent to AI.",
-      "You can turn AI off in Profile, under Privacy and data. Meals can always be typed in by hand.",
+      "We don't send your name or email. The company's business terms say it doesn't train its models on this, and its standard is to delete it within 30 days unless the law or a safety review needs longer. Health data that reached us through Apple Health or Health Connect can be part of that day's numbers. Data we once got directly from Oura is not.",
+      "You can turn One Up AI off in Profile, under Privacy and data. Meals can always be typed in by hand.",
     ],
   },
   {
@@ -69,9 +70,9 @@ export const PRIVACY: LegalSection[] = [
       [
         "Vercel: hosts the website and app server.",
         "Turso: stores the database.",
-        "Anthropic: AI features, if you turn them on.",
+        "An outside AI company: powers One Up AI, if you turn it on.",
         "Google: sign-in, if you use it.",
-        "Garmin and Oura: send us your data, if you connect them. Their own privacy policies cover what they hold.",
+        "Apple Health and Health Connect: pass us the data you allow on your phone. Apple's and Google's own privacy policies cover what they hold.",
       ],
       "They may use the data only to provide their service to us. We may also share data if the law requires it, or to protect someone's safety. If One Up is ever sold or merged, we'll tell you before your data moves, and you can delete it first.",
       "These companies work in several countries, including India, where our server runs, and the United States, so your data may be processed outside your own country.",
@@ -92,8 +93,8 @@ export const PRIVACY: LegalSection[] = [
       [
         "See and correct your data in the app.",
         "Export workouts, food, body and watch data as CSV files.",
-        "Turn off AI, or anything you share on Social.",
-        "Disconnect a watch or ring, and delete what it sent.",
+        "Turn off One Up AI, or anything you share on Social.",
+        "Stop sharing from Apple Health or Health Connect, and delete what they sent.",
         "Delete your account in Profile, under Privacy and data.",
       ],
       "Depending on where you live, such as the EU, the UK, Singapore or some US states, the law gives you these and other rights, including to object, to limit how we use your data and to complain to your data protection authority. We don't treat you differently for using them.",
@@ -103,7 +104,7 @@ export const PRIVACY: LegalSection[] = [
   {
     id: "safe",
     title: "Keeping it safe",
-    body: ["Data travels encrypted. Passwords are hashed, and your Garmin and Oura keys are encrypted. No service is perfectly secure. If a breach puts your data at risk, we'll tell you and the authorities as the law requires."],
+    body: ["Data travels encrypted. Passwords are hashed. No service is perfectly secure. If a breach puts your data at risk, we'll tell you and the authorities as the law requires."],
   },
   {
     id: "cookies",
@@ -130,7 +131,7 @@ export const TERMS: LegalSection[] = [
     ],
   },
   { id: "training", title: "Training is at your own risk", body: ["Exercise can injure you. You decide what to lift, how far to run and when to stop. Workouts published by other people aren't checked by us, so judge whether they suit you. Stop if you feel pain, dizziness or shortness of breath."] },
-  { id: "ai", title: "AI answers", body: ["AI reads meal photos and scans and writes the coach brief. It makes mistakes. Check its numbers before you rely on them, above all for allergies: never use One Up to decide whether food is safe for you."] },
+  { id: "ai", title: "One Up AI", body: ["One Up AI reads meal photos and scans and writes the coach brief. It makes mistakes. Check its numbers before you rely on them, above all for allergies: never use One Up to decide whether food is safe for you."] },
   {
     id: "social",
     title: "Being on Social",
@@ -142,9 +143,9 @@ export const TERMS: LegalSection[] = [
   { id: "content", title: "Your content", body: ["What you log and post stays yours. You let us store, show and adapt it only to run One Up, such as showing a workout you published to others. That ends when you delete it or your account, except for copies other people already saved to their own diary."] },
   {
     id: "connected",
-    title: "Watches, health apps and app stores",
+    title: "Health apps and app stores",
     body: [
-      "Connecting Garmin, Oura, Apple Health or Health Connect is up to you, and their own terms apply too. They can change or stop at any time. They don't sponsor or endorse One Up, and as far as the law allows, neither they nor their suppliers are responsible to you for One Up or for the data shown in it.",
+      "Connecting Apple Health or Health Connect is up to you, and so is what your watch or ring puts there. Their own terms apply too, and they can change or stop at any time. Apple, Google and the makers of your devices don't sponsor or endorse One Up, and as far as the law allows, neither they nor their suppliers are responsible to you for One Up or for the data shown in it.",
       "If you got the app from Apple or Google, these terms are between you and us, not them. They don't provide support for One Up. Apple and its subsidiaries may enforce these terms as a third party that benefits from them.",
     ],
   },

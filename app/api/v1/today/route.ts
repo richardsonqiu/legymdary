@@ -1,3 +1,4 @@
+import { pausedSources } from "@/lib/paused-sources";
 import type { TodayResponse } from "@legymdary/shared";
 import { hasHealthConnectData } from "@/lib/apple-health/store";
 import { getEnergyContext } from "@/lib/energy-data";
@@ -55,6 +56,7 @@ export const GET = route(async (request, { userId }) => {
     skipped: slots.skipped,
     readiness: energy.readinessByDate[date] ?? null,
     wearable: energy.wearable || hc,
+    syncEnded: (await pausedSources(userId)).length > 0,
     steps: daily?.steps ?? null,
     burned: daily?.totalKcal ?? null,
     targetMode: energy.targetMode,

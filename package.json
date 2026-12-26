@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "tsx scripts/check-ai-schemas.ts && tsx db/migrate.ts && tsx db/seed.ts && next build",
+    "vercel-build": "tsx scripts/check-ai-schemas.ts && tsx db/migrate.ts && tsx db/seed.ts && tsx scripts/retire-connections.ts && next build",
     "start": "next start",
     "lint": "eslint",
     "check:ai-schemas": "tsx scripts/check-ai-schemas.ts",

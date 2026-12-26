@@ -36,7 +36,7 @@ export const authResponseSchema = z.object({
 export type AuthResponse = z.infer<typeof authResponseSchema>;
 
 /** What they agreed to. `ai` is null until asked. */
-export const consentSchema = z.object({ terms: z.boolean(), health: z.boolean(), ai: z.boolean().nullable() });
+export const consentSchema = z.object({ terms: z.boolean(), health: z.boolean(), ai: z.boolean().nullable(), /** The version to agree to now; an older app sends this one back. */ version: z.string().optional() });
 export type ConsentDto = z.infer<typeof consentSchema>;
 
 export const consentRequestSchema = z.object({ terms: z.string().max(20).optional(), health: z.literal(true).optional(), ai: z.boolean().optional() });

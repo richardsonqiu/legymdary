@@ -41,7 +41,7 @@ export async function structuredCall<S extends z.ZodType>(opts: {
   effort?: "low" | "medium" | "high";
 }): Promise<StructuredResult<z.infer<S>>> {
   const c = getClient();
-  if (!c) return { ok: false, error: "AI isn't configured (ANTHROPIC_API_KEY is not set)." };
+  if (!c) return { ok: false, error: "One Up AI isn't available right now." };
   const effort = opts.effort ?? "low";
   const models = opts.models.filter((m, i, a) => m && a.indexOf(m) === i);
   let lastError = "The AI couldn't read that. Please try again.";
@@ -91,7 +91,7 @@ export async function structuredCall<S extends z.ZodType>(opts: {
       return { ok: true, data: plainText(res.parsed_output as z.infer<S>), model: served };
     } catch (err) {
       if (err instanceof Anthropic.AuthenticationError) {
-        return { ok: false, error: "The server's Anthropic API key was rejected." };
+        return { ok: false, error: "One Up AI isn't available right now." };
       }
       if (err instanceof Anthropic.PermissionDeniedError) {
         return { ok: false, error: "This API key can't use the AI model." };

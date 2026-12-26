@@ -25,7 +25,7 @@ import { scheduleOuraSync } from "@/lib/oura/background";
 import { getAppleHealthStatus, getGarminStatus, getOuraExtras, getOuraStatus } from "@/lib/queries";
 import { OuraExtrasCard } from "@/components/oura/OuraExtrasCard";
 import { requireUserId, userToday } from "@/lib/session";
-import { addDaysStr, formatPretty } from "@legymdary/shared";
+import { addDaysStr, DIRECT_SYNC, formatPretty } from "@legymdary/shared";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Recovery" };
@@ -49,7 +49,7 @@ export default async function InsightsPage({
   const [{ card, series }, stored, ouraDays] = await Promise.all([
     buildAnalysis(userId, date),
     getStoredReport(userId, date),
-    oura ? getOuraExtras(addDaysStr(date, -14), date) : Promise.resolve([]),
+    oura || !DIRECT_SYNC.oura ? getOuraExtras(addDaysStr(date, -14), date) : Promise.resolve([]),
   ]);
   const ouraDay = ouraDays.find((d) => d.date === date) ?? null;
   const ouraReadiness = ouraDays.filter((d) => d.date < date && d.readinessScore != null).map((d) => d.readinessScore!);

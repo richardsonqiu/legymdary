@@ -164,6 +164,8 @@ export const todayResponseSchema = z.object({
   readiness: readinessSchema.nullable(),
   /** Whether Garmin, Oura, Apple Health or Health Connect data exists. */
   wearable: z.boolean(),
+  /** Garmin or Oura used to sync here, and that has ended. */
+  syncEnded: z.boolean().optional(),
   steps: z.number().nullable(),
   /** Calories burned that day by watch, ring or phone health (so far, for today). Optional so older servers still parse. */
   burned: z.number().nullable().optional(),

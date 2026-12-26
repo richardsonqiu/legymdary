@@ -2,10 +2,11 @@ import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { PageTransition } from "@/components/PageTransition";
 import { SourcePrefsCard } from "@/components/connect/SourcePrefsCard";
-import { type Device, formatPretty } from "@legymdary/shared";
+import { DEVICE_LABEL, DIRECT_SYNC, type Device, formatPretty } from "@legymdary/shared";
 import { AppleIcon, ChevronRightIcon, DownloadIcon, ScaleIcon, SheetIcon, WatchIcon, RingIcon } from "@/components/icons";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
 import { hasHealthConnectData } from "@/lib/apple-health/store";
+import { pausedSources } from "@/lib/paused-sources";
 import { requireUserId } from "@/lib/session";
 import { getAppleHealthStatus, getGarminStatus, getSheetImports, getOuraStatus, getSourcePrefs } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -56,13 +57,14 @@ const EXPORTS = [
 ] as const;
 
 export default async function ConnectPage() {
-  const [garmin, apple, oura, imports, prefs, healthConnect] = await Promise.all([
+  const [garmin, apple, oura, imports, prefs, healthConnect, paused] = await Promise.all([
     getGarminStatus(),
     getAppleHealthStatus(),
     getOuraStatus(),
     getSheetImports(),
     getSourcePrefs(),
     requireUserId().then(hasHealthConnectData),
+    requireUserId().then(pausedSources),
   ]);
   const devices: Device[] = [garmin ? "garmin" : null, oura ? "oura" : null, apple ? "apple" : null, healthConnect ? "health_connect" : null].filter((d): d is Device => !!d);
   const garminOn = !!garmin && garmin.status !== "error";
@@ -75,6 +77,7 @@ export default async function ConnectPage() {
       <section>
         <SectionTitle>Watch and ring</SectionTitle>
         <div className="space-y-2">
+          {DIRECT_SYNC.garmin && (
           <Row
             href="/garmin"
             icon={<WatchIcon className="h-5 w-5" />}
@@ -91,6 +94,8 @@ export default async function ConnectPage() {
             }
             note={garmin ? undefined : "Syncs calories burned, sleep, recovery and activities on its own"}
           />
+          )}
+          {DIRECT_SYNC.oura && (
           <Row
             href="/oura"
             icon={<RingIcon className="h-5 w-5" />}
@@ -107,6 +112,7 @@ export default async function ConnectPage() {
             }
             note={oura ? undefined : "Sleep, readiness, temperature and SpO2 from your ring"}
           />
+          )}
           <Row
             href="/apple-health"
             icon={<AppleIcon className="h-5 w-5" />}
@@ -117,12 +123,15 @@ export default async function ConnectPage() {
                 ? `Uploaded ${formatDistanceToNow(apple.importedAt, { addSuffix: true })}${apple.lastDate ? ` · data to ${formatPretty(apple.lastDate)}` : ""}`
                 : "Not set up"
             }
-            note={apple ? undefined : "For Apple Watch: upload the Health app's export now and then"}
+            note={apple ? undefined : "Syncs from the One Up iPhone app, or upload the Health app's export here"}
           />
+          {paused.map((d) => (
+            <Row key={d} href={`/${d}`} icon={d === "oura" ? <RingIcon className="h-5 w-5" /> : <WatchIcon className="h-5 w-5" />} title={DEVICE_LABEL[d]} on={false} status="Sync has ended. Your history is kept" />
+          ))}
         </div>
         {devices.length < 2 && (
           <p className="mt-2 text-xs text-zinc-500">
-            Wear more than one? Connect both and choose which device to use for sleep, recovery, daily activity and workouts.
+            Wear a Garmin, Oura or another device? Let its app write to Apple Health or Health Connect, then turn that on in the One Up phone app.
           </p>
         )}
       </section>

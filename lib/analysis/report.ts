@@ -1,5 +1,5 @@
-import { plainText } from "@legymdary/shared";
-import { and, eq, like } from "drizzle-orm";
+import { addDaysStr, plainText } from "@legymdary/shared";
+import { and, eq, gte, like } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { dailyReports, garminActivities, ouraConnections, sourceDaily } from "@/db/schema";
@@ -52,9 +52,11 @@ Voice: write like a good trainer texting a client. Short, plain sentences. Every
  * model gets only what can't come from it: food, logged lifts, the plan, scans and Garmin's Body Battery.
  */
 export async function cardForAi(userId: string, card: DayCard): Promise<DayCard> {
+  // The card looks back 120 days (buildAnalysis).
+  const from = addDaysStr(card.date, -120);
   const [[daily], [activity], [link]] = await Promise.all([
-    db.select({ x: sourceDaily.id }).from(sourceDaily).where(and(eq(sourceDaily.userId, userId), eq(sourceDaily.source, "oura"))).limit(1),
-    db.select({ x: garminActivities.activityId }).from(garminActivities).where(and(eq(garminActivities.userId, userId), like(garminActivities.activityId, "oura-%"))).limit(1),
+    db.select({ x: sourceDaily.id }).from(sourceDaily).where(and(eq(sourceDaily.userId, userId), eq(sourceDaily.source, "oura"), gte(sourceDaily.date, from))).limit(1),
+    db.select({ x: garminActivities.activityId }).from(garminActivities).where(and(eq(garminActivities.userId, userId), like(garminActivities.activityId, "oura-%"), gte(garminActivities.date, from))).limit(1),
     db.select({ x: ouraConnections.userId }).from(ouraConnections).where(eq(ouraConnections.userId, userId)).limit(1),
   ]);
   if (!daily && !activity && !link) return card;

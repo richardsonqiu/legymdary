@@ -62,3 +62,4 @@ export * from "./share/sport-art";
 export * from "./share/gesture";
 export * from "./activity-groups";
 export * from "./legal";
+export * from "./features";

@@ -16,7 +16,6 @@ import {
   MoonIcon,
   PinIcon,
   PlayIcon,
-  RingIcon,
   RulerIcon,
   ScaleIcon,
   ShareIcon,
@@ -103,8 +102,6 @@ const EVERY_DAY = [
 ];
 
 const DEVICES = [
-  { icon: WatchIcon, name: "Garmin" },
-  { icon: RingIcon, name: "Oura" },
   { icon: AppleIcon, name: "Apple Health" },
   { icon: WatchIcon, name: "Health Connect" },
 ];
