@@ -8,7 +8,7 @@ const link = "font-medium text-teal-200 underline underline-offset-2";
 /** Who to write to. Until it is filled in, the page says so instead of hiding it. */
 export function Contact() {
   const { name, email, country } = OPERATOR;
-  if (!email) return <p className="text-amber-300">The contact address isn&apos;t set yet.</p>;
+  if (!email) return <p>We&apos;re setting up a contact address and will add it here. You can already export your data, delete your account, and block or report people in the app.</p>;
   return (
     <p>
       One Up is run by {name ?? "One Up"}
