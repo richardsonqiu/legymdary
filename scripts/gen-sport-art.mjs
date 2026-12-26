@@ -9,6 +9,11 @@ const ART = {
   running: { place: 8 },
   strength: { place: 5 },
   yoga: { place: 7, keep: [1] },
+  cycling: { place: 11, keep: [1] },
+  walking: { place: 5 },
+  hiking: { place: 18, keep: [1] },
+  hiit: { place: 9 },
+  tennis: { place: 8 },
 };
 
 const r = (n) => Math.round(n * 10) / 10;
@@ -38,6 +43,8 @@ const hex = (c) => (c === "white" ? "#ffffff" : c === "black" ? "#000000" : c.to
 
 const all = Object.entries(ART).map(([sport, { place, keep = [] }]) => {
   const svg = readFileSync(new URL(`./brand/sport-art/${sport}.svg`, import.meta.url), "utf8").split("<defs>")[0];
+  // Drawn 1080 high: the place grows to 1110 and the rest sits in its middle.
+  const high = Number(svg.match(/height="(\d+)"/)[1]);
   let group = 1;
   const shapes = [];
   for (const [tag, name] of svg.matchAll(/<\/?(\w+)[^>]*>/g)) {
@@ -45,12 +52,14 @@ const all = Object.entries(ART).map(([sport, { place, keep = [] }]) => {
     if (name === "g") group = tag.startsWith("</") ? 1 : Number(at("opacity") ?? 1);
     if (name !== "path") continue;
     const i = shapes.length;
-    const opacity = group * Number(at("opacity") ?? 1);
-    const s = { d: points(at("d")) };
+    const isPlace = i < place && !keep.includes(i);
+    const opacity = group * Number(at("opacity") ?? at("fill-opacity") ?? at("stroke-opacity") ?? 1);
+    const fit = (y) => (isPlace ? (y * 1110) / high : y + (1110 - high) / 2);
+    const s = { d: points(at("d")).replace(/,(-?[\d.]+)/g, (_, y) => `,${r(fit(Number(y)))}`) };
     if (at("fill")) s.fill = hex(at("fill"));
     if (at("stroke")) Object.assign(s, { stroke: hex(at("stroke")), sw: Number(at("stroke-width") ?? 1) }, at("stroke-linecap") === "round" ? {} : { flat: true });
     if (opacity !== 1) s.opacity = opacity;
-    if (i < place && !keep.includes(i)) s.place = true;
+    if (isPlace) s.place = true;
     shapes.push(s);
   }
   return `  ${sport}: [\n${shapes.map((s) => `    ${JSON.stringify(s).replace(/"(\w+)":/g, "$1:")},`).join("\n")}\n  ],`;
