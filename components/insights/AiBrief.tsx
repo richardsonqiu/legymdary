@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { SparkIcon } from "@/components/icons";
 import { Button, Card, inputClass } from "@/components/ui";
+import { withAi } from "@/components/legal/with-ai";
 import type { Report } from "@/lib/analysis/report";
 import { askAboutDayAction, generateReportAction } from "@/lib/actions";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,7 @@ export function AiBrief({
   function generate() {
     setError(null);
     start(async () => {
-      const res = await generateReportAction(date);
+      const res = await withAi(() => generateReportAction(date));
       if (!res.ok) return setError(res.error);
       setReport({ report: res.report, model: res.model, createdAt: new Date().toISOString() });
       router.refresh();
@@ -39,7 +40,7 @@ export function AiBrief({
     if (!question) return;
     setError(null);
     startAsk(async () => {
-      const res = await askAboutDayAction(date, question);
+      const res = await withAi(() => askAboutDayAction(date, question));
       if (!res.ok) return setError(res.error);
       setAnswers((a) => [...a, { q: question, a: res.answer }]);
       setQ("");

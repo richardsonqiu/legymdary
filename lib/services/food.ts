@@ -4,6 +4,7 @@ import { aiUsage, meals, savedMeals, skippedMeals, type SavedMeal } from "@/db/s
 import { analyzeMealImage, type MealAnalysis } from "@/lib/food-ai";
 import { MEAL_TYPES, parseItems, qualityFromItems, SKIPPABLE_MEALS, SLOT_MINUTES, sumMacros, type MealItem } from "@legymdary/shared";
 import { cleanText } from "@/lib/sheet-import/format";
+import { aiRefusal } from "@/lib/consent";
 import { rateLimit } from "@/lib/rate-limit";
 import { userNowMinutes, userToday } from "@/lib/session";
 import { DATE_RE, DAY, IMAGE_DATA_URL_RE, clockMinutes, numOrNull, UserError, RateLimitError } from "./util";
@@ -143,6 +144,8 @@ export async function analyzeMeal(userId: string, input: {
   if (hasImage && !m) return { error: "Unsupported image. Please use a JPEG or PNG photo." };
   if (m && m[2].length > 5_000_000) return { error: "That photo is too large." };
   if (!hasImage && hint.length < 3) return { error: "Describe what you ate first, e.g. 1 plate chicken rice with soup." };
+  const off = await aiRefusal(userId);
+  if (off) return { error: off };
   // Cost guard: burst + daily caps per user (tunable via MEAL_AI_DAILY_LIMIT).
   const daily = Math.max(1, Number(process.env.MEAL_AI_DAILY_LIMIT) || 60);
   const [burst, perDay] = await Promise.all([

@@ -13,6 +13,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Image, View } from "react-native";
 import { deviceToday, errorMessage, useFoodActions, useMutation } from "../../src/api/hooks";
+import { useAi } from "../../src/account/Consent";
 import { useAuth, deviceTimeZone } from "../../src/auth";
 import { BandBadge, MEAL_LABEL } from "../../src/food/MealCard";
 import { MealForm } from "../../src/food/MealForm";
@@ -63,8 +64,9 @@ export default function AddMeal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.mode]);
 
+  const withAi = useAi();
   const analyze = async () => {
-    const a = await run("analyze", () => api.analyzeMeal({ image: photo?.analysis ?? null, hint: hint.trim() || null }));
+    const a = await run("analyze", () => withAi(() => api.analyzeMeal({ image: photo?.analysis ?? null, hint: hint.trim() || null })));
     if (!a) return;
     if (!a.isFood || a.items.length === 0) {
       notify("No food found", a.notes || "Try another photo or describe the meal.");

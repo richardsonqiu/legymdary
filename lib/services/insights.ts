@@ -5,6 +5,7 @@ import { recoveryDay, recoverySources } from "./home-recovery";
 import { userToday } from "@/lib/session";
 import { addDaysStr } from "@legymdary/shared";
 import { askAboutDay, generateDailyReport, getStoredReport, type Report } from "@/lib/analysis/report";
+import { aiRefusal } from "@/lib/consent";
 import { rateLimit } from "@/lib/rate-limit";
 import { DAY, clip, safeDate, UserError } from "./util";
 
@@ -102,6 +103,8 @@ export async function storedReport(userId: string, date: string): Promise<{ repo
 
 /** Makes (or remakes) the AI brief for a day. 12 per day per user, shared by the web and the phone. */
 export async function makeReport(userId: string, date: string): Promise<{ ok: true; report: Report; model: string } | { ok: false; error: string }> {
+  const off = await aiRefusal(userId);
+  if (off) return { ok: false, error: off };
   const limit = await rateLimit(`ai:report:${userId}`, 12, DAY);
   if (!limit.ok) return { ok: false, error: "Daily report limit reached. Try again tomorrow." };
   return generateDailyReport(userId, safeDate(date));
@@ -111,6 +114,8 @@ export async function makeReport(userId: string, date: string): Promise<{ ok: tr
 export async function askDay(userId: string, date: string, question: string): Promise<{ ok: true; answer: string } | { ok: false; error: string }> {
   const q = clip(question, 500);
   if (q.length < 3) return { ok: false, error: "Type a question first." };
+  const off = await aiRefusal(userId);
+  if (off) return { ok: false, error: off };
   const limit = await rateLimit(`ai:qa:${userId}`, 30, DAY);
   if (!limit.ok) return { ok: false, error: "Question limit reached for today." };
   return askAboutDay(userId, safeDate(date), q);

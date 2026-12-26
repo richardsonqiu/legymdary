@@ -3,6 +3,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { Button, Card, Logo, Text, TextField } from "../src/ui";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TermsTick } from "../src/account/Consent";
 import { useAuth } from "../src/auth";
 import { GoogleSignInError, googleSignIn } from "../src/googleSignIn";
 import { useTheme } from "../src/theme";
@@ -16,11 +17,12 @@ export default function Login() {
   const signingUp = mode === "signup";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
-    if (busy || !email.trim() || !password) return;
+    if (busy || !email.trim() || !password || (signingUp && !agreed)) return;
     if (signingUp && password.length < 8) return setError("Password must be at least 8 characters.");
     setBusy(true);
     setError(null);
@@ -105,12 +107,13 @@ export default function Login() {
                 onChangeText={setPassword}
                 onSubmitEditing={submit}
               />
+              {signingUp ? <TermsTick on={agreed} onChange={setAgreed} /> : null}
               {error ? (
                 <Text accessibilityRole="alert" style={{ fontSize: 14, color: t.dark ? "#c4c4bf" : "#42423f" }}>
                   {error}
                 </Text>
               ) : null}
-              <Button title={signingUp ? "Create account" : "Sign in"} loading={busy} disabled={!email.trim() || !password} onPress={submit} />
+              <Button title={signingUp ? "Create account" : "Sign in"} loading={busy} disabled={!email.trim() || !password || (signingUp && !agreed)} onPress={submit} />
             </View>
           </Card>
           <Pressable

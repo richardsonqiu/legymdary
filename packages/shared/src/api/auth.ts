@@ -8,6 +8,8 @@ export const loginRequestSchema = z.object({
   password: z.string().min(1).max(256),
   /** Shown in a future "signed-in devices" list, e.g. "Richard's iPhone". */
   deviceName: z.string().trim().max(80).optional(),
+  /** Sign-up only: the LEGAL_VERSION they ticked. Older apps leave it out and are asked later. */
+  terms: z.string().max(20).optional(),
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
@@ -33,7 +35,17 @@ export const authResponseSchema = z.object({
 });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
 
-export const meResponseSchema = z.object({ user: apiUserSchema });
+/** What they agreed to. `ai` is null until asked. */
+export const consentSchema = z.object({ terms: z.boolean(), health: z.boolean(), ai: z.boolean().nullable() });
+export type ConsentDto = z.infer<typeof consentSchema>;
+
+export const consentRequestSchema = z.object({ terms: z.string().max(20).optional(), health: z.literal(true).optional(), ai: z.boolean().optional() });
+export type ConsentRequest = z.infer<typeof consentRequestSchema>;
+
+/** Typed by the person, so an account can't go by accident. */
+export const deleteAccountRequestSchema = z.object({ confirm: z.literal("DELETE") });
+
+export const meResponseSchema = z.object({ user: apiUserSchema, consent: consentSchema.optional() });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
 export const logoutResponseSchema = z.object({ ok: z.literal(true) });

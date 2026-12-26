@@ -66,6 +66,21 @@ export const verificationTokens = sqliteTable(
   (vt) => [primaryKey({ columns: [vt.identifier, vt.token] })],
 );
 
+/** What someone agreed to, and when. No row, or an older terms version = ask before the app opens. */
+export const consents = sqliteTable("consents", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** LEGAL_VERSION of the Terms and Privacy Policy they accepted (this also states they are old enough). */
+  termsVersion: text("terms_version"),
+  termsAt: integer("terms_at", { mode: "timestamp_ms" }),
+  /** Said yes to us keeping health data. */
+  healthAt: integer("health_at", { mode: "timestamp_ms" }),
+  /** AI features: null = never asked (older phone apps), false = off. */
+  ai: integer("ai", { mode: "boolean" }),
+  aiAt: integer("ai_at", { mode: "timestamp_ms" }),
+});
+
 /**
  * Exercise library. Rows with a null userId are the shared built-in library;
  * a non-null userId marks a user's own custom exercise.

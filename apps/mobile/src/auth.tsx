@@ -1,4 +1,4 @@
-import { ApiClientError, createApiClient, type ApiUser } from "@legymdary/shared";
+import { ApiClientError, createApiClient, LEGAL_VERSION, type ApiUser, type ConsentDto } from "@legymdary/shared";
 import * as SecureStore from "expo-secure-store";
 import { googleSignIn } from "./googleSignIn";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -18,7 +18,10 @@ type AuthState = {
   retry: () => Promise<void>;
   api: ReturnType<typeof createApiClient>;
   signIn: (email: string, password: string) => Promise<void>;
-  /** Creates an email + password account and signs in. */
+  /** What they agreed to; null while unknown (an older server, or not asked yet this session). */
+  consent: ConsentDto | null;
+  setConsent: (c: ConsentDto) => void;
+  /** Creates an email + password account and signs in. They ticked the Terms and Privacy Policy. */
   signUp: (email: string, password: string) => Promise<void>;
   signInWithGoogle: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -35,12 +38,14 @@ export function useAuth(): AuthState {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<ApiUser | null>(null);
+  const [consent, setConsent] = useState<ConsentDto | null>(null);
   const [offline, setOffline] = useState(false);
   const token = useRef<string | null>(null);
 
   const clear = useCallback(async () => {
     token.current = null;
     setUser(null);
+    setConsent(null);
     await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
   }, []);
 
@@ -65,8 +70,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token.current ??= await SecureStore.getItemAsync(TOKEN_KEY);
       const sent = token.current;
       if (sent) {
-        const { user: me } = await api.me();
-        if (token.current === sent) setUser(me);
+        const { user: me, consent: agreed } = await api.me();
+        if (token.current === sent) {
+          setConsent(agreed ?? null);
+          setUser(me);
+        }
       }
     } catch (e) {
       // A 401 already cleared the token. No response (status 0): keep the token and offer Retry.
@@ -80,34 +88,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void restore();
   }, [restore]);
 
-  const signIn = useCallback(
-    async (email: string, password: string) => {
-      const res = await api.login({ email, password, deviceName: "One Up app" });
+  // The app opens once we know what they agreed to. If that can't be read now, the next start asks.
+  const enter = useCallback(
+    async (res: { token: string; user: ApiUser }) => {
       await SecureStore.setItemAsync(TOKEN_KEY, res.token);
       token.current = res.token;
+      const me = await api.me().catch(() => null);
+      setConsent(me?.consent ?? null);
       setUser(res.user);
     },
     [api],
   );
 
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const res = await api.login({ email, password, deviceName: "One Up app" });
+      await enter(res);
+    },
+    [api, enter],
+  );
+
   const signUp = useCallback(
     async (email: string, password: string) => {
-      const res = await api.signUp({ email, password, deviceName: "One Up app" });
-      await SecureStore.setItemAsync(TOKEN_KEY, res.token);
-      token.current = res.token;
-      setUser(res.user);
+      const res = await api.signUp({ email, password, deviceName: "One Up app", terms: LEGAL_VERSION });
+      await enter(res);
     },
-    [api],
+    [api, enter],
   );
 
   const signInWithGoogle = useCallback(
     async (idToken: string) => {
       const res = await api.googleLogin({ idToken, deviceName: "One Up app" });
-      await SecureStore.setItemAsync(TOKEN_KEY, res.token);
-      token.current = res.token;
-      setUser(res.user);
+      await enter(res);
     },
-    [api],
+    [api, enter],
   );
 
   const signOut = useCallback(async () => {
@@ -121,8 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [api, clear]);
 
   const value = useMemo(
-    () => ({ ready, user, offline, retry: restore, api, signIn, signUp, signInWithGoogle, signOut }),
-    [ready, user, offline, restore, api, signIn, signUp, signInWithGoogle, signOut],
+    () => ({ ready, user, consent, setConsent, offline, retry: restore, api, signIn, signUp, signInWithGoogle, signOut }),
+    [ready, user, consent, offline, restore, api, signIn, signUp, signInWithGoogle, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

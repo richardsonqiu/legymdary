@@ -18,6 +18,8 @@ export default {
       const isPublic = p === "/" || p === "/login";
       // Invite links work signed in or out; the page decides what to show.
       if (p.startsWith("/i/")) return true;
+      // The stores and anyone thinking of joining must be able to read these.
+      if (p === "/privacy" || p === "/terms" || p === "/delete-account") return true;
       if (isLoggedIn) {
         // Signed-in users shouldn't sit on the landing or login screens.
         if (isPublic) return Response.redirect(new URL("/dashboard", nextUrl));

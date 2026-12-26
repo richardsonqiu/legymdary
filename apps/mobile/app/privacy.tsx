@@ -1,0 +1,49 @@
+import { CONSENT_COPY } from "@legymdary/shared";
+import { useRouter, type Href } from "expo-router";
+import { Switch, View } from "react-native";
+import { openLegal } from "../src/account/Consent";
+import { deleteMyAccount } from "../src/account/deleteAccount";
+import { BackRow, ConnectionRow, Muted } from "../src/account/ui";
+import { useMutation } from "../src/api/hooks";
+import { useAuth } from "../src/auth";
+import { useTheme } from "../src/theme";
+import { Button, Card, Screen, Section, Text } from "../src/ui";
+
+/** AI on or off, the policies, and leaving (the web's /profile/privacy). */
+export default function Privacy() {
+  const router = useRouter();
+  const t = useTheme();
+  const { api, consent, setConsent, signOut } = useAuth();
+  const { run, isBusy } = useMutation();
+  const ai = consent?.ai ?? true;
+  const setAi = async (on: boolean) => {
+    const c = await run("ai", () => api.saveConsent({ ai: on }), "Couldn't save");
+    if (c) setConsent(c);
+  };
+  const remove = async () => {
+    if (await run("delete", () => deleteMyAccount(api), "Couldn't delete it")) await signOut();
+  };
+  return (
+    <Screen header={<BackRow />}>
+      <Text variant="display" accessibilityRole="header">
+        Privacy and data
+      </Text>
+      <Card style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontWeight: "500" }}>{CONSENT_COPY.aiTitle}</Text>
+          <Muted>{CONSENT_COPY.ai}</Muted>
+        </View>
+        <Switch accessibilityLabel={CONSENT_COPY.aiTitle} value={ai} disabled={isBusy("ai")} onValueChange={(v) => void setAi(v)} trackColor={{ true: t.accent, false: t.controlBorder }} thumbColor={ai ? "#191919" : "#ffffff"} ios_backgroundColor={t.controlBorder} />
+      </Card>
+      <View style={{ gap: 8 }}>
+        <ConnectionRow icon="people" title="What others see" status="Your Social profile and stats" onPress={() => router.push("/social/profile" as Href)} />
+        <ConnectionRow icon="info" title="Privacy Policy" status="Opens the website" onPress={() => openLegal("privacy")} />
+        <ConnectionRow icon="info" title="Terms" status="Opens the website" onPress={() => openLegal("terms")} />
+      </View>
+      <Section title="Leave One Up">
+        <Button title="Delete my account" variant="danger" loading={isBusy("delete")} onPress={() => void remove()} />
+        <Muted>Removes your account and all your data. It can't be undone. Export your data from your profile first if you want a copy.</Muted>
+      </Section>
+    </Screen>
+  );
+}

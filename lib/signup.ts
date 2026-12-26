@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { saveConsent } from "@/lib/consent";
 import { hashPassword } from "@/lib/password";
 import { clientIp, rateLimit, tooMany } from "@/lib/rate-limit";
 
@@ -10,7 +11,7 @@ export type SignUpResult = { ok: true; user: { id: string; email: string; name: 
  * Creates an email + password account. Shared by the web sign-up (app/login/actions.ts) and
  * POST /api/v1/auth/signup, so both check the same things and share one rate limit per IP.
  */
-export async function createPasswordAccount(rawEmail: unknown, rawPassword: unknown, headers?: Headers): Promise<SignUpResult> {
+export async function createPasswordAccount(rawEmail: unknown, rawPassword: unknown, headers?: Headers, terms?: string): Promise<SignUpResult> {
   const email = String(rawEmail ?? "").trim().toLowerCase();
   const password = String(rawPassword ?? "");
 
@@ -29,5 +30,6 @@ export async function createPasswordAccount(rawEmail: unknown, rawPassword: unkn
     .insert(users)
     .values({ email, name: email.split("@")[0], passwordHash })
     .returning({ id: users.id, email: users.email, name: users.name });
+  if (terms) await saveConsent(created.id, { terms });
   return { ok: true, user: created };
 }

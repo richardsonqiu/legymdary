@@ -176,6 +176,13 @@
       "when": 1798200944169,
       "tag": "0024_drop_facebook",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798213527734,
+      "tag": "0025_consents",
+      "breakpoints": true
     }
   ]
 }
