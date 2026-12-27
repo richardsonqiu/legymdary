@@ -14,6 +14,8 @@ const ART = {
   hiking: { place: 18, keep: [1] },
   hiit: { place: 9 },
   tennis: { place: 8 },
+  basketball: { place: 5 },
+  soccer: { place: 4 },
 };
 
 const r = (n) => Math.round(n * 10) / 10;
