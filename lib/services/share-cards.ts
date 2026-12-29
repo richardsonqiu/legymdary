@@ -1,4 +1,4 @@
-import { badgeById, estimate1RM, challengeFor, isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, sportOf, type ShareCard, type ShareCardsResponse, type Shareable } from "@legymdary/shared";
+import { badgeById, comparisons, estimate1RM, challengeFor, isFullyLogged, isActiveDay, isLoggedDay, addDaysStr, kg, sportOf, type ShareCard, type ShareCardsResponse, type Shareable } from "@legymdary/shared";
 import { and, asc, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { garminActivities, garminDaily, profiles, sets, workoutExercises, workouts } from "@/db/schema";
@@ -341,12 +341,13 @@ async function workoutCards(userId: string, id: number, today: string): Promise<
     ...(view ? watchStats(view) : []),
     ...around,
   ]);
+  const compare = comparisons({ volumeKg: volume, heaviestKg: heavy?.weight, minutes, kcal: act?.calories, avgHr: act?.avgHr });
   // What you logged are sets, so strength, unless the watch says something else.
   const seen = act ? sportOf(act.type, act.name) : "other";
   const sport = seen === "other" || seen === "cardio" ? "strength" : seen;
-  const out = [volume > 0 ? card({ id: "volume", sport, palette: "carbon", eyebrow, title: w.name, hero: { value: nf(volume), unit: "kg", label: `${w.name}: total lifted` }, stats, list, more, ...zoneBars(view) }) : card({ id: "volume", sport, palette: "carbon", eyebrow, title: w.name, stats, list, more, ...zoneBars(view) })];
+  const out = [volume > 0 ? card({ id: "volume", sport, palette: "carbon", eyebrow, title: w.name, hero: { value: nf(volume), unit: "kg", label: `${w.name}: total lifted` }, stats, list, more, compare, ...zoneBars(view) }) : card({ id: "volume", sport, palette: "carbon", eyebrow, title: w.name, stats, list, more, compare, ...zoneBars(view) })];
   const pr = prs.filter((p) => p.date === w.date && ex.some((e) => e.id === p.exerciseId)).sort((a, b) => b.e1rm - a.e1rm)[0];
-  if (pr) out.push(card({ id: "pr", sport, palette: "sun", eyebrow: "New personal record", title: pr.exerciseName, hero: pr.weight > 0 ? { value: kg(pr.weight), unit: `kg × ${pr.reps}`, label: pr.exerciseName } : { value: `${pr.reps}`, unit: "reps", label: pr.exerciseName }, stats, more, line: `Set on ${eyebrow}.` }));
+  if (pr) out.push(card({ id: "pr", sport, palette: "sun", eyebrow: "New personal record", title: pr.exerciseName, hero: pr.weight > 0 ? { value: kg(pr.weight), unit: `kg × ${pr.reps}`, label: pr.exerciseName } : { value: `${pr.reps}`, unit: "reps", label: pr.exerciseName }, stats, more, compare: comparisons({ heaviestKg: pr.weight, minutes, kcal: act?.calories, avgHr: act?.avgHr }), line: `Set on ${eyebrow}.` }));
   return out;
 }
 
@@ -367,7 +368,12 @@ async function activityCards(userId: string, id: string, today: string): Promise
   const hero = km >= 0.5 ? { value: `${Math.round(km * 100) / 100}`, unit: "km", label: a.name } : min ? { value: hm(min), unit: "", label: a.name } : null;
   const stats = km >= 0.5 ? [...time, ...rest] : rest;
   const more = beyond(stats, [...(view ? watchStats(view) : []), ...around]);
-  return [card({ id: "main", sport: sportOf(a.type, a.name), palette: foot ? "flame" : "carbon", eyebrow, title: a.name, hero, stats, more, ...zoneBars(view) })];
+  const sport = sportOf(a.type, a.name);
+  const swim = /swim/i.test(a.type ?? "") || sport === "swimming" || sport === "openwater";
+  const own = foot || /cycl|bik|ride/i.test(a.type ?? "");
+  // Climbing and top speed only count where your own legs did it (not a ski lift or a boat).
+  const compare = comparisons({ meters: a.distanceM, swim, climbM: own ? view?.elevationGain : null, topKmh: own ? view?.maxSpeedKmh : null, minutes: min, kcal: a.calories, avgHr: a.avgHr, watts: view?.powerAvg });
+  return [card({ id: "main", sport, palette: foot ? "flame" : "carbon", eyebrow, title: a.name, hero, stats, more, compare, ...zoneBars(view) })];
 }
 
 async function recapShareCards(userId: string, period: RecapPeriod, today: string): Promise<ShareCard[] | null> {
@@ -402,10 +408,10 @@ export function recapCards(r: Recap): ShareCard[] {
     }),
   ];
   if (t.activeDays || t.minutes)
-    out.push(card({ id: "moved", palette: "ember", eyebrow: `Moving in ${range.label}`, title: hm(t.minutes), hero: { value: hm(t.minutes), unit: "", label: "of training" }, stats: [{ value: nf(t.activeDays), label: "active days" }, { value: nf(t.sessions), label: "sessions" }, ...(t.kcal ? [{ value: nf(t.kcal), label: "kcal" }] : [])], grid }));
+    out.push(card({ id: "moved", palette: "ember", eyebrow: `Moving in ${range.label}`, title: hm(t.minutes), hero: { value: hm(t.minutes), unit: "", label: "of training" }, stats: [{ value: nf(t.activeDays), label: "active days" }, { value: nf(t.sessions), label: "sessions" }, ...(t.kcal ? [{ value: nf(t.kcal), label: "kcal" }] : [])], grid, compare: comparisons({ minutes: t.minutes, kcal: t.kcal }) }));
   if (t.types[0])
     out.push(card({ id: "top", palette: "paper", eyebrow: "My number one", title: t.types[0].name, hero: { value: `${t.types[0].pct}`, unit: "%", label: `${t.types[0].name}, most of my training` }, list: t.types.map((x) => ({ label: x.name, value: hm(x.minutes) })) }));
-  if (t.longest && t.longest.minutes >= 15) out.push(card({ id: "longest", palette: "forest", eyebrow: "Longest session", title: t.longest.name, hero: { value: hm(t.longest.minutes), unit: "", label: t.longest.name }, line: longDay(t.longest.date) }));
+  if (t.longest && t.longest.minutes >= 15) out.push(card({ id: "longest", palette: "forest", eyebrow: "Longest session", title: t.longest.name, hero: { value: hm(t.longest.minutes), unit: "", label: t.longest.name }, line: longDay(t.longest.date), compare: comparisons({ minutes: t.longest.minutes }) }));
   if (prs.best)
     out.push(card({ id: "prs", palette: "sun", eyebrow: "Personal records", title: prs.best.name, hero: { value: nf(prs.count), unit: prs.count === 1 ? "record" : "records", label: `Best: ${prs.best.name}` }, stats: [{ value: `${kg(prs.best.weight)} kg × ${prs.best.reps}`, label: longDay(prs.best.date) }] }));
   if (t.bestRhythm) {

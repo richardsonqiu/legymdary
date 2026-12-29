@@ -1,6 +1,7 @@
 import type { ShareCard } from "../api/share";
 import { badgeArt, badgeById } from "../badges";
 import { LOGO } from "../logo";
+import { compareIcon, type Comparison } from "./compare";
 import { FONT_METRICS } from "./metrics";
 import { isSport, SPORTS, sportEdge, sportScene, type SportColors, type SportKey } from "./sports";
 
@@ -19,7 +20,7 @@ export type ShareNode =
   | { t: "rect"; x: number; y: number; w: number; h: number; r?: number; fill: string; opacity?: number; turn?: Turn }
   | { t: "fade"; x: number; y: number; w: number; h: number; color: string; from: number; to: number }
   | { t: "circle"; cx: number; cy: number; r: number; fill?: string; stroke?: string; sw?: number; opacity?: number }
-  | { t: "path"; d: string; fill: string; stroke?: string; /** In the path's own units. */ sw?: number; /** Line ends cut straight, not round. */ flat?: boolean; opacity?: number; x: number; y: number; scale: number }
+  | { t: "path"; d: string; fill: string; stroke?: string; /** In the path's own units. */ sw?: number; /** Line ends cut straight, not round. */ flat?: boolean; opacity?: number; x: number; y: number; scale: number; /** Side of the square it fills, in its own units, when not a badge's 100. */ box?: number }
   | { t: "text"; x: number; y: number; size: number; font: ShareFont; fill: string; text: string; opacity?: number; turn?: Turn }
   /** A picture cropped to a (rounded) box; ix…ih place the whole of it. `src` is the id of one of your images; without it, the background photo. */
   | { t: "photo"; x: number; y: number; w: number; h: number; r: number; ix: number; iy: number; iw: number; ih: number; src?: string; turn?: Turn };
@@ -523,7 +524,7 @@ function rings(cx: number, cy: number, r: number, color: string): ShareNode[] {
 
 /** The most numbers one picture holds beside the big one. */
 export const MAX_STATS = 6;
-export type ShareOption = { key: string; label: string; value: string; /** Heading in the editor; none for what the picture starts with. */ group?: string };
+export type ShareOption = { key: string; label: string; value: string; /** Heading in the editor; none for what the picture starts with. */ group?: string; /** A whole sentence, with the size it is measured against under it. */ sentence?: boolean };
 /** How many small numbers are ticked. */
 export const statsTicked = (show: string[]) => show.filter((k) => /^s\d/.test(k)).length;
 /** Options under their headings, in order. */
@@ -532,28 +533,37 @@ export function groupedOptions(options: ShareOption[]): { title: string | null; 
   for (const o of options) out.set(o.group ?? null, [...(out.get(o.group ?? null) ?? []), o]);
   return [...out].map(([title, list]) => ({ title, options: list }));
 }
+/** The most real-life comparisons on one picture. */
+export const MAX_COMPARE = 2;
+/** Whether ticking this one more would be too many. */
+export const optionFull = (show: string[], key: string) =>
+  !show.includes(key) && (/^s\d/.test(key) ? statsTicked(show) >= MAX_STATS : /^c\d/.test(key) && show.filter((k) => /^c\d/.test(k)).length >= MAX_COMPARE);
+export const COMPARE_GROUP = "In real life";
 /** Everything a card can say, for the editor's checklist, and what is ticked to begin with. */
 export function shareOptions(card: ShareCard): { options: ShareOption[]; start: string[] } {
   const all: { value: string; label: string; group?: string }[] = [...card.stats, ...(card.more ?? [])];
   const stats = all.map((s, i) => ({ key: `s${i}`, label: s.label.replace(/^\w/, (c) => c.toUpperCase()), value: s.value, ...(s.group ? { group: s.group } : {}) }));
-  const options = [
+  const options: ShareOption[] = [
     ...(card.hero && !card.badge ? [{ key: "hero", label: "Big number", value: `${card.hero.value} ${card.hero.unit}`.trim() }] : []),
-    ...stats,
+    ...stats.slice(0, card.stats.length),
+    ...(card.compare ?? []).map((c, i) => ({ key: `c${i}`, label: c.text, value: c.note, group: COMPARE_GROUP, sentence: true })),
+    ...stats.slice(card.stats.length),
     ...(card.list?.length ? [{ key: "list", label: "List", value: card.list.length === 1 ? card.list[0].label : `${card.list[0].label} and ${card.list.length - 1} more` }] : []),
     ...(card.bars?.length || card.grid?.length ? [{ key: "chart", label: "Chart", value: card.bars?.length ? card.barsLabel : "Your days" }] : []),
     ...(card.moreBars ? [{ key: "zones", label: "Chart", value: card.moreBars.label }] : []),
     ...(card.line ? [{ key: "line", label: "Closing line", value: card.line }] : []),
   ];
-  return { options, start: options.map((o) => o.key).filter((k) => k !== "zones" && !(k[0] === "s" && Number(k.slice(1)) >= card.stats.length)) };
+  return { options, start: options.map((o) => o.key).filter((k) => k !== "zones" && !/^c\d/.test(k) && !(k[0] === "s" && Number(k.slice(1)) >= card.stats.length)) };
 }
 /** The card with only the ticked items on it. */
 function picked(card: ShareCard, show: string[] | null): ShareCard {
-  if (!show) return { ...card, stats: card.stats.slice(0, MAX_STATS) };
+  if (!show) return { ...card, stats: card.stats.slice(0, MAX_STATS), compare: [] };
   const on = (k: string) => show.includes(k);
   return {
     ...card,
     hero: card.badge || on("hero") ? card.hero : null,
     stats: [...card.stats, ...(card.more ?? [])].filter((_, i) => on(`s${i}`)).slice(0, MAX_STATS),
+    compare: card.compare?.filter((_, i) => on(`c${i}`)).slice(0, MAX_COMPARE),
     list: on("list") ? card.list : null,
     bars: on("zones") && card.moreBars ? card.moreBars.bars : on("chart") ? card.bars : null,
     barsLabel: on("zones") && card.moreBars ? card.moreBars.label : card.barsLabel,
@@ -573,10 +583,44 @@ const has = (card: ShareCard, d: ShareDesign) => ({
   list: !!card.list?.length,
 });
 
-/** Chart, list, numbers and closing line, in that order. */
-function details(l: Look, card: ShareCard, d: ShareDesign, s: number, rows: number, o: { chartH: number; line?: boolean }): (Block | null)[] {
+/** Comparisons under each other: a picture of the thing, then the sentence. */
+function compared(l: Look, items: Comparison[] | undefined, s: number): Block | null {
+  if (!items?.length) return null;
+  const f = l.type.strong;
+  const [icon, gap] = [76 * s, 24 * s];
+  return spaced(
+    items.map((it) => {
+      const d = compareIcon(it.icon);
+      const side = d ? icon + gap : 0;
+      // A little smaller beats one word on a line of its own.
+      const whole = (l.w - side) / em(it.text, f);
+      const size = whole >= 36 * s * 0.82 ? Math.min(36 * s, whole * 0.999) : 36 * s;
+      const [cap, step] = [capOf(f) * size, size * 1.28];
+      let rows = wrap(it.text, f, size, l.w - side);
+      if (rows.length > 3) rows = [...rows.slice(0, 2), clipTo(rows.slice(2).join(" "), f, size, l.w - side)];
+      const words = cap + step * (rows.length - 1);
+      const h = Math.max(d ? icon : 0, words + size * 0.2);
+      const wide = side + Math.max(...rows.map((r) => em(r, f) * size));
+      return {
+        h,
+        draw: (x, y) => {
+          const x0 = l.align === "center" ? x + (l.w - wide) / 2 : x;
+          return [
+            ...(d ? [{ t: "path" as const, d, fill: l.ink.accent, x: x0, y: y + (h - icon) / 2, scale: icon / 24, box: 24 }] : []),
+            ...rows.flatMap((r, i) => textAt(r, x0 + side, y + (h - words) / 2 + i * step, size, f, l.ink.fg)),
+          ];
+        },
+      };
+    }),
+    26 * s,
+  );
+}
+
+/** Comparisons, chart, list, numbers and closing line, in that order. */
+function details(l: Look, card: ShareCard, d: ShareDesign, s: number, rows: number, o: { chartH: number; line?: boolean; compare?: boolean }): (Block | null)[] {
   const c = has(card, d);
   return [
+    o.compare !== false ? compared(l, card.compare, s) : null,
     c.bars ? bars(l, card, o.chartH * s, s) : c.grid ? grid(l, card.grid!, s) : null,
     c.list ? list(l, card.list!, rows, s) : null,
     c.stats.length ? stats(l, c.stats.slice(0, 6), s) : null,
@@ -653,6 +697,7 @@ function obstacles(nodes: ShareNode[], W: number, H: number): Rect[] {
     if (n.t === "rect") return n.w < W * 0.3 && n.h < H * 0.3 ? [n] : [];
     if (n.t !== "path") return [];
     if (n.d === LOGO.ink) return [{ x: n.x, y: n.y + LOGO.viewBox[1] * n.scale, w: LOGO.viewBox[2] * n.scale, h: LOGO.viewBox[3] * n.scale }];
+    if (n.box) return [{ x: n.x, y: n.y, w: n.box * n.scale, h: n.box * n.scale }];
     // A badge's outline fills a box of 100.
     return n.scale > 1 ? [{ x: n.x, y: n.y, w: 100 * n.scale, h: 100 * n.scale }] : [];
   });
@@ -780,6 +825,7 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
           label(l, card.eyebrow, 28 * s, p.accent),
           framed ? display(l, c.title, 92 * s, 2, p.fg) : card.hero ? heroOf(l, card, 170 * s, p.fg, p.fg) : display(l, c.title, 92 * s, 2, p.fg),
           card.hero && !framed ? para(l, d.title ?? card.hero.label, 38 * s, p.muted, 2) : null,
+          compared(l, card.compare, s),
           c.list ? list(l, card.list!, Math.min(rows, 3), s) : null,
           c.stats.length ? stats(l, c.stats, s) : null,
           d.caption || d.show?.includes("line") ? para(l, c.line || " ", 34 * s, p.muted, 2) : null,
@@ -851,6 +897,7 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
           label(hl, card.eyebrow, 27 * s, hInk.fg),
           card.hero ? heroOf(hl, card, 230 * s, hInk.fg, hInk.fg) : display(hl, c.title, 116 * s, 3, hInk.fg),
           card.hero ? para(hl, d.title ?? card.hero.label, 36 * s, hInk.fg, 2) : null,
+          compared(hl, card.compare, s),
           !chart && c.line ? para(hl, c.line, 32 * s, hInk.fg, 3) : null,
         ],
         36 * s,
@@ -944,6 +991,7 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
           dash(),
           c.number ? heroOf(mid, card, 150 * s, paper.fg, paper.fg) : null,
           card.hero ? para(mid, countOf(card), 30 * s, paper.muted, 2) : null,
+          compared(mid, card.compare, s * 0.86),
           c.bars ? bars(l, card, 210 * s, s) : c.grid ? grid(mid, card.grid!, s * 0.8) : null,
           ...(c.list ? card.list!.slice(0, rows).map((it) => line(it, s)) : []),
           ...((c.list || c.bars || card.hero) && c.stats.length ? [dash()] : []),
@@ -985,13 +1033,14 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
       { bg: p.tile, fg: p.fg },
     ];
     const footH = FOOT + H - bottom + 40;
+    const said = card.compare?.length ?? 0;
     const weight = (x: { hero: boolean }) => (x.hero ? (card.badge ? 3 : 2) : 1);
-    const total = rows.reduce((n, x) => n + weight(x), 0);
+    const total = rows.reduce((n, x) => n + weight(x), 0) + (said ? 0.5 + said * 0.55 : 0);
     // Short on numbers: the headline fills the room.
     const headH = (H - footH) * (rows.length > 3 ? 0.3 : rows.length > 1 ? 0.4 : 0.55);
     const headTop = d.format === "story" ? top - 60 : 64;
     const l: Look = { ink: d.photo ? onPhoto : plain, type, w: inner, align: d.align };
-    const head = fit(headH - headTop - 44, (s) => spaced([label(l, card.eyebrow, 30 * s, l.ink.accent), display(l, c.title, 150 * s, 3, l.ink.fg)], 40 * s));
+    const head = fit(headH - headTop - 44, (s) => spaced([label(l, card.eyebrow, 30 * s, l.ink.accent), display(l, c.title, 150 * s, s < 0.6 ? 2 : 3, l.ink.fg)], 40 * s));
     const nodes: ShareNode[] = [...bg, ...(d.photo ? [...photoIn(d, 0, 0, W, headH, 0), { t: "rect" as const, x: 0, y: 0, w: W, h: headH, fill: "#000000", opacity: d.dim }] : []), ...head.draw(PAD, headH - 44 - head.h)];
     let at = headH;
     rows.forEach((x, i) => {
@@ -1002,6 +1051,13 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
       nodes.push({ t: "rect", x: 0, y: at, w: W, h: h + 1, fill: skin.bg }, ...inside.draw(PAD, at + (h - inside.h) / 2));
       at += h;
     });
+    if (said) {
+      const h = H - footH - at;
+      const skin = skins[rows.length % skins.length];
+      const cl: Look = { ...l, ink: { ...plain, fg: skin.fg, accent: skin.fg } };
+      const inside = fit(h - 36, (s) => compared(cl, card.compare, s)!);
+      nodes.push({ t: "rect", x: 0, y: at, w: W, h: h + 1, fill: skin.bg }, ...inside.draw(PAD, at + (h - inside.h) / 2));
+    }
     return done([...nodes, ...footer(d, type, plain, PAD, inner, bottom)]);
   }
 
@@ -1042,6 +1098,7 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
           card.badge ? heroOf(l, card, 240 * s, ink.fg, ink.fg) : null,
           display(l, c.title, 78 * s, 2, ink.fg),
           stats(l, [...(c.number && !card.badge ? [{ value: `${c.number.value} ${c.number.unit}`.trim(), label: c.number.label === c.title ? "total" : countOf(card) }] : []), ...c.stats], 0.9 * s),
+          compared(l, card.compare, 0.9 * s),
           c.list ? list(l, card.list!, Math.min(rows, 3), s * 0.9) : null,
           d.caption || d.show?.includes("line") ? para(l, c.line || " ", 32 * s, ink.muted, 2) : null,
         ].filter((b) => !b || b.h > 0),
@@ -1058,17 +1115,18 @@ function template(card: ShareCard, d: ShareDesign): { w: number; h: number; node
     ? [...bg, ...photoIn(d, 0, 0, W, H, 0), { t: "rect", x: 0, y: 0, w: W, h: H, fill: "#000000", opacity: d.dim }]
     : [...bg, { t: "circle", cx: W + 40, cy: 40, r: W * 0.46, fill: p.tile }];
   const room = bottom - top - FOOT - 60;
-  const head = fit(room * 0.62, (s) =>
+  const head = fit(room * (card.compare?.length ? 0.68 : 0.62), (s) =>
     spaced(
       [
         label(l, card.eyebrow, 32 * s, ink.accent),
         card.hero ? heroOf(l, card, 400 * s, ink.fg, ink.accent) : display(l, c.title, 170 * s, 4, ink.fg),
         card.hero ? display(l, d.title ?? card.hero.label, 72 * s, 3, ink.fg) : null,
+        compared(l, card.compare, 1.1 * s),
       ],
       50 * s,
     ),
   );
-  const low = fit(room - head.h - 60, (s, rows) => spaced(details(l, card, d, s, rows, { chartH: 300 }), 50 * s));
+  const low = fit(room - head.h - 60, (s, rows) => spaced(details(l, card, d, s, rows, { chartH: 300, compare: false }), 50 * s));
   return done([...back, ...head.draw(PAD, top), ...low.draw(PAD, bottom - FOOT - 60 - low.h), ...footer(d, type, ink, PAD, inner, bottom)]);
 }
 

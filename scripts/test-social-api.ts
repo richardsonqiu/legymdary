@@ -388,6 +388,34 @@ async function main() {
         for (const n of l.nodes) if (n.t === "text") assert.ok(n.y <= l.h && n.y > 0, `${template} ${format} ${n.text}`);
       }
   }
+  // Real-life comparisons: true to size, off until ticked, two at most, and on every design.
+  {
+    const say = (m: Parameters<typeof shared.comparisons>[0]) => shared.comparisons(m).map((x) => x.text);
+    assert.equal(say({ volumeKg: 4162 })[0], "Lifted about the weight of an Asian elephant");
+    assert.ok(say({ meters: 42195 }).includes("Covered about a marathon") && say({ meters: 1500, swim: true }).includes("Swam about 30 Olympic pool lengths"));
+    assert.deepEqual(say({}), []);
+    for (let v = 100; v < 60_000; v += 37) assert.ok(say({ volumeKg: v }).length, `${v} kg has a comparison`);
+    for (const x of shared.comparisons({ volumeKg: 4162, heaviestKg: 69, meters: 5020, climbM: 640, topKmh: 52, minutes: 95, kcal: 900, watts: 180, avgHr: 140 })) assert.ok(shared.compareIcon(x.icon) && !/NaN|undefined/.test(x.text + x.note), x.text);
+    const c = shared.shareCardSchema.parse(workout[0]);
+    assert.ok(c.compare!.length, "a workout has comparisons");
+    const { options, start } = shared.shareOptions(c);
+    const keys = options.filter((o) => o.group === shared.COMPARE_GROUP).map((o) => o.key);
+    assert.ok(keys.length && !start.some((k) => keys.includes(k)));
+    assert.ok(shared.optionFull(["c0", "c1"], "c2") && !shared.optionFull(["c0", "c1"], "c1") && !shared.optionFull(["c0", "c1"], "s4"));
+    const two = [{ icon: "elephant", text: "Lifted about the weight of 14 concert grand pianos", note: "" }, { icon: "heart", text: "About 13,300 heartbeats. A hummingbird does that in 11 minutes", note: "" }];
+    const nums = options.filter((o) => /^s\d/.test(o.key)).slice(0, shared.MAX_STATS).map((o) => o.key);
+    for (const card of [c, long])
+      for (const template of Object.keys(shared.SHARE_TEMPLATES) as (keyof typeof shared.SHARE_TEMPLATES)[])
+        for (const format of Object.keys(shared.SHARE_FORMATS) as (keyof typeof shared.SHARE_FORMATS)[])
+          for (const type of Object.keys(shared.SHARE_TYPES) as (keyof typeof shared.SHARE_TYPES)[])
+            for (const align of ["left", "center"] as const) {
+              const l = shared.layoutShareCard({ ...card, compare: two }, { ...shared.DEFAULT_DESIGN, template, format, type, align, show: ["hero", "list", "c0", "c1", ...nums] });
+              const at = `${card.id} ${template} ${format} ${type} ${align}`;
+              assert.equal(l.nodes.filter((n) => n.t === "path" && n.box === 24).length, 2, `${at}: both pictures`);
+              assert.ok(/hummingbird/i.test(l.nodes.flatMap((n) => (n.t === "text" ? [n.text] : [])).join(" ")), at);
+              for (const n of l.nodes) if (n.t === "text") assert.ok(n.x >= 30 && n.x <= l.w - 30 && n.y >= 30 && n.y <= l.h - 24, `${at}: "${n.text}" ${Math.round(n.x)},${Math.round(n.y)}`);
+            }
+  }
   // The newest workout or activity is one tap from a picture, and older ones can be picked.
   {
     const got = await shareCards("ana", { kind: "latest", id: null, period: "month" }, today);

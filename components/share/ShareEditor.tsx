@@ -24,6 +24,9 @@ import {
   newText,
   shareOptions,
   statsTicked,
+  optionFull,
+  COMPARE_GROUP,
+  MAX_COMPARE,
   groupedOptions,
   MAX_STATS,
   snapTilt,
@@ -412,17 +415,27 @@ export function ShareEditor({ cards, handle, first, name, recent = [], id = null
               {groupedOptions(options).map((g) => (
                 <section key={g.title ?? ""}>
                   {g.title && <h2 className="mt-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">{g.title}</h2>}
+                  {g.title === COMPARE_GROUP && <p className="mt-1 text-xs text-zinc-500">Worked out from your numbers. Pick up to {MAX_COMPARE}.</p>}
                   <ul className="divide-y divide-zinc-800/70">
                     {g.options.map((o) => {
                       const on = show.includes(o.key);
-                      const full = !on && o.key[0] === "s" && statsTicked(show) >= MAX_STATS;
+                      const full = optionFull(show, o.key);
                       return (
                         <li key={o.key}>
                           <label className={cn("relative flex min-h-12 cursor-pointer items-center gap-3 py-1.5", full && "opacity-40")}>
                             <input type="checkbox" className="peer sr-only" checked={on} disabled={full} onChange={() => set({ show: on ? show.filter((k) => k !== o.key) : [...show, o.key] })} />
                             <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-teal-300", on ? "border-transparent bg-citron text-carbon" : "border-zinc-600")}>{on && <CheckIcon className="h-4 w-4" strokeWidth={3} />}</span>
-                            <span className="min-w-0 flex-1 truncate text-sm font-medium">{o.label}</span>
-                            <span className="max-w-[55%] shrink-0 truncate text-right text-sm tabular-nums text-zinc-500">{o.value}</span>
+                            {o.sentence ? (
+                              <span className="min-w-0 flex-1 text-sm font-medium">
+                                {o.label}
+                                <span className="block text-xs font-normal tabular-nums text-zinc-500">{o.value}</span>
+                              </span>
+                            ) : (
+                              <>
+                                <span className="min-w-0 flex-1 truncate text-sm font-medium">{o.label}</span>
+                                <span className="max-w-[55%] shrink-0 truncate text-right text-sm tabular-nums text-zinc-500">{o.value}</span>
+                              </>
+                            )}
                           </label>
                         </li>
                       );
