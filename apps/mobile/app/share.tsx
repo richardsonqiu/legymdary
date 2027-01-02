@@ -22,6 +22,9 @@ import {
   newText,
   shareOptions,
   statsTicked,
+  optionFull,
+  COMPARE_GROUP,
+  MAX_COMPARE,
   groupedOptions,
   MAX_STATS,
   snapTilt,
@@ -385,9 +388,14 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
                     {g.title}
                   </Text>
                 ) : null}
+                {g.title === COMPARE_GROUP ? (
+                  <Text variant="caption" style={{ color: t.muted2 }}>
+                    Worked out from your numbers. Pick up to {MAX_COMPARE}.
+                  </Text>
+                ) : null}
                 {g.options.map((o) => {
                   const on = show.includes(o.key);
-                  const full = !on && o.key[0] === "s" && statsTicked(show) >= MAX_STATS;
+                  const full = optionFull(show, o.key);
                   return (
                     <Pressable
                       key={o.key}
@@ -399,12 +407,23 @@ function Editor({ cards, handle, first, name, recent, id: open, onWorkout }: { c
                       style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderBottomWidth: 1, borderBottomColor: t.border, opacity: full ? 0.4 : 1 }}
                     >
                       <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: on ? 0 : 2, borderColor: t.controlBorder, backgroundColor: on ? t.accent : "transparent", alignItems: "center", justifyContent: "center" }}>{on ? <Icon name="check" size={16} color={t.onAccent} /> : null}</View>
-                      <Text numberOfLines={1} style={{ flexShrink: 0, maxWidth: "50%", fontSize: 14, fontWeight: "500" }}>
-                        {o.label}
-                      </Text>
-                      <Text numberOfLines={1} style={{ flex: 1, textAlign: "right", fontSize: 14, color: t.muted2 }}>
-                        {o.value}
-                      </Text>
+                      {o.sentence ? (
+                        <View style={{ flex: 1, paddingVertical: 8 }}>
+                          <Text style={{ fontSize: 14, fontWeight: "500" }}>{o.label}</Text>
+                          <Text variant="caption" style={{ color: t.muted2 }}>
+                            {o.value}
+                          </Text>
+                        </View>
+                      ) : (
+                        <>
+                          <Text numberOfLines={1} style={{ flexShrink: 0, maxWidth: "50%", fontSize: 14, fontWeight: "500" }}>
+                            {o.label}
+                          </Text>
+                          <Text numberOfLines={1} style={{ flex: 1, textAlign: "right", fontSize: 14, color: t.muted2 }}>
+                            {o.value}
+                          </Text>
+                        </>
+                      )}
                     </Pressable>
                   );
                 })}

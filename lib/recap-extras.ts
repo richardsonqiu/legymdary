@@ -1,4 +1,4 @@
-import { WEEKLY_TARGET, addDaysStr, isFullyLogged, kg, localDateMinutes, weekStreak, type ConsistencyDay, type ShareCard } from "@legymdary/shared";
+import { comparisons, WEEKLY_TARGET, addDaysStr, isFullyLogged, kg, localDateMinutes, weekStreak, type ConsistencyDay, type ShareCard } from "@legymdary/shared";
 import { and, between, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { dailyTargets, exercises, garminActivities, sets, workoutExercises, workouts } from "@/db/schema";
@@ -290,6 +290,7 @@ async function yearExtras({ userId, range, to, rows, prev, mealNames, base }: Ex
         hero: { value: nf(km), unit: "km", label: "under your own power" },
         list: [...byType.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t, m]) => ({ label: t.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()), value: `${nf(m / 1000)} km` })),
         line: `${km >= 42.2 ? `That's ${n1(km / 42.195)} marathons. ` : ""}Longest: ${n1((far.meters ?? 0) / 1000)} km on ${shortDay(far.date)}.`,
+        compare: comparisons({ meters: km * 1000 }),
       }),
     );
   }
@@ -342,6 +343,7 @@ async function yearExtras({ userId, range, to, rows, prev, mealNames, base }: Ex
           { value: nf(setRows.length), label: "working sets" },
           { value: nf(reps), label: "reps" },
         ],
+        compare: comparisons({ volumeKg: volume }),
         bars,
         barsLabel: "Kilos lifted a month",
         line: t >= 12 ? `About ${s(Math.round(t / 6), "elephant")}.` : `About ${s(Math.max(1, Math.round(t / 1.5)), "small car")}.`,
