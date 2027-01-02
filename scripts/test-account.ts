@@ -38,10 +38,23 @@ async function main() {
   /* ---- Consent ---- */
   const ana = await signUp("ana@example.test", LEGAL_VERSION);
   const ben = await signUp("ben@example.test"); // an older phone app
-  assert.deepEqual((await call(ana.token, "me", "GET")).json.consent, { terms: true, health: false, ai: null, version: LEGAL_VERSION });
-  assert.deepEqual((await call(ben.token, "me", "GET")).json.consent, { terms: false, health: false, ai: null, version: LEGAL_VERSION });
+  assert.deepEqual((await call(ana.token, "me", "GET")).json.consent, { terms: true, health: false, ai: null, share: false, version: LEGAL_VERSION });
+  assert.deepEqual((await call(ben.token, "me", "GET")).json.consent, { terms: false, health: false, ai: null, share: false, version: LEGAL_VERSION });
   assert.equal((await call(ben.token, "me/consent", "POST", { terms: "1999-01-01" })).json.terms, false, "an old version is not agreement");
-  assert.deepEqual((await call(ana.token, "me/consent", "POST", { health: true, ai: false })).json, { terms: true, health: true, ai: false, version: LEGAL_VERSION });
+  assert.deepEqual((await call(ana.token, "me/consent", "POST", { health: true, ai: false })).json, { terms: true, health: true, ai: false, share: false, version: LEGAL_VERSION });
+
+  /* ---- Anonymous stats: off until a yes, 18 and over, for a year, and never part of agreeing to the rest ---- */
+  const share = async (v?: boolean) => (v === undefined ? await call(ana.token, "me", "GET").then((r) => r.json.consent.share) : (await call(ana.token, "me/consent", "POST", { share: v })).json.share);
+  assert.equal(await share(true), true);
+  await call(ana.token, "me/consent", "POST", { terms: LEGAL_VERSION, health: true });
+  assert.equal(await share(), true, "agreeing again to the rest leaves it alone");
+  await db.update(s.consents).set({ shareAt: new Date(Date.now() - 366 * 86_400_000) });
+  assert.equal(await share(), false, "a yes runs out after a year");
+  assert.equal(await share(false), false);
+  await db.insert(s.goals).values({ userId: ana.user.id, birthYear: new Date().getFullYear() - 17 });
+  assert.match((await call(ana.token, "me/consent", "POST", { share: true })).json.error, /18 and over/);
+  assert.equal(await share(), false);
+  await db.delete(s.goals);
 
   /* ---- AI off means no request leaves ---- */
   const analyze = (t: string) => call(t, "meals/analyze", "POST", { image: null, hint: "chicken rice" });

@@ -1,5 +1,7 @@
 "use client";
 
+import { Logo } from "@/components/brand/Logo";
+import { ShareChoice } from "@/components/legal/ShareChoice";
 import { CONSENT_COPY, LEGAL_VERSION, MIN_AGE } from "@legymdary/shared";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
@@ -13,16 +15,24 @@ export function WelcomeForm({ askTerms, ai: aiNow }: { askTerms: boolean; ai: bo
   const [terms, setTerms] = useState(!askTerms);
   const [health, setHealth] = useState(false);
   const [ai, setAi] = useState(aiNow);
+  const [asked, setAsked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const save = () =>
     start(async () => {
       const r = await saveConsentAction({ ...(askTerms ? { terms: LEGAL_VERSION } : {}), health: true, ai }).catch(() => ({ error: "Couldn't save. Check your connection and try again." }));
       if ("error" in r) return setError(r.error);
-      window.location.replace(afterSignIn());
+      setAsked(true);
     });
+  // On a screen of its own, so a yes to this is never mixed up with a yes to the terms.
+  if (asked) return <ShareChoice onDone={() => window.location.replace(afterSignIn())} />;
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <div className="text-center">
+        <Logo className="text-4xl" />
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight">{CONSENT_COPY.title}</h1>
+        <p className="mt-1 text-sm text-zinc-400">{CONSENT_COPY.intro}</p>
+      </div>
       <Card className="space-y-5 p-5">
         {askTerms && <TermsTick on={terms} onChange={setTerms} minAge={MIN_AGE} />}
         <Tick on={health} onChange={setHealth} title={CONSENT_COPY.healthTitle}>

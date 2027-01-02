@@ -1,18 +1,24 @@
-import { MEAL_TYPES, bandLabel, type MealDto } from "@legymdary/shared";
+import { MEAL_TYPES, advisorFallback, bandLabel, type MealDto } from "@legymdary/shared";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useFoodActions, useMutation } from "../api/hooks";
 import { useTheme } from "../theme";
-import { Button, Card, Icon, Segmented, Text, confirm } from "../ui";
+import { Button, Card, Fold, Icon, Segmented, Text, confirm } from "../ui";
 import { BandBadge, MEAL_LABEL, MealThumb, qualityOf } from "./MealCard";
 import { MealItems } from "./MealItems";
 import { PortionSheet } from "./PortionSheet";
 import { useBandDot } from "./QualityParts";
 
+const MACROS = [
+  { key: "protein", label: "Protein", color: "#38bdf8" },
+  { key: "carbs", label: "Carbs", color: "#a78bfa" },
+  { key: "fat", label: "Fat", color: "#fb7185" },
+] as const;
+
 /**
- * A logged meal in the diary, like the web's: tap to open its foods, meal insights, which meal it
- * was, how much you ate, edit, pin and delete.
+ * A logged meal in the diary, like the web's: tap to open its numbers, meal insights, how much you
+ * ate, edit, pin and delete. The foods and the working are a tap further.
  */
 export function DiaryMealCard({ meal }: { meal: MealDto }) {
   const t = useTheme();
@@ -24,6 +30,7 @@ export function DiaryMealCard({ meal }: { meal: MealDto }) {
   const [portion, setPortion] = useState(false);
   const [pinned, setPinned] = useState(false);
   const quality = qualityOf(meal);
+  const advice = meal.advisor || advisorFallback(quality);
   const adjusted = meal.items.some((i) => i.eaten != null && i.eaten !== 1);
 
   const pin = async () => {
@@ -87,24 +94,43 @@ export function DiaryMealCard({ meal }: { meal: MealDto }) {
 
       {open ? (
         <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: t.border, padding: 12 }}>
-          {meal.items.length ? <MealItems items={meal.items} /> : null}
-          {meal.notes ? <Text style={{ fontSize: 12, color: t.muted2 }}>{meal.notes}</Text> : null}
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {MACROS.map((m) => (
+              <View key={m.key} accessible accessibilityLabel={`${m.label} ${Math.round(meal[m.key])} grams`} style={{ flex: 1, alignItems: "center", borderRadius: 12, paddingVertical: 8, backgroundColor: t.page }}>
+                <Text style={{ fontSize: 18, fontWeight: "600", fontVariant: ["tabular-nums"], color: m.color }}>
+                  {Math.round(meal[m.key])}
+                  <Text style={{ fontSize: 12, color: t.muted2 }}> g</Text>
+                </Text>
+                <Text style={{ fontSize: 11, color: t.muted2 }}>{m.label}</Text>
+              </View>
+            ))}
+          </View>
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push({ pathname: "/food/meal/[id]", params: { id: String(meal.id) } })}
-            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, backgroundColor: t.page, opacity: pressed ? 0.7 : 1 })}
+            style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: t.page, opacity: pressed ? 0.7 : 1 })}
           >
             <Icon name="insights" size={16} color={t.muted} />
-            <Text style={{ flex: 1, fontSize: 14, fontWeight: "600" }}>Meal insights</Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontSize: 14, fontWeight: "600" }}>Meal insights</Text>
+              {advice ? (
+                <Text variant="caption" tone="muted" numberOfLines={2}>
+                  {advice}
+                </Text>
+              ) : null}
+            </View>
             <BandBadge band={quality.band} />
             <Icon name="chevronRight" size={16} color={t.muted2} />
           </Pressable>
-          <View style={{ gap: 6 }}>
-            <Text variant="caption" tone="muted">
-              Which meal was it?
-            </Text>
+          {meal.items.length ? (
+            <Fold plain title="What's in it" summary={`${meal.items.length} ${meal.items.length === 1 ? "food" : "foods"}`}>
+              <MealItems items={meal.items} />
+            </Fold>
+          ) : null}
+          {meal.notes ? <Text style={{ fontSize: 12, color: t.muted2 }}>{meal.notes}</Text> : null}
+          <Fold plain title="Which meal was it?" summary={MEAL_LABEL[meal.mealType]}>
             <Segmented value={meal.mealType} onChange={move} options={MEAL_TYPES.map((m) => ({ value: m, label: MEAL_LABEL[m] }))} />
-          </View>
+          </Fold>
           <Button title="How much did you eat?" variant="secondary" small icon={<Icon name="pencil" size={16} color={t.text} />} onPress={() => setPortion(true)} />
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Button title="Edit" variant="ghost" small style={{ flex: 1 }} onPress={() => router.push({ pathname: "/food/edit/[id]", params: { id: String(meal.id) } })} />

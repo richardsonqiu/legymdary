@@ -13,6 +13,7 @@ import {
   EmptyState,
   QueryBoundary,
   Screen,
+  Fold,
   Section,
   Text,
   useTones,
@@ -155,6 +156,7 @@ function Detail({ a }: { a: ActivityDetail }) {
     tones.rose,
   ];
   const zoneTotal = a.zonesSec.reduce<number>((n, z) => n + (z ?? 0), 0);
+  const top = ZONES.reduce((best, z, i) => ((a.zonesSec[i] ?? 0) > (a.zonesSec[ZONES.indexOf(best)] ?? 0) ? z : best));
   const foot = a.paceMinPerKm != null;
   const when = [
     a.date ? formatPretty(a.date) : null,
@@ -222,7 +224,7 @@ function Detail({ a }: { a: ActivityDetail }) {
       <Exercises id={a.id} />
 
       {a.aerobicWords || a.anaerobicWords ? (
-        <Section title="What this did for you">
+        <Fold title="What this did for you" summary={[a.aerobicTE != null ? `Endurance ${r(a.aerobicTE, 1)} of 5` : null, a.anaerobicTE != null ? `Speed ${r(a.anaerobicTE, 1)} of 5` : null].filter(Boolean).join(" · ")}>
           <Card>
             {a.aerobicWords ? (
               <Text variant="body">
@@ -242,11 +244,11 @@ function Detail({ a }: { a: ActivityDetail }) {
               </Text>
             ) : null}
           </Card>
-        </Section>
+        </Fold>
       ) : null}
 
       {zoneTotal > 0 ? (
-        <Section title="Heart-rate zones">
+        <Fold title="Heart-rate zones" summary={`Mostly zone ${top.n}, ${top.name.toLowerCase()}`}>
           <Card>
             {ZONES.map((z, i) => {
               const sec = a.zonesSec[i] ?? 0;
@@ -274,11 +276,11 @@ function Detail({ a }: { a: ActivityDetail }) {
               );
             })}
           </Card>
-        </Section>
+        </Fold>
       ) : null}
 
       {a.splits.length > 0 ? (
-        <Section title="Splits">
+        <Fold title="Splits" summary={`${a.splits.length} ${a.splits.length === 1 ? "split" : "splits"}`}>
           <Card style={{ gap: 0 }}>
             {a.splits.map((s) => (
               <Row
@@ -295,7 +297,7 @@ function Detail({ a }: { a: ActivityDetail }) {
               />
             ))}
           </Card>
-        </Section>
+        </Fold>
       ) : null}
 
       {a.sets.length > 0 ? (
@@ -338,7 +340,7 @@ function Detail({ a }: { a: ActivityDetail }) {
         a.tempMax,
         a.sweatMl,
       ].some((v) => v != null) ? (
-        <Section title="More details">
+        <Fold title="More details" summary="Everything else your device recorded">
           <Card style={{ gap: 0 }}>
             <Row
               label="Min heart rate"
@@ -434,7 +436,7 @@ function Detail({ a }: { a: ActivityDetail }) {
               hint="Roughly how much to drink back"
             />
           </Card>
-        </Section>
+        </Fold>
       ) : null}
 
       <Text variant="caption" tone="muted" style={{ textAlign: "center" }}>

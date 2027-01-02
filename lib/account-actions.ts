@@ -1,18 +1,18 @@
 "use server";
 
 import { consentRequestSchema } from "@legymdary/shared";
-import { revalidatePath } from "next/cache";
 import { signOut } from "@/auth";
 import { saveConsent } from "@/lib/consent";
 import { deleteAccount } from "@/lib/delete-account";
 import { requireUserId } from "@/lib/session";
 
+/** Doesn't refresh the page: /welcome would leave before its second question. */
 export async function saveConsentAction(input: unknown): Promise<{ ok: true } | { error: string }> {
   const userId = await requireUserId();
   const r = consentRequestSchema.safeParse(input);
   if (!r.success) return { error: "Couldn't save that. Try again." };
-  await saveConsent(userId, r.data);
-  revalidatePath("/", "layout");
+  const refused = await saveConsent(userId, r.data);
+  if (refused) return { error: refused };
   return { ok: true };
 }
 

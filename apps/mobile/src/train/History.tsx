@@ -10,9 +10,9 @@ import { Activities } from "./Activities";
 import { Calendar } from "./Calendar";
 import { WorkoutSummary } from "./WorkoutSummary";
 
-const SHOWN = 5;
+const SHOWN = 8;
 
-/** The web History tab: calendar, watch activities, then gym sessions in full. */
+/** The web History tab: calendar, watch activities, then gym sessions, a row each. */
 export function History() {
   const router = useRouter();
   const t = useTheme();
@@ -38,13 +38,13 @@ export function History() {
 
       <Section title="Gym sessions">
         {history.loading ? (
-          <SkeletonRows count={2} height={160} />
+          <SkeletonRows count={3} height={56} />
         ) : (
           <QueryBoundary loading={false} error={history.error} hasData={history.hasData} onRetry={() => void history.refresh()}>
             {list.length === 0 ? <EmptyState icon="calendar" title="No gym sessions logged" description="Finish a workout and it shows here." /> : null}
             {(all ? list : list.slice(0, SHOWN)).map((w) => (
               <Card key={w.id} accessibilityLabel={`Open ${w.name}`} onPress={() => router.push({ pathname: "/train/workout/[id]", params: { id: String(w.id) } })}>
-                <WorkoutSummary workout={w} />
+                <WorkoutSummary workout={w} brief />
               </Card>
             ))}
             {!all && list.length > SHOWN ? <Button title={`Show ${list.length - SHOWN} older`} variant="secondary" onPress={() => setAll(true)} /> : null}

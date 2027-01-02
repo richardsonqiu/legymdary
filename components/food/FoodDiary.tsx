@@ -1,6 +1,7 @@
 "use client";
 
-import { useGoBack } from "@/components/back";
+import { useGoBack, useKept } from "@/components/back";
+import { Fold } from "@/components/Fold";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useSyncExternalStore, useTransition } from "react";
@@ -8,7 +9,7 @@ import { groupByDish, ItemExplanation } from "@/components/food/ItemExplanation"
 import { MacroSummary } from "@/components/food/MacroSummary";
 import { MealComposer, type ComposerInit } from "@/components/food/MealComposer";
 import { BAND_DOT, BandPill } from "@/components/meal/QualityParts";
-import { bandLabel, mealQuality, isDrink, parseItems, MEAL_TYPES, mealBudgets, SKIPPABLE_MEALS, mealTypeForHour, sumMacros, type DailyTargets, withBonus, type MealType, addDaysStr, formatPretty, todayStr } from "@legymdary/shared";
+import { advisorFallback, bandLabel, mealQuality, isDrink, parseItems, MEAL_TYPES, mealBudgets, SKIPPABLE_MEALS, mealTypeForHour, sumMacros, type DailyTargets, withBonus, type MealType, addDaysStr, formatPretty, todayStr } from "@legymdary/shared";
 import { amountWords } from "@/components/food/AmountPicker";
 import { ConfirmAddSheet, PinPickerSheet, type QuickMeal } from "@/components/food/QuickSheets";
 import { TargetChangeNote, type TargetChangeInfo } from "@/components/food/TargetChangeNote";
@@ -630,6 +631,9 @@ export function FoodDiary({
   );
 }
 
+const MACRO_TEXT = { protein: "text-sky-300", carbs: "text-violet-300", fat: "text-rose-300" } as const;
+
+/** A logged meal. Opens to its numbers and insights; the foods and the working are a tap further. */
 function MealRow({
   meal,
   onEdit,
@@ -643,12 +647,13 @@ function MealRow({
   disabled: boolean;
   pinned: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useKept(`meal:${meal.id}`, false);
   const router = useRouter();
   const [pinning, startPin] = useTransition();
   const [pinMsg, setPinMsg] = useState<string | null>(null);
   const items = parseItems(meal.items);
   const quality = mealQuality(meal);
+  const advice = meal.advisor || advisorFallback(quality);
   return (
     <li className="animate-item-in overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/40">
       <button
@@ -682,8 +687,33 @@ function MealRow({
       </button>
       {open && (
         <div className="border-t border-zinc-800/80 px-3 py-2.5">
+          <div className="mb-2 grid grid-cols-3 gap-2 text-center">
+            {(["protein", "carbs", "fat"] as const).map((k) => (
+              <div key={k} className="rounded-xl bg-white/[0.04] py-2">
+                <div className={cn("text-lg font-semibold tabular-nums leading-tight", MACRO_TEXT[k])}>
+                  {Math.round(meal[k])}
+                  <span className="ml-0.5 text-xs font-normal text-zinc-500">g</span>
+                </div>
+                <div className="text-[11px] capitalize text-zinc-500">{k}</div>
+              </div>
+            ))}
+          </div>
+          <Link
+            href={`/food/meal/${meal.id}`}
+            transitionTypes={["nav-forward"]}
+            className="press mb-1 flex items-center gap-2 rounded-xl bg-white/[0.05] px-3 py-2.5 text-sm hover:bg-white/[0.08]"
+          >
+            <SparkIcon className="h-4 w-4 shrink-0 text-teal-300" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Meal insights</span>
+              {advice && <span className="line-clamp-2 text-xs text-zinc-400">{advice}</span>}
+            </span>
+            <BandPill band={quality.band} />
+            <ChevronRightIcon className="h-4 w-4 text-zinc-500" />
+          </Link>
           {items.length > 0 && (
-            <div className="mb-2 space-y-2.5">
+            <Fold plain title="What's in it" summary={`${items.length} ${items.length === 1 ? "food" : "foods"}`}>
+            <div className="space-y-2.5">
               {groupByDish(items).map((g, gi) => (
                 <div key={gi} className="space-y-1.5">
                   {g.dish && (
@@ -717,18 +747,9 @@ function MealRow({
                 </div>
               ))}
             </div>
+            </Fold>
           )}
           {meal.notes && <p className="mb-2 text-xs text-zinc-500">{meal.notes}</p>}
-          <Link
-            href={`/food/meal/${meal.id}`}
-            transitionTypes={["nav-forward"]}
-            className="press mb-2 flex items-center gap-2 rounded-xl bg-white/[0.05] px-3 py-2.5 text-sm hover:bg-white/[0.08]"
-          >
-            <SparkIcon className="h-4 w-4 text-teal-300" />
-            <span className="flex-1 font-medium">Meal insights</span>
-            <BandPill band={quality.band} />
-            <ChevronRightIcon className="h-4 w-4 text-zinc-500" />
-          </Link>
           <div className="flex flex-wrap justify-end gap-2">
             <Button size="sm" variant="secondary" onClick={onEdit}>
               <PencilIcon className="h-4 w-4" /> How much did you eat?
@@ -747,8 +768,8 @@ function MealRow({
             >
               <PinIcon className="h-4 w-4" /> {pinned ? "In My menu" : pinning ? "Pinning…" : "Pin"}
             </Button>
-            <Button size="sm" variant="danger" onClick={onDelete} disabled={disabled}>
-              <TrashIcon className="h-4 w-4" /> Delete
+            <Button size="sm" variant="danger" aria-label="Delete meal" onClick={onDelete} disabled={disabled}>
+              <TrashIcon className="h-4 w-4" />
             </Button>
           </div>
           {pinMsg && <p className="mt-1 text-right text-xs text-amber-300">{pinMsg}</p>}

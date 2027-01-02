@@ -85,13 +85,13 @@ export function DailyTargets({ data, today }: { data: PlanResponse; today: strin
           ))}
         </View>
       ) : null}
-      <WhyCard data={data} />
       <Card style={{ gap: 6 }}>
         {latestScan?.bmr != null ? <Row label={`BMR · measured (InBody, ${formatShort(latestScan.date)})`} value={`${fmt(latestScan.bmr)} kcal`} /> : null}
         {data.weight != null ? <Row label="Current" value={`${kg(data.weight)} kg${data.bodyFat != null ? ` · ${kg(data.bodyFat)}%` : ""}`} /> : null}
         {plan.goalWeight != null ? <Row label="Goal" value={`${kg(plan.goalWeight)} kg${goals?.targetBodyFat != null ? ` · ${kg(goals.targetBodyFat)}%` : ""}`} /> : null}
         {eta && plan.weeksToGoal != null ? <Row label="Estimated arrival" value={`${formatMedium(eta)} (${Math.ceil(plan.weeksToGoal)} wk)`} /> : null}
       </Card>
+      <WhyCard data={data} />
       {notes.length ? (
         <View style={{ borderWidth: 1, borderColor: t.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, gap: 6 }}>
           {notes.map((n) => (
@@ -153,7 +153,6 @@ export function PaceCard({ data, today }: { data: PlanResponse; today: string })
   };
 
   return (
-    <Section title="When do you want to get there?">
     <Card>
       {toast.node}
       <Text tone="muted">Pick how fast. Each option shows your daily calories and when you would get there.</Text>
@@ -202,7 +201,6 @@ export function PaceCard({ data, today }: { data: PlanResponse; today: string })
         ) : null}
       </View>
     </Card>
-    </Section>
   );
 }
 

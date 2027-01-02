@@ -1,7 +1,7 @@
-import { formatPretty, kg, type WorkoutDto } from "@legymdary/shared";
+import { formatPretty, formatShort, kg, type WorkoutDto } from "@legymdary/shared";
 import { View } from "react-native";
 import { useTheme } from "../theme";
-import { Text } from "../ui";
+import { Icon, Text } from "../ui";
 
 export function Stat({ label, value }: { label: string; value: string }) {
   const t = useTheme();
@@ -18,8 +18,24 @@ export function Stat({ label, value }: { label: string; value: string }) {
 export const volumeText = (n: number) => `${kg(n)} kg`;
 
 /** A finished (or in-progress) workout: name, date, totals, and every set by exercise. The web's WorkoutSummary. */
-export function WorkoutSummary({ workout }: { workout: WorkoutDto }) {
+export function WorkoutSummary({ workout, brief = false }: { workout: WorkoutDto; /** Two lines for a list; tapping the card shows the rest. */ brief?: boolean }) {
   const t = useTheme();
+  const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  if (brief) {
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontSize: 14, fontWeight: "500" }} numberOfLines={1}>
+            {workout.name}
+          </Text>
+          <Text variant="caption" numberOfLines={1} style={{ color: t.muted2, fontVariant: ["tabular-nums"] }}>
+            {[formatShort(workout.date), ...(workout.finished ? [] : ["in progress"]), many(workout.exerciseCount, "exercise"), many(workout.totalSets, "set"), `${Math.round(workout.totalVolume).toLocaleString("en-US")} kg`].join(" · ")}
+          </Text>
+        </View>
+        <Icon name="chevronRight" size={16} color={t.muted2} />
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 12 }}>
       <View>

@@ -79,6 +79,11 @@ export const consents = sqliteTable("consents", {
   /** AI features: null = never asked (older phone apps), false = off. */
   ai: integer("ai", { mode: "boolean" }),
   aiAt: integer("ai_at", { mode: "timestamp_ms" }),
+  /** Said yes or no to being counted in the anonymous statistics we may sell or share; null = never asked, which means no. */
+  share: integer("share", { mode: "boolean" }),
+  shareAt: integer("share_at", { mode: "timestamp_ms" }),
+  /** LEGAL_VERSION they saw when they chose. */
+  shareVersion: text("share_version"),
 });
 
 /**

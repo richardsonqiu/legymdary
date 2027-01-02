@@ -16,7 +16,7 @@ import { homeRecovery, recoverySources } from "@/lib/services/home-recovery";
 import { buildTodayGuide, isStarting, sceneFor, sceneStyle, addDaysStr, formatShort, kg, localDateMinutes, mealRegularity } from "@legymdary/shared";
 import { WorkoutSummary } from "@/components/WorkoutSummary";
 import { ShareIcon, TrophyIcon, WatchIcon, CalendarIcon, ChevronRightIcon } from "@/components/icons";
-import { buttonClass, Card, SectionTitle } from "@/components/ui";
+import { buttonClass, SectionTitle } from "@/components/ui";
 import {
   getActiveWorkout,
   getDailyTotals,
@@ -227,9 +227,7 @@ export default async function DashboardPage() {
                 <GarminActivityList activities={latest} short />
               )}
             {lastFinished && (
-              <Card>
-                <WorkoutSummary workout={lastFinished} />
-              </Card>
+              <WorkoutSummary workout={lastFinished} />
             )}
             {latestActivity &&
               lastFinished &&

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BackLink } from "@/components/BackLink";
 import { ChevronRightIcon } from "@/components/icons";
-import { AiToggle } from "@/components/legal/AiToggle";
+import { ConsentToggle } from "@/components/legal/ConsentToggle";
 import { DeleteAccount } from "@/components/legal/DeleteAccount";
 import { PageTransition } from "@/components/PageTransition";
 import { Card, PageHeader, SectionTitle } from "@/components/ui";
@@ -14,6 +14,7 @@ export const metadata = { title: "Privacy and data" };
 const ROWS = [
   { href: "/social/profile", title: "What others see" },
   { href: "/connect#export", title: "Export my data" },
+  { href: "/privacy#sharing", title: "How anonymous stats work" },
   { href: "/privacy", title: "Privacy Policy" },
   { href: "/terms", title: "Terms" },
 ];
@@ -24,8 +25,9 @@ export default async function PrivacySettingsPage() {
     <PageTransition className="space-y-6">
       <BackLink href="/profile" />
       <PageHeader title="Privacy and data" />
-      <Card className="py-1">
-        <AiToggle initial={c?.ai ?? true} />
+      <Card className="divide-y divide-zinc-800/70 py-1">
+        <ConsentToggle what="ai" initial={c?.ai ?? true} />
+        <ConsentToggle what="share" initial={c?.share ?? false} />
       </Card>
       <Card className="divide-y divide-zinc-800/70 py-1">
         {ROWS.map((r) => (

@@ -1,4 +1,4 @@
-import { addDaysStr } from "@legymdary/shared";
+import { addDaysStr, formatMedium, formatShort, kg } from "@legymdary/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -13,7 +13,7 @@ import { RecapTiles } from "../../src/progress/RecapTiles";
 import { BurnBonusCard, RelockCard, ReviewCard } from "../../src/progress/Review";
 import { ExerciseProgress, GymVolume, WeekCompare, WeeklyTraining } from "../../src/progress/Training";
 import { BodyTrend, WeighInForm, WeighInList } from "../../src/progress/WeighIns";
-import { Button, EmptyState, PhotoBanner, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, SubTabs, Text } from "../../src/ui";
+import { Button, EmptyState, Fold, PhotoBanner, QueryBoundary, Screen, Section, SkeletonRows, StaleBanner, SubTabs, Text } from "../../src/ui";
 
 type Tab = "body" | "recovery" | "goal" | "prs";
 const TABS: { value: Tab; label: string }[] = [
@@ -52,10 +52,14 @@ export default function Progress() {
   const weights = stats.filter((x) => x.weight != null && x.date >= since).map((x) => ({ date: x.date, weight: x.weight as number }));
   const hasGym = !!charts && (charts.volume.some((w) => w.sets > 0) || charts.exercises.length > 0);
 
+  // The same four weeks as the chart inside.
+  const sessions = (charts?.training.weeks ?? []).slice(-4).reduce((n, w) => n + w.gymSessions + w.garminSessions, 0);
+
   // Each chart waits until it has something to draw.
   const any =
     stats.length > 0 || !!meals.data?.meals.length || (!!charts && (hasGym || charts.training.weeks.some((w) => w.gymSessions + w.garminSessions > 0)));
 
+  const pending = plan.data?.review?.decision === "pending";
   if (tab === "recovery") return <Recovery tabs={<SubTabs tabs={TABS} value={tab} onChange={setTab} />} />;
   return (
     <Screen
@@ -93,9 +97,6 @@ export default function Progress() {
             )}
           </Section>
           ) : null}
-          <Section title="Log body stats">
-            <WeighInForm latest={latest} today={today} />
-          </Section>
           {stats.length || body.loading || body.error ? (
           <Section title="Body measurements">
             {body.loading ? (
@@ -107,32 +108,36 @@ export default function Progress() {
             )}
           </Section>
           ) : null}
-          {/* The Calorie balance section above shows the loading and error states for all of these. */}
-          {charts && any ? (
-            <>
-              <Section title="This week vs last week">
-                <WeekCompare data={charts.checkin} />
-              </Section>
-              <Section title="Weekly training">
-                <WeeklyTraining data={charts.training} />
-              </Section>
-              {hasGym ? (
-                <>
-                  <Section title="Gym volume">
-                    <GymVolume data={charts.volume} />
-                  </Section>
-                  <Section title="Exercise progress">
-                    <ExerciseProgress exercises={charts.exercises} />
-                  </Section>
-                </>
-              ) : null}
-            </>
-          ) : null}
-          <Section title="Body scans">
-            <BodyScans />
-          </Section>
-          {stats.length || body.loading || body.error ? (
-          <Section title="Weigh-ins">
+          <Section title="More">
+            <Fold key={body.hasData ? "log" : "log-loading"} title="Log body stats" summary={latest ? `Last one ${formatShort(latest.date)}` : "Weight, waist and body fat"} defaultOpen={body.hasData && (!latest || latest.date < addDaysStr(today, -7))}>
+              <WeighInForm latest={latest} today={today} />
+            </Fold>
+            <Fold title="Body scans" summary="InBody results">
+              <BodyScans />
+            </Fold>
+            {/* The Calorie balance section above shows the loading and error states for all of these. */}
+            {charts && any ? (
+              <>
+                <Fold title="This week vs last week" summary={charts.checkin.metrics.slice(0, 2).map((m) => `${m.label} ${m.value}`).join(" · ")}>
+                  <WeekCompare data={charts.checkin} />
+                </Fold>
+                <Fold title="Weekly training" summary={`${Math.round((sessions / 4) * 10) / 10} sessions a week, last 4 weeks`}>
+                  <WeeklyTraining data={charts.training} />
+                </Fold>
+                {hasGym ? (
+                  <>
+                    <Fold title="Gym volume" summary={`${charts.volume.at(-2)?.sets ?? 0} sets last week`}>
+                      <GymVolume data={charts.volume} />
+                    </Fold>
+                    <Fold title="Exercise progress" summary={`${charts.exercises.length} ${charts.exercises.length === 1 ? "exercise" : "exercises"}`}>
+                      <ExerciseProgress exercises={charts.exercises} />
+                    </Fold>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+            {stats.length || body.loading || body.error ? (
+              <Fold title="Weigh-ins" summary={`${stats.length} ${stats.length === 1 ? "entry" : "entries"}`}>
             {body.loading ? (
               <SkeletonRows count={3} />
             ) : (
@@ -140,8 +145,9 @@ export default function Progress() {
                 {stats.length === 0 ? <EmptyState icon="progress" title="No entries yet" description="Log your first weigh-in above." /> : <WeighInList stats={stats} />}
               </QueryBoundary>
             )}
+              </Fold>
+            ) : null}
           </Section>
-          ) : null}
           {!any && charts ? (
             <Text variant="caption" tone="muted" style={{ textAlign: "center" }}>
               Charts for your weight, food and training appear here as you log.
@@ -168,24 +174,14 @@ export default function Progress() {
                   <RelockCard data={plan.data} />
                   <DailyTargets data={plan.data} today={today} />
                 </Section>
-                <PaceCard data={plan.data} today={today} />
-                {insights.data && insights.data.series.some((p) => p.burned != null) ? (
-                  <Section title="Eaten vs burned">
-                    <EnergyBalanceCard series={insights.data.series} today={today} />
-                  </Section>
-                ) : null}
                 <HowItsGoing data={plan.data} eatenByDate={insights.data?.series ?? []} weights={weights} today={today} />
-                {plan.data.plan.calorieTarget != null && !plan.data.plan.usingOverride ? (
-                  <>
-                    <Section title="Target review">
-                      <ReviewCard data={plan.data} />
-                    </Section>
-                    <Section title="How your daily target works">
-                      <TargetModeCard data={plan.data} />
-                    </Section>
-                  </>
-                ) : null}
-                <Section title="Projection">
+                <Section title="More">
+                  {plan.data.plan.direction !== "maintain" && plan.data.goals ? (
+                    <Fold title="When do you want to get there?" summary={plan.data.plan.weeksToGoal != null ? `At this pace, around ${formatMedium(addDaysStr(today, Math.ceil(plan.data.plan.weeksToGoal * 7)))}` : "Pick a pace or a date"}>
+                      <PaceCard data={plan.data} today={today} />
+                    </Fold>
+                  ) : null}
+                  <Fold title="Projection" summary={plan.data.plan.goalWeight != null && plan.data.weight != null ? `${kg(plan.data.weight)} kg now, ${kg(plan.data.plan.goalWeight)} kg goal` : "Where your weight is heading"}>
                   <ProjectionChart
                     weights={weights}
                     goalWeight={plan.data.plan.goalWeight}
@@ -194,9 +190,25 @@ export default function Progress() {
                     today={today}
                     current={plan.data.weight}
                   />
-                </Section>
-                <Section title="Your goal and details">
-                  <GoalDetails onEdit={() => setEditing(true)} />
+                  </Fold>
+                  {insights.data && insights.data.series.some((p) => p.burned != null) ? (
+                    <Fold title="Eaten vs burned" summary="Day by day">
+                      <EnergyBalanceCard series={insights.data.series} today={today} />
+                    </Fold>
+                  ) : null}
+                  {!plan.data.plan.usingOverride ? (
+                    <>
+                      <Fold title="Target review" summary={pending ? "Ready for you to decide" : plan.data.nextReview ? `Next one ${formatMedium(plan.data.nextReview)}` : null} defaultOpen={pending}>
+                        <ReviewCard data={plan.data} />
+                      </Fold>
+                      <Fold title="How your daily target works" summary={plan.data.targetMode === "adaptive" ? "Adapts to your burn" : "Steady, the same every day"}>
+                        <TargetModeCard data={plan.data} />
+                      </Fold>
+                    </>
+                  ) : null}
+                  <Fold title="Your goal and details" summary={plan.data.plan.goalWeight != null ? `Goal ${kg(plan.data.plan.goalWeight)} kg` : "Height, age and activity"}>
+                    <GoalDetails onEdit={() => setEditing(true)} />
+                  </Fold>
                 </Section>
                 {editing ? <GoalsSheet visible goals={plan.data.goals} weight={plan.data.weight} onClose={() => setEditing(false)} /> : null}
               </>

@@ -1,12 +1,14 @@
 import { BackButton } from "@/components/back";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fold } from "@/components/Fold";
+import { ItemExplanation } from "@/components/food/ItemExplanation";
 import { PageTransition } from "@/components/PageTransition";
-import { ChevronLeftIcon, ChevronRightIcon, PencilIcon, SparkIcon } from "@/components/icons";
+import { ChevronLeftIcon, ChevronRightIcon, SparkIcon } from "@/components/icons";
 import { MealActions, MealTimeEditor } from "@/components/meal/MealControls";
 import { BandPill, LevelBar, LevelWord, QualityScale } from "@/components/meal/QualityParts";
 import { Card, SectionTitle } from "@/components/ui";
-import { advisorFallback, mealQuality, parseItems, formatPretty } from "@legymdary/shared";
+import { advisorFallback, fmtClock, mealQuality, parseItems, formatPretty } from "@legymdary/shared";
 import { getMeal, mealMinutes } from "@/lib/queries";
 import { userTimeZone } from "@/lib/session";
 
@@ -53,6 +55,16 @@ export default async function MealPage({ params }: { params: Promise<{ id: strin
           </p>
           <h1 className="mt-1 text-[28px] font-semibold leading-tight tracking-tight text-paper">{meal.name}</h1>
         </div>
+      </div>
+
+      {/* Numbers */}
+      <div className="grid grid-cols-3 gap-2">
+        {stats.map(([k, v]) => (
+          <div key={k} className="rounded-2xl border border-zinc-800/70 bg-zinc-900 px-3 py-2.5">
+            <div className="text-[10px] uppercase tracking-wide text-zinc-500">{k}</div>
+            <div className="text-base font-semibold tabular-nums">{v}</div>
+          </div>
+        ))}
       </div>
 
       {/* Advisor + quality */}
@@ -104,44 +116,29 @@ export default async function MealPage({ params }: { params: Promise<{ id: strin
         </section>
       )}
 
-      {/* Numbers */}
-      <div className="grid grid-cols-3 gap-2">
-        {stats.map(([k, v]) => (
-          <div key={k} className="rounded-2xl border border-zinc-800/70 bg-zinc-900 px-3 py-2.5">
-            <div className="text-[10px] uppercase tracking-wide text-zinc-500">{k}</div>
-            <div className="text-base font-semibold tabular-nums">{v}</div>
-          </div>
-        ))}
+      <div className="space-y-2">
+        {items.length > 0 && (
+          <Fold title="What's in it" summary={`${items.length} ${items.length === 1 ? "food" : "foods"}`}>
+            <Card className="divide-y divide-zinc-800/70 p-0">
+              {items.map((it, i) => (
+                <div key={i} className="space-y-1 px-4 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block truncate">{it.name}</span>
+                      {it.portion && <span className="block truncate text-xs text-zinc-500">{it.portion}</span>}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-zinc-400">{it.calories} kcal</span>
+                  </div>
+                  <ItemExplanation item={it} />
+                </div>
+              ))}
+            </Card>
+          </Fold>
+        )}
+        <Fold title="Meal and time" summary={`${meal.mealType[0].toUpperCase()}${meal.mealType.slice(1)} · ${time.estimated ? "about " : ""}${fmtClock(time.minutes)}`}>
+          <MealTimeEditor id={meal.id} mealType={meal.mealType} minutes={time.minutes} estimated={time.estimated} />
+        </Fold>
       </div>
-
-      {/* Type + time */}
-      <MealTimeEditor id={meal.id} mealType={meal.mealType} minutes={time.minutes} estimated={time.estimated} />
-
-      {/* Items */}
-      {items.length > 0 && (
-        <section>
-          <SectionTitle
-            action={
-              <Link href={`/food?date=${meal.date}&edit=${meal.id}`} className="flex items-center gap-1 text-xs text-zinc-400">
-                <PencilIcon className="h-3.5 w-3.5" /> Edit
-              </Link>
-            }
-          >
-            Meal items
-          </SectionTitle>
-          <Card className="divide-y divide-zinc-800/70 p-0">
-            {items.map((it, i) => (
-              <div key={i} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                <span className="min-w-0">
-                  <span className="block truncate">{it.name}</span>
-                  {it.portion && <span className="block truncate text-xs text-zinc-500">{it.portion}</span>}
-                </span>
-                <span className="shrink-0 tabular-nums text-zinc-400">{it.calories} kcal</span>
-              </div>
-            ))}
-          </Card>
-        </section>
-      )}
 
       <MealActions id={meal.id} back={back} editHref={`/food?date=${meal.date}&edit=${meal.id}`} />
     </PageTransition>

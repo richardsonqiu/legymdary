@@ -5,7 +5,7 @@ import { Pressable, View } from "react-native";
 import Svg, { Circle, Path, Text as SvgText } from "react-native-svg";
 import { useMealRhythm } from "../api/progress";
 import { useTheme } from "../theme";
-import { Card, Icon, Section, Segmented, StaleBanner, Text, useTones } from "../ui";
+import { Card, Fold, Icon, Segmented, StaleBanner, Text, useTones } from "../ui";
 import { useBandDot } from "./QualityParts";
 
 const hm = (min: number) => {
@@ -27,9 +27,11 @@ export function MealRhythm({ date }: { date: string }) {
   if (!d.day.length && !d.week.length && !d.regularity.days) return null;
   const reg = d.regularity;
   const day = d.day.filter((m) => m.calories >= 15).sort((a, b) => a.minutes - b.minutes);
+  const rated = d.week.filter((m) => m.band);
+  const good = rated.filter((m) => m.band !== "fair" && m.band !== "limited").length;
   return (
-    <>
-      <Section title="Meal timing">
+    <View style={{ gap: 8 }}>
+      <Fold title="Meal timing" summary={[day.length ? `${day.length} ${day.length === 1 ? "meal" : "meals"}, ${day.length > 1 ? `${fmtClock(day[0].minutes)} to ${fmtClock(day[day.length - 1].minutes)}` : `at ${fmtClock(day[0].minutes)}`}` : "No meals timed yet", reg.calibrating ? null : reg.label].filter(Boolean).join(" · ")}>
         <StaleBanner error={q.hasData ? q.error : null} onRetry={() => void q.refresh()} />
         <Card style={{ gap: 14 }}>
           <MealClock meals={day} usual={reg.calibrating || reg.firstAvg == null || reg.lastAvg == null ? null : [reg.firstAvg, reg.lastAvg]} />
@@ -58,15 +60,15 @@ export function MealRhythm({ date }: { date: string }) {
           ) : null}
           {showReg ? <Regularity reg={reg} /> : null}
         </Card>
-      </Section>
+      </Fold>
 
-      <Section title="Meal quality">
+      <Fold title="Meal quality" summary={rated.length ? `${good} of ${rated.length} rated well, last 7 days` : "Rated as you log"}>
         <Segmented value={view} onChange={setView} options={[{ value: "day", label: "Day" }, { value: "week", label: "Week" }]} />
         <Card style={{ paddingVertical: 8 }}>
           <QualityLanes view={view} date={date} day={day} week={d.week} />
         </Card>
-      </Section>
-    </>
+      </Fold>
+    </View>
   );
 }
 

@@ -1,4 +1,5 @@
-import { ArrowDownIcon, ArrowUpIcon, BoltIcon, FlameIcon, InfoIcon, LockIcon, ScaleIcon, TargetIcon } from "@/components/icons";
+import { ArrowDownIcon, ArrowUpIcon, BoltIcon, FlameIcon, LockIcon, ScaleIcon, TargetIcon } from "@/components/icons";
+import { Fold } from "@/components/Fold";
 import { Card } from "@/components/ui";
 import type { ExplainStep, MacroLine } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
@@ -22,15 +23,8 @@ const MACRO = {
 export function WhyCard({ steps, macros, target, direction }: { steps: ExplainStep[]; macros: MacroLine[]; target: number; direction: "lose" | "gain" | "maintain" }) {
   const totalKcal = macros.reduce((a, m) => a + m.kcal, 0) || 1;
   return (
-    <Card id="why" className="scroll-mt-6 p-0">
-      <details className="group" open>
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3">
-          <InfoIcon className="h-4 w-4 text-zinc-400" />
-          <span className="text-sm font-medium">How we got {target.toLocaleString("en-US")} kcal</span>
-          <span className="ml-auto text-xs text-zinc-500 group-open:hidden">show</span>
-          <span className="ml-auto hidden text-xs text-zinc-500 group-open:inline">hide</span>
-        </summary>
-        <div className="space-y-4 px-4 pb-4">
+    <Fold id="why" title={`How we got ${target.toLocaleString("en-US")} kcal`} summary="Step by step, with your numbers">
+      <Card className="space-y-4">
           <ol className="relative space-y-3">
             <span className="absolute bottom-4 left-[15px] top-4 w-px bg-zinc-800" aria-hidden="true" />
             {steps.map((s) => {
@@ -88,8 +82,7 @@ export function WhyCard({ steps, macros, target, direction }: { steps: ExplainSt
             Katch-McArdle and Mifflin-St Jeor equations · about 7,700 kcal per kg of body fat · protein 1.6 to 2.2 g per kg
             (ISSN position stand) · pace capped at 1% of body weight a week (0.5% to gain).
           </p>
-        </div>
-      </details>
-    </Card>
+      </Card>
+    </Fold>
   );
 }
