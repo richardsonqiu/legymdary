@@ -13,7 +13,7 @@ export default async function WelcomePage() {
   if (c.terms && c.health) redirect("/dashboard");
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-5 px-5 py-10">
-      <WelcomeForm askTerms={!c.terms} ai={c.ai ?? false} />
+      <WelcomeForm askTerms={!c.terms} ai={c.ai ?? false} share={c.share ?? false} />
     </main>
   );
 }

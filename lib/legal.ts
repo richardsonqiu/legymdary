@@ -50,7 +50,7 @@ export const PRIVACY: LegalSection[] = [
     id: "sharing",
     title: "Anonymous statistics, if you say yes",
     body: [
-      "We may earn money by selling or sharing statistics about how people train and eat, for example with researchers, gyms or food and sports companies. We do this only with people who said yes on a screen of its own. It's off until then, and saying no changes nothing in the app.",
+      "We may earn money by selling or sharing statistics about how people train and eat, for example with researchers, gyms or food and sports companies. We do this only with people who said yes, by ticking Share anonymous stats, choosing Agree to all where it is listed, or turning it on in Profile. It's off until then, and saying no changes nothing in the app.",
       [
         `What they are: totals, averages and trends of groups of at least ${SHARE_MIN_PEOPLE} people, such as how many days a week people train.`,
         "What goes in: the workouts, meals and goals you log by hand, with broad facts such as your age group and country.",

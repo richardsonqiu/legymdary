@@ -6,33 +6,24 @@ export const MIN_AGE = 16;
 
 export const CONSENT_COPY = {
   title: "Your data, your call",
-  intro: "Two quick choices before you start. You can change your mind any time in Profile.",
+  intro: "Agree to all, or pick what you're fine with. Change it any time in Profile.",
   terms: `I'm ${MIN_AGE} or older and I agree to the Terms and the Privacy Policy.`,
   healthTitle: "Keep my health data",
-  health: "One Up stores what you log and sync: workouts, food, weight, sleep and heart rate. It needs this to work. We never sell anything that identifies you, and never use your health data for ads.",
+  health: "One Up stores what you log and sync, like workouts, food, weight and sleep. It needs this to work.",
   aiTitle: "Use One Up AI",
-  ai: "Reads your meal photos and scans, and writes your coach brief. For this, the photo, your description or that day's numbers are sent to an outside AI company that powers it. Optional.",
+  ai: "Reads meal photos and scans, and writes your coach brief. Your photo, description or that day's numbers go to an outside AI company. Optional.",
+  agreeAll: "Agree to all",
+  agreeSome: "Continue with my choices",
 } as const;
 
 /** The fewest people behind any number we share. The Privacy Policy promises it. */
 export const SHARE_MIN_PEOPLE = 50;
 export const SHARE_MIN_AGE = 18;
-/** Asked on its own after the rest, and off until they say yes. */
+/** An optional tick of its own beside the others, and off until they say yes. */
 export const SHARE_COPY = {
   title: "Share anonymous stats",
-  ask: "Help fund One Up?",
-  body: "If you say yes, One Up may sell or share group statistics that include what you log, such as how often people train. You can't be picked out of them.",
-  points: [
-    "Never your name, email, photos or anything that points to you",
-    `Only totals and averages of ${SHARE_MIN_PEOPLE} people or more`,
-    "Never data from Apple Health, Health Connect, your watch or ring",
-    "One Up works the same either way",
-  ],
+  short: `One Up may sell or share group statistics that include what you log, never anything that identifies you. Optional, for ages ${SHARE_MIN_AGE} and over.`,
   hint: "One Up may sell or share group statistics that include what you log. Never anything that identifies you, and never data from Apple Health, Health Connect, your watch or ring. Off unless you turn it on.",
-  yes: "Yes, share",
-  no: "No thanks",
-  more: "More information",
-  foot: `For people aged ${SHARE_MIN_AGE} and over. Change it any time in Profile, under Privacy and data. A yes lasts a year, then turns itself off.`,
   tooYoung: `Sharing anonymous stats is only for people aged ${SHARE_MIN_AGE} and over.`,
 } as const;
 

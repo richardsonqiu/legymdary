@@ -1,4 +1,4 @@
-import { AI_ASK, AI_OFF, ApiClientError, CONSENT_COPY, LEGAL_VERSION, MIN_AGE, SHARE_COPY, type ConsentDto } from "@legymdary/shared";
+import { AI_ASK, AI_OFF, ApiClientError, CONSENT_COPY, LEGAL_VERSION, MIN_AGE, SHARE_COPY } from "@legymdary/shared";
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -57,16 +57,14 @@ export function ConsentScreen() {
   const [terms, setTerms] = useState(false);
   const [health, setHealth] = useState(false);
   const [ai, setAi] = useState(consent?.ai ?? false);
-  // Agreed to the rest: the last question, on a screen of its own.
-  const [agreed, setAgreed] = useState<ConsentDto | null>(null);
-  const save = async () => {
-    const c = await run("save", () => api.saveConsent({ ...(askTerms ? { terms: consent?.version ?? LEGAL_VERSION } : {}), health: true, ai }), "Couldn't save");
-    if (c) setAgreed(c);
+  const [share, setShare] = useState(consent?.share ?? false);
+  const save = async (key: "all" | "some", choice: { ai: boolean; share: boolean }) => {
+    const c = await run(key, () => api.saveConsent({ ...(askTerms ? { terms: consent?.version ?? LEGAL_VERSION } : {}), health: true, ...choice }), "Couldn't save");
+    if (c) setConsent(c);
   };
   const remove = async () => {
     if (await run("delete", () => deleteMyAccount(api), "Couldn't delete it")) await signOut();
   };
-  if (agreed) return <ShareChoice onDone={(c) => setConsent(c)} />;
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.page }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", gap: 20, padding: 20, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }}>
       <View style={{ alignItems: "center", gap: 6 }}>
@@ -86,55 +84,23 @@ export function ConsentScreen() {
         <Tick on={ai} onChange={setAi} title={CONSENT_COPY.aiTitle} label={CONSENT_COPY.aiTitle}>
           {CONSENT_COPY.ai}
         </Tick>
+        <View style={{ gap: 2 }}>
+          <Tick on={share} onChange={setShare} title={SHARE_COPY.title} label={SHARE_COPY.title}>
+            {SHARE_COPY.short}
+          </Tick>
+          <Pressable accessibilityRole="link" onPress={() => openLegal("privacy#sharing")} style={{ minHeight: 36, justifyContent: "center", paddingLeft: 36 }}>
+            <Text style={{ fontSize: 14, fontWeight: "500", color: t.text, textDecorationLine: "underline" }}>How it works</Text>
+          </Pressable>
+        </View>
       </Card>
-      <Button title="Continue" loading={isBusy("save")} disabled={(askTerms && !terms) || !health} onPress={() => void save()} />
+      <View style={{ gap: 8 }}>
+        <Button title={CONSENT_COPY.agreeAll} loading={isBusy("all")} disabled={isBusy("some")} onPress={() => void save("all", { ai: true, share: true })} />
+        <Button title={CONSENT_COPY.agreeSome} variant="secondary" loading={isBusy("some")} disabled={(askTerms && !terms) || !health || isBusy("all")} onPress={() => void save("some", { ai, share })} />
+      </View>
       <View style={{ flexDirection: "row", justifyContent: "center", gap: 8 }}>
         <Button small variant="ghost" title="Sign out" onPress={() => void signOut()} />
         <Button small variant="ghost" title="Delete my account" loading={isBusy("delete")} onPress={() => void remove()} />
       </View>
-    </ScrollView>
-  );
-}
-
-/** Yes or no to anonymous statistics, with both answers the same size (the web's ShareChoice). */
-function ShareChoice({ onDone }: { onDone: (c: ConsentDto) => void }) {
-  const t = useTheme();
-  const insets = useSafeAreaInsets();
-  const { api } = useAuth();
-  const { run, isBusy } = useMutation();
-  const choose = async (share: boolean) => {
-    const c = await run(share ? "yes" : "no", () => api.saveConsent({ share }), "Couldn't save");
-    if (c) onDone(c);
-  };
-  return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.page }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", gap: 20, padding: 20, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }}>
-      <View style={{ alignItems: "center", gap: 6 }}>
-        <Text accessibilityRole="header" style={{ fontSize: 24, fontWeight: "600", textAlign: "center" }}>
-          {SHARE_COPY.ask}
-        </Text>
-        <Text tone="muted" style={{ fontSize: 14, textAlign: "center" }}>
-          Your choice. It's off unless you say yes.
-        </Text>
-      </View>
-      <Card style={{ gap: 14 }}>
-        <Text style={{ fontSize: 14 }}>{SHARE_COPY.body}</Text>
-        {SHARE_COPY.points.map((p) => (
-          <View key={p} style={{ flexDirection: "row", gap: 10 }}>
-            <Icon name="check" size={16} color={t.text} />
-            <Text tone="muted" style={{ flex: 1, fontSize: 14 }}>
-              {p}
-            </Text>
-          </View>
-        ))}
-      </Card>
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <Button title={SHARE_COPY.no} variant="secondary" style={{ flex: 1 }} loading={isBusy("no")} onPress={() => void choose(false)} />
-        <Button title={SHARE_COPY.yes} variant="secondary" style={{ flex: 1 }} loading={isBusy("yes")} onPress={() => void choose(true)} />
-      </View>
-      <Button title={SHARE_COPY.more} variant="ghost" onPress={() => openLegal("privacy#sharing")} />
-      <Text variant="caption" tone="muted" style={{ textAlign: "center" }}>
-        {SHARE_COPY.foot}
-      </Text>
     </ScrollView>
   );
 }

@@ -54,6 +54,9 @@ async function main() {
   await db.insert(s.goals).values({ userId: ana.user.id, birthYear: new Date().getFullYear() - 17 });
   assert.match((await call(ana.token, "me/consent", "POST", { share: true })).json.error, /18 and over/);
   assert.equal(await share(), false);
+  const all = await call(ana.token, "me/consent", "POST", { terms: LEGAL_VERSION, health: true, ai: true, share: true });
+  assert.deepEqual([all.status, all.json.health, all.json.share], [200, true, false], "agree to all keeps the rest when too young to share");
+  await call(ana.token, "me/consent", "POST", { ai: false });
   await db.delete(s.goals);
 
   /* ---- AI off means no request leaves ---- */

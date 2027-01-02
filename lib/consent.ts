@@ -19,7 +19,11 @@ export async function getConsent(userId: string): Promise<ConsentDto | null> {
 
 /** Null once saved, else the message to show. */
 export async function saveConsent(userId: string, c: ConsentRequest): Promise<string | null> {
-  if (c.share && (await underage(userId))) return SHARE_COPY.tooYoung;
+  if (c.share && (await underage(userId))) {
+    if (!c.health) return SHARE_COPY.tooYoung;
+    // "Agree to all" from someone too young: the rest counts, this stays off.
+    c = { ...c, share: false };
+  }
   const now = new Date();
   const vals = {
     // Only the version we show now can be accepted.
