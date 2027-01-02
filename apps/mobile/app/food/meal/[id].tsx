@@ -9,7 +9,7 @@ import { MealTimeEditor } from "../../../src/food/MealTimeEditor";
 import { PortionSheet } from "../../../src/food/PortionSheet";
 import { LevelBar, LevelWord, QualityScale } from "../../../src/food/QualityParts";
 import { useTheme } from "../../../src/theme";
-import { Button, Card, Icon, Metric, QueryBoundary, Screen, Section, Text, confirm } from "../../../src/ui";
+import { Button, Card, Fold, Icon, Metric, QueryBoundary, Screen, Section, Text, confirm } from "../../../src/ui";
 
 function Photo({ meal }: { meal: MealDto }) {
   const t = useTheme();
@@ -57,13 +57,21 @@ export default function MealDetail() {
         {meal && quality ? (
           <>
             <Photo meal={meal} />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {[
+                ["kcal", String(Math.round(meal.calories))],
+                ["Protein", `${Math.round(meal.protein)} g`],
+                ["Carbs", `${Math.round(meal.carbs)} g`],
+                ["Fat", `${Math.round(meal.fat)} g`],
+                ["Fiber", meal.fiber != null ? `${Math.round(meal.fiber * 10) / 10} g` : "–"],
+                ["Added sugar", meal.sugar != null ? `${Math.round(meal.sugar * 10) / 10} g` : "–"],
+              ].map(([k, v]) => (
+                <View key={k} style={{ width: "31%", flexGrow: 1 }}>
+                  <Metric value={v} label={k} />
+                </View>
+              ))}
+            </View>
             <Card>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text variant="title">{Math.round(meal.calories)} kcal</Text>
-              </View>
-              <Text variant="body" tone="muted">
-                Protein {Math.round(meal.protein)} g · Carbs {Math.round(meal.carbs)} g · Fat {Math.round(meal.fat)} g
-              </Text>
               {advisor ? (
                 <View style={{ gap: 4 }}>
                   <Text variant="caption" style={{ fontWeight: "700", color: theme.muted }}>
@@ -82,14 +90,6 @@ export default function MealDetail() {
 
             <Button title="How much did you eat?" icon={<Icon name="pencil" size={18} color={theme.onAccent} />} onPress={() => setPortion(true)} />
             {portion ? <PortionSheet meal={meal} onClose={() => setPortion(false)} /> : null}
-
-            {meal.items.length > 0 ? (
-              <Section title="Meal items">
-                <Card>
-                  <MealItems items={meal.items} />
-                </Card>
-              </Section>
-            ) : null}
 
             {quality.score != null ? (
               <Section title="Nutrition breakdown">
@@ -129,23 +129,18 @@ export default function MealDetail() {
               </Section>
             ) : null}
 
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {[
-                ["Protein", `${Math.round(meal.protein)} g`],
-                ["Carbs", `${Math.round(meal.carbs)} g`],
-                ["Fat", `${Math.round(meal.fat)} g`],
-                ["Fiber", meal.fiber != null ? `${Math.round(meal.fiber * 10) / 10} g` : "–"],
-                ["Added sugar", meal.sugar != null ? `${Math.round(meal.sugar * 10) / 10} g` : "–"],
-              ].map(([k, v]) => (
-                <View key={k} style={{ width: "31%", flexGrow: 1 }}>
-                  <Metric value={v} label={k} />
-                </View>
-              ))}
+            <View style={{ gap: 8 }}>
+              {meal.items.length > 0 ? (
+                <Fold title="What's in it" summary={`${meal.items.length} ${meal.items.length === 1 ? "food" : "foods"}`}>
+                  <Card>
+                    <MealItems items={meal.items} />
+                  </Card>
+                </Fold>
+              ) : null}
+              <Fold title="Meal and time" summary={MEAL_LABEL[meal.mealType] ?? meal.mealType}>
+                <MealTimeEditor key={`${meal.mealType}-${meal.eatenAt}`} meal={meal} />
+              </Fold>
             </View>
-
-            <Section title="Type and time">
-              <MealTimeEditor key={`${meal.mealType}-${meal.eatenAt}`} meal={meal} />
-            </Section>
             <Button title="Eat again today" variant="secondary" loading={busyKey === "again"} onPress={() => void eatAgain(meal)} />
             <Button title={pinned ? "Pinned to My menu" : "Pin to My menu"} variant="secondary" disabled={pinned} loading={busyKey === "pin"} onPress={() => void pin(meal)} />
             <View style={{ flexDirection: "row", gap: 8 }}>

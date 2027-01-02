@@ -6,7 +6,8 @@ import { ChevronDownIcon, ForkIcon, InfoIcon, SparkIcon } from "@/components/ico
 import { BAND_DOT } from "@/components/meal/QualityParts";
 import { MealIntro } from "@/components/meal/MealIntro";
 import { RHYTHM_SEEN_KEY } from "@/components/meal/rhythm-seen";
-import { Card, SectionTitle } from "@/components/ui";
+import { Fold } from "@/components/Fold";
+import { Card } from "@/components/ui";
 import { BANDS, fmtClock, type Band, type Regularity, type RhythmTone, type Verdict, formatShort } from "@legymdary/shared";
 import { cn } from "@/lib/utils";
 
@@ -49,20 +50,22 @@ export function MealRhythm({ date, today, meals, week, regularity }: { date: str
   const [intro, setIntro] = useState(false);
   const day = meals.filter((m) => m.calories >= 15).sort((a, b) => a.minutes - b.minutes);
   const isToday = date === today;
+  const rated = week.filter((m) => m.band);
+  const good = rated.filter((m) => m.band !== "fair" && m.band !== "limited").length;
 
   return (
-    <section id="meal-timing" className="mt-6 scroll-mt-6 space-y-3">
+    <div className="mt-6 space-y-2">
       <MealIntro open={intro} onClose={() => setIntro(false)} />
-      <SectionTitle
-        action={
+      <Fold
+        id="meal-timing"
+        title="Meal timing"
+        summary={[day.length ? `${day.length} ${day.length === 1 ? "meal" : "meals"}, ${day.length > 1 ? `${fmtClock(day[0].minutes)} to ${fmtClock(day[day.length - 1].minutes)}` : `at ${fmtClock(day[0].minutes)}`}` : "No meals timed yet", regularity.calibrating ? null : regularity.label].filter(Boolean).join(" · ")}
+        extra={
           <button onClick={() => setIntro(true)} aria-label="About meal insights" className="rounded-full p-1 text-zinc-400 hover:text-zinc-200">
             <InfoIcon className="h-4 w-4" />
           </button>
         }
       >
-        Meal timing
-      </SectionTitle>
-
       <Card className="space-y-4">
         <MealClock meals={day} isToday={isToday} usual={regularity.calibrating ? null : [regularity.firstAvg!, regularity.lastAvg!]} />
 
@@ -150,8 +153,10 @@ export function MealRhythm({ date, today, meals, week, regularity }: { date: str
         )}
       </Card>
 
-      <SectionTitle
-        action={
+      </Fold>
+
+      <Fold title="Meal quality" summary={rated.length ? `${good} of ${rated.length} rated well, last 7 days` : "Rated as you log"}>
+        <div className="mb-2 flex justify-end">
           <div role="tablist" className="flex gap-1 rounded-full bg-white/[0.05] p-0.5">
             {(["day", "week"] as const).map((v) => (
               <button
@@ -165,14 +170,12 @@ export function MealRhythm({ date, today, meals, week, regularity }: { date: str
               </button>
             ))}
           </div>
-        }
-      >
-        Meal quality
-      </SectionTitle>
+        </div>
       <Card className="p-0">
         <QualityLanes view={view} date={date} day={day} week={week} />
       </Card>
-    </section>
+      </Fold>
+    </div>
   );
 }
 

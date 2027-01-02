@@ -1,5 +1,7 @@
 import { userToday } from "@/lib/session";
 import Link from "next/link";
+import { Fold } from "@/components/Fold";
+import { Explain } from "@/components/Explain";
 import { PageTransition } from "@/components/PageTransition";
 import { GoalsForm } from "@/components/plan/GoalsForm";
 import { ProjectionChart } from "@/components/plan/ProjectionChart";
@@ -143,12 +145,6 @@ export default async function PlanPage() {
               <MacroTile label="Fat" value={plan.fat} color="text-rose-300" />
             </div>
           )}
-          <WhyCard
-            steps={why.steps}
-            macros={why.macros}
-            target={plan.calorieTarget}
-            direction={plan.direction}
-          />
           <Card className="space-y-1.5 text-sm">
             {latestScan?.bmr != null && (
               <Row label={`BMR · measured (InBody, ${formatShort(latestScan.date)})`} value={`${Math.round(latestScan.bmr).toLocaleString("en-US")} kcal`} />
@@ -174,31 +170,15 @@ export default async function PlanPage() {
               />
             )}
           </Card>
+          <WhyCard
+            steps={why.steps}
+            macros={why.macros}
+            target={plan.calorieTarget}
+            direction={plan.direction}
+          />
           <Notes plan={plan} goals={goals} />
         </div>
       </section>
-
-      {plan.direction !== "maintain" && paces.length > 0 && (
-        <section>
-          <SectionTitle>When do you want to get there?</SectionTitle>
-          <PaceChooser
-            options={paces}
-            direction={plan.direction}
-            currentRate={goals?.targetDate || plan.usingOverride ? null : plan.weeklyRate}
-            currentDate={plan.targetDate}
-            dateTooSoon={plan.dateTooSoon}
-            today={today}
-            overrideActive={plan.usingOverride}
-          />
-        </section>
-      )}
-
-      {energy.wearable && (
-        <section>
-          <SectionTitle help="energy">Eaten vs burned</SectionTitle>
-          <EnergyBalanceCard rows={energyRows} />
-        </section>
-      )}
 
       {/* Progress check */}
       {(avgIntake != null || trend != null) && plan.calorieTarget != null && (
@@ -226,27 +206,24 @@ export default async function PlanPage() {
         </section>
       )}
 
-      {plan.calorieTarget != null && !plan.usingOverride && (
-        <>
-          <section id="review" className="scroll-mt-6">
-            <SectionTitle>Target review</SectionTitle>
-            <ReviewCard review={energy.review} history={reviews} nextReview={nextReview} />
-          </section>
-          <section>
-            <SectionTitle>How your daily target works</SectionTitle>
-            <TargetModeCard
-              mode={energy.targetMode}
-              current={plan.calorieTarget}
-              direction={plan.direction}
-              cadence={cadence}
-              nextReview={nextReview}
-            />
-          </section>
-        </>
-      )}
-
       <section>
-        <SectionTitle>Projection</SectionTitle>
+        <SectionTitle>More</SectionTitle>
+        <div className="space-y-2">
+          {plan.direction !== "maintain" && paces.length > 0 && (
+            <Fold title="When do you want to get there?" summary={eta ? `At this pace, around ${formatMedium(eta)}` : "Pick a pace or a date"}>
+          <PaceChooser
+            options={paces}
+            direction={plan.direction}
+            currentRate={goals?.targetDate || plan.usingOverride ? null : plan.weeklyRate}
+            currentDate={plan.targetDate}
+            dateTooSoon={plan.dateTooSoon}
+            today={today}
+            overrideActive={plan.usingOverride}
+          />
+        
+            </Fold>
+          )}
+          <Fold title="Projection" summary={plan.goalWeight != null && body.weight != null ? `${kg(body.weight)} kg now, ${kg(plan.goalWeight)} kg goal` : "Where your weight is heading"}>
         <Card>
           <ProjectionChart
             weights={weights}
@@ -261,9 +238,36 @@ export default async function PlanPage() {
             current={body.weight}
           />
         </Card>
+      
+          </Fold>
+          {energy.wearable && (
+            <Fold title="Eaten vs burned" summary="Day by day" extra={<Explain k="energy" />}>
+          <EnergyBalanceCard rows={energyRows} />
+        
+            </Fold>
+          )}
+          {!plan.usingOverride && (
+            <>
+              <Fold id="review" title="Target review" summary={energy.review?.decision === "pending" ? "Ready for you to decide" : `Next one ${formatMedium(nextReview)}`} defaultOpen={energy.review?.decision === "pending"}>
+                <ReviewCard review={energy.review} history={reviews} nextReview={nextReview} />
+              </Fold>
+              <Fold title="How your daily target works" summary={energy.targetMode === "adaptive" ? "Adapts to your burn" : "Steady, the same every day"}>
+                <TargetModeCard
+                  mode={energy.targetMode}
+                  current={plan.calorieTarget}
+                  direction={plan.direction}
+                  cadence={cadence}
+                  nextReview={nextReview}
+                />
+              </Fold>
+            </>
+          )}
+          <Fold title="Your goal and details" summary={plan.goalWeight != null ? `Goal ${kg(plan.goalWeight)} kg` : "Height, age and activity"}>
+            <GoalsForm goals={goals} currentWeight={body.weight} />
+            <p className="mt-2 text-center text-xs text-zinc-600">Estimates only, not medical advice.</p>
+          </Fold>
+        </div>
       </section>
-
-      {form}
     </PageTransition>
   );
 }

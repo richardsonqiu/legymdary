@@ -1,4 +1,4 @@
-import { CONSENT_COPY } from "@legymdary/shared";
+import { CONSENT_COPY, SHARE_COPY } from "@legymdary/shared";
 import { useRouter, type Href } from "expo-router";
 import { Switch, View } from "react-native";
 import { openLegal } from "../src/account/Consent";
@@ -9,15 +9,19 @@ import { useAuth } from "../src/auth";
 import { useTheme } from "../src/theme";
 import { Button, Card, Screen, Section, Text } from "../src/ui";
 
-/** AI on or off, the policies, and leaving (the web's /profile/privacy). */
+const CHOICES = [
+  { key: "ai", title: CONSENT_COPY.aiTitle, hint: CONSENT_COPY.ai, unset: true },
+  { key: "share", title: SHARE_COPY.title, hint: SHARE_COPY.hint, unset: false },
+] as const;
+
+/** AI and anonymous stats on or off, the policies, and leaving (the web's /profile/privacy). */
 export default function Privacy() {
   const router = useRouter();
   const t = useTheme();
   const { api, consent, setConsent, signOut } = useAuth();
   const { run, isBusy } = useMutation();
-  const ai = consent?.ai ?? true;
-  const setAi = async (on: boolean) => {
-    const c = await run("ai", () => api.saveConsent({ ai: on }), "Couldn't save");
+  const set = async (key: "ai" | "share", on: boolean) => {
+    const c = await run(key, () => api.saveConsent({ [key]: on }), "Couldn't save");
     if (c) setConsent(c);
   };
   const remove = async () => {
@@ -28,15 +32,23 @@ export default function Privacy() {
       <Text variant="display" accessibilityRole="header">
         Privacy and data
       </Text>
-      <Card style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ fontWeight: "500" }}>{CONSENT_COPY.aiTitle}</Text>
-          <Muted>{CONSENT_COPY.ai}</Muted>
-        </View>
-        <Switch accessibilityLabel={CONSENT_COPY.aiTitle} value={ai} disabled={isBusy("ai")} onValueChange={(v) => void setAi(v)} trackColor={{ true: t.accent, false: t.controlBorder }} thumbColor={ai ? "#191919" : "#ffffff"} ios_backgroundColor={t.controlBorder} />
+      <Card style={{ gap: 18 }}>
+        {CHOICES.map(({ key, title, hint, unset }) => {
+          const on = consent?.[key] ?? unset;
+          return (
+            <View key={key} style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontWeight: "500" }}>{title}</Text>
+                <Muted>{hint}</Muted>
+              </View>
+              <Switch accessibilityLabel={title} value={on} disabled={isBusy(key)} onValueChange={(v) => void set(key, v)} trackColor={{ true: t.accent, false: t.controlBorder }} thumbColor={on ? "#191919" : "#ffffff"} ios_backgroundColor={t.controlBorder} />
+            </View>
+          );
+        })}
       </Card>
       <View style={{ gap: 8 }}>
         <ConnectionRow icon="people" title="What others see" status="Your Social profile and stats" onPress={() => router.push("/social/profile" as Href)} />
+        <ConnectionRow icon="info" title="How anonymous stats work" status="Opens the website" onPress={() => openLegal("privacy#sharing")} />
         <ConnectionRow icon="info" title="Privacy Policy" status="Opens the website" onPress={() => openLegal("privacy")} />
         <ConnectionRow icon="info" title="Terms" status="Opens the website" onPress={() => openLegal("terms")} />
       </View>

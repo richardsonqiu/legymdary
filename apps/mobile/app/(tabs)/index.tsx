@@ -104,8 +104,8 @@ export default function Home() {
           <Button title="Share as a story or post" variant="secondary" icon={<Icon name="share" size={18} color={t.text} />} onPress={() => router.push(shareHref({ kind: "latest" }))} />
           {activityFirst ? <ActivityGroupRow g={activity} /> : null}
           {lastWorkout ? (
-            <Card>
-              <WorkoutSummary workout={lastWorkout} />
+            <Card accessibilityLabel={`Open ${lastWorkout.name}`} onPress={() => router.push({ pathname: "/train/workout/[id]", params: { id: String(lastWorkout.id) } })}>
+              <WorkoutSummary workout={lastWorkout} brief />
             </Card>
           ) : null}
           {activity && !activityFirst ? <ActivityGroupRow g={activity} /> : null}

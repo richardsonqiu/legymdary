@@ -36,10 +36,10 @@ export const authResponseSchema = z.object({
 export type AuthResponse = z.infer<typeof authResponseSchema>;
 
 /** What they agreed to. `ai` is null until asked. */
-export const consentSchema = z.object({ terms: z.boolean(), health: z.boolean(), ai: z.boolean().nullable(), /** The version to agree to now; an older app sends this one back. */ version: z.string().optional() });
+export const consentSchema = z.object({ terms: z.boolean(), health: z.boolean(), ai: z.boolean().nullable(), /** In the anonymous statistics we may sell or share. */ share: z.boolean().optional(), /** The version to agree to now; an older app sends this one back. */ version: z.string().optional() });
 export type ConsentDto = z.infer<typeof consentSchema>;
 
-export const consentRequestSchema = z.object({ terms: z.string().max(20).optional(), health: z.literal(true).optional(), ai: z.boolean().optional() });
+export const consentRequestSchema = z.object({ terms: z.string().max(20).optional(), health: z.literal(true).optional(), ai: z.boolean().optional(), share: z.boolean().optional() });
 export type ConsentRequest = z.infer<typeof consentRequestSchema>;
 
 /** Typed by the person, so an account can't go by accident. */

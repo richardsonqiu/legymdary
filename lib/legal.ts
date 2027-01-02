@@ -1,4 +1,4 @@
-import { MIN_AGE } from "@legymdary/shared";
+import { MIN_AGE, SHARE_MIN_AGE, SHARE_MIN_PEOPLE } from "@legymdary/shared";
 
 /* The Privacy Policy and Terms, in plain words. They must match what the app does: change them with it, and move LEGAL_VERSION on for anything that matters to people. */
 
@@ -14,7 +14,8 @@ export const PRIVACY: LegalSection[] = [
     body: [
       [
         "We keep what you log and sync so the app can show it back to you.",
-        "We don't sell your data, show ads or use trackers.",
+        "We never sell anything that identifies you. We don't show ads or use trackers.",
+        "We may sell or share anonymous group statistics, only from people who say yes. It's off until you turn it on.",
         "Others see only what you choose to share. Every stat starts off.",
         "One Up AI is optional.",
         "You can export your data or delete your account yourself, any time.",
@@ -41,8 +42,23 @@ export const PRIVACY: LegalSection[] = [
     title: "Your health data",
     body: [
       "Much of the above is health data: food, body measurements, sleep, heart rate and training. We keep it only because you said yes, and only to run the features you see: your diary, targets, recovery, trends, badges and recaps.",
-      "We never sell it, use it for ads or marketing, or give it to insurers, employers or data brokers. Data from Apple Health and Health Connect follows the same rules, and we never write to them or store it in iCloud. You can stop sharing any time in your phone's Apple Health or Health Connect settings.",
+      "We never sell or share health data about you as a person, use it for ads, or give it to insurers, employers or data brokers. The one thing we may sell or share is the anonymous group statistics below, if you say yes. Data from Apple Health and Health Connect stays out of even those, whatever you choose, and we never write to them or store it in iCloud. You can stop sharing any time in your phone's Apple Health or Health Connect settings.",
       "The app can't work without this data, so to take back your yes, stop sharing in your phone's health settings and delete that data in Connections, or delete your account. This section is also our consumer health data privacy policy for places that ask for one, such as Washington State.",
+    ],
+  },
+  {
+    id: "sharing",
+    title: "Anonymous statistics, if you say yes",
+    body: [
+      "We may earn money by selling or sharing statistics about how people train and eat, for example with researchers, gyms or food and sports companies. We do this only with people who said yes on a screen of its own. It's off until then, and saying no changes nothing in the app.",
+      [
+        `What they are: totals, averages and trends of groups of at least ${SHARE_MIN_PEOPLE} people, such as how many days a week people train.`,
+        "What goes in: the workouts, meals and goals you log by hand, with broad facts such as your age group and country.",
+        "What never goes in: your name, email, handle, photos, notes, exact weight, location, anything you told One Up AI, and everything from Apple Health, Health Connect, a watch, a ring or a body scan.",
+        "Nobody gets a list of people or a row for each person, even with the names taken off. Whoever receives the statistics must agree not to try to identify anyone.",
+      ],
+      `It's for people aged ${SHARE_MIN_AGE} and over. You can change your mind any time in Profile, under Privacy and data, and we stop counting you from then on. Statistics already made can't be undone, because nobody in them can be picked out. A yes lasts a year, then it's off unless you say yes again.`,
+      "As of the date above, we haven't sold or shared any statistics. If the kind of data or the use changes, we'll ask you again first.",
     ],
   },
   {
@@ -93,12 +109,12 @@ export const PRIVACY: LegalSection[] = [
       [
         "See and correct your data in the app.",
         "Export workouts, food, body and watch data as CSV files.",
-        "Turn off One Up AI, or anything you share on Social.",
+        "Turn off One Up AI, anonymous statistics, or anything you share on Social.",
         "Stop sharing from Apple Health or Health Connect, and delete what they sent.",
         "Delete your account in Profile, under Privacy and data.",
       ],
       "Depending on where you live, such as the EU, the UK, Singapore or some US states, the law gives you these and other rights, including to object, to limit how we use your data and to complain to your data protection authority. We don't treat you differently for using them.",
-      "Where EU or UK law applies, we rely on your consent for health data and AI, on our contract with you to run your account, and on our legitimate interest in keeping the service secure.",
+      "Where EU or UK law applies, we rely on your consent for health data, AI and anonymous statistics, on our contract with you to run your account, and on our legitimate interest in keeping the service secure.",
     ],
   },
   {

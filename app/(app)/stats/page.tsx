@@ -16,6 +16,9 @@ import {
   getWeeklyCheckin,
   getWeeklyVolume,
 } from "@/lib/queries";
+import { Fold } from "@/components/Fold";
+import { Explain } from "@/components/Explain";
+import { addDaysStr, formatShort, kg } from "@legymdary/shared";
 import { WeeklyCheckin } from "@/components/WeeklyCheckin";
 import { getEnergyContext } from "@/lib/energy-data";
 import { TrainingWeeksChart } from "@/components/charts/TrainingWeeksChart";
@@ -49,6 +52,10 @@ export default async function StatsPage() {
   const hasFood = meals.length > 0;
   const any = hasTraining || hasFood || bodyStats.length > 0 || scans.length > 0;
 
+  const scan = scans[scans.length - 1];
+  // The same four weeks as the chart inside.
+  const sessions = training.weeks.slice(-4).reduce((n, w) => n + w.gymSessions + w.garminSessions, 0);
+
   return (
     <PageTransition className="space-y-7">
       <PageHeader title="Progress" eyebrow="Trends" subtitle="Body and training over time" image="runner" imagePosition="center 35%" />
@@ -74,20 +81,6 @@ export default async function StatsPage() {
         </section>
       )}
 
-      {any && (
-        <section>
-          <SectionTitle>Log body stats</SectionTitle>
-          <BodyStatForm latest={latest} />
-        </section>
-      )}
-
-      {scans.length > 0 && (
-        <section id="inbody" className="scroll-mt-6">
-          <SectionTitle help="bodyComp">Body composition (InBody)</SectionTitle>
-          <BodyScans scans={scans} targetBodyFat={goals?.targetBodyFat ?? null} />
-        </section>
-      )}
-
       {bodyStats.length > 0 && (
         <section>
           <SectionTitle>Body measurements</SectionTitle>
@@ -97,49 +90,48 @@ export default async function StatsPage() {
         </section>
       )}
 
-      {(hasFood || hasTraining) && (
-        <section>
-          <SectionTitle>This week vs last week</SectionTitle>
-          <WeeklyCheckin data={checkin} targets={energy.targets} targetsByDate={energy.targetsByDate} />
-        </section>
-      )}
-
-      {hasTraining && (
-        <section>
-          <SectionTitle>Weekly training</SectionTitle>
-          <Card>
-            <TrainingWeeksChart weeks={training.weeks} types={training.types} />
-          </Card>
-        </section>
-      )}
-
-      {!scans.length && (
-        <section id="inbody" className="scroll-mt-6">
-          <SectionTitle help="bodyComp">Body composition (InBody)</SectionTitle>
-          <BodyScans scans={scans} targetBodyFat={goals?.targetBodyFat ?? null} />
-        </section>
-      )}
-
       {!any && <p className="text-center text-sm text-zinc-500">Charts for your weight, food and training appear here as you log.</p>}
 
-      {hasGym && (
-        <>
-          <section>
-            <SectionTitle>Gym volume</SectionTitle>
-            <Card>
-              <p className="mb-2 text-xs text-zinc-500">Sets per week, from your logged workouts</p>
-              <WeeklyVolumeChart weeks={weekly} />
-            </Card>
-          </section>
-
-          <section>
-            <SectionTitle>Exercise progress</SectionTitle>
-            <Card>
-              <ExerciseProgressChart exercises={progress.exercises} byExercise={progress.byExercise} />
-            </Card>
-          </section>
-        </>
-      )}
+      <section>
+        {any && <SectionTitle>More</SectionTitle>}
+        <div className="space-y-2">
+          {any && (
+            <Fold title="Log body stats" summary={latest ? `Last one ${formatShort(latest.date)}` : "Weight, waist and body fat"} defaultOpen={!latest || latest.date < addDaysStr(today, -7)}>
+              <BodyStatForm latest={latest} />
+            </Fold>
+          )}
+          <Fold id="inbody" title="Body composition" summary={scan ? [`InBody, ${formatShort(scan.date)}`, scan.bodyFatPct != null ? `${kg(scan.bodyFatPct)}% body fat` : null].filter(Boolean).join(" · ") : "Add an InBody scan"} extra={<Explain k="bodyComp" />}>
+            <BodyScans scans={scans} targetBodyFat={goals?.targetBodyFat ?? null} />
+          </Fold>
+          {(hasFood || hasTraining) && (
+            <Fold title="This week vs last week" summary={`${checkin.thisWeek.workouts} workouts this week, ${checkin.lastWeek.workouts} last week`}>
+              <WeeklyCheckin data={checkin} targets={energy.targets} targetsByDate={energy.targetsByDate} />
+            </Fold>
+          )}
+          {hasTraining && (
+            <Fold title="Weekly training" summary={`${Math.round((sessions / 4) * 10) / 10} sessions a week, last 4 weeks`}>
+              <Card>
+                <TrainingWeeksChart weeks={training.weeks} types={training.types} />
+              </Card>
+            </Fold>
+          )}
+          {hasGym && (
+            <>
+              <Fold title="Gym volume" summary={`${weekly.at(-2)?.sets ?? 0} sets last week`}>
+                <Card>
+                  <p className="mb-2 text-xs text-zinc-500">Sets per week, from your logged workouts</p>
+                  <WeeklyVolumeChart weeks={weekly} />
+                </Card>
+              </Fold>
+              <Fold title="Exercise progress" summary={`${progress.exercises.length} ${progress.exercises.length === 1 ? "exercise" : "exercises"}`}>
+                <Card>
+                  <ExerciseProgressChart exercises={progress.exercises} byExercise={progress.byExercise} />
+                </Card>
+              </Fold>
+            </>
+          )}
+        </div>
+      </section>
     </PageTransition>
   );
 }

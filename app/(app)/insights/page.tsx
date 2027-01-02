@@ -19,6 +19,8 @@ import { buildAnalysis } from "@/lib/analysis/service";
 import { getEnergyContext } from "@/lib/energy-data";
 import { recoveryDay, recoverySources } from "@/lib/services/home-recovery";
 import { NoNightCard } from "@/components/insights/NoNightCard";
+import { Fold } from "@/components/Fold";
+import { Explain } from "@/components/Explain";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { scheduleGarminSync } from "@/lib/garmin/background";
 import { scheduleOuraSync } from "@/lib/oura/background";
@@ -160,46 +162,38 @@ export default async function InsightsPage({
           {card.sleep ? <SleepSummaryCard s={card.sleep} /> : <SleepRecoveryCard card={card} />}
         </section>
       )}
-      {ouraDay && (
-        <section>
-          <SectionTitle>From your Oura Ring</SectionTitle>
-          <OuraExtrasCard day={ouraDay} usual={{ readiness: ouraUsual }} />
-        </section>
-      )}
-
-      {card.bodyBattery && (
-        <section>
-          <SectionTitle help="bodyBattery">Body Battery</SectionTitle>
-          <BodyBatteryCard card={card} />
-        </section>
-      )}
-
-      <section>
-        <SectionTitle help="strain">Yesterday</SectionTitle>
-        <YesterdayCard card={card} />
-      </section>
-
-      {card.bodyComposition && (
-        <section>
-          <SectionTitle help="bodyComp"
-            action={
-              <Link href="/stats" className="text-xs text-zinc-400">
-                Scans →
-              </Link>
-            }
-          >Body composition
-          </SectionTitle>
-          <BodyCompositionCard card={card} />
-        </section>
-      )}
-
       <PatternsAndFlags card={card} />
 
       <section>
-        <SectionTitle help="hrv">30-day trends</SectionTitle>
-        <Card>
-          <TrendChart series={series} />
-        </Card>
+        <SectionTitle>More</SectionTitle>
+        <div className="space-y-2">
+          <Fold title={isLatest ? "Yesterday" : "The day before"} summary={[`Strain ${card.yesterday.strain} of 21`, card.yesterday.steps != null ? `${card.yesterday.steps.toLocaleString("en-US")} steps` : null].filter(Boolean).join(" · ")} extra={<Explain k="strain" />}>
+            <YesterdayCard card={card} />
+          </Fold>
+          {ouraDay && (
+            <Fold title="From your Oura Ring" summary={ouraDay.readinessScore != null ? `Readiness ${ouraDay.readinessScore}` : undefined}>
+              <OuraExtrasCard day={ouraDay} usual={{ readiness: ouraUsual }} />
+            </Fold>
+          )}
+          {card.bodyBattery && (
+            <Fold title="Body Battery" summary={card.bodyBattery.wake != null ? `${card.bodyBattery.wake} at wake` : undefined} extra={<Explain k="bodyBattery" />}>
+              <BodyBatteryCard card={card} />
+            </Fold>
+          )}
+          {card.bodyComposition && (
+            <Fold title="Body composition" summary={`Scan from ${formatPretty(card.bodyComposition.date)}`} extra={<Explain k="bodyComp" />}>
+              <BodyCompositionCard card={card} />
+              <Link href="/stats#inbody" className="mt-2 block text-center text-xs text-zinc-400">
+                All scans →
+              </Link>
+            </Fold>
+          )}
+          <Fold title="30-day trends" summary="Readiness, sleep and heart rate" extra={<Explain k="hrv" />}>
+            <Card>
+              <TrendChart series={series} />
+            </Card>
+          </Fold>
+        </div>
       </section>
 
       <p className="text-center text-[11px] text-zinc-600">

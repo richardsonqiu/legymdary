@@ -3,6 +3,7 @@ import { BackLink } from "@/components/BackLink";
 import { formatPretty } from "@legymdary/shared";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fold } from "@/components/Fold";
 import { PageTransition } from "@/components/PageTransition";
 import { GarminAttribution } from "@/components/garmin/GarminAttribution";
 import { ShareIcon } from "@/components/icons";
@@ -65,6 +66,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
   const fromOura = a.id.startsWith("oura-");
 
   const zoneTotal = a.zonesSec.reduce<number>((acc, z) => acc + (z ?? 0), 0);
+  const top = ZONES.reduce((best, z, i) => ((a.zonesSec[i] ?? 0) > (a.zonesSec[ZONES.indexOf(best)] ?? 0) ? z : best));
   const teWords = trainingEffectWords(a.aerobicTE);
   const anTeWords = trainingEffectWords(a.anaerobicTE);
 
@@ -97,9 +99,18 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
         <Big label="Climb" value={a.elevationGain != null ? `${r(a.elevationGain)} m` : "–"} />
       </section>
 
+      {(() => {
+        const gym = /strength|weight|hiit|training/i.test(a.typeLabel);
+        return (gym || linkedWorkout) ? (
+          <section>
+            <SectionTitle>{linkedWorkout?.exercises.length ? "Your exercises" : "Log this session"}</SectionTitle>
+            <ActivityBreakdown activityId={a.id} workout={linkedWorkout} gym={gym} />
+          </section>
+        ) : null;
+      })()}
+
       {(a.aerobicTE != null || a.load != null) && (
-        <section>
-          <SectionTitle>What this did for you</SectionTitle>
+        <Fold title="What this did for you" summary={[a.aerobicTE != null ? `Endurance ${r(a.aerobicTE, 1)} of 5` : null, a.anaerobicTE != null ? `Speed ${r(a.anaerobicTE, 1)} of 5` : null].filter(Boolean).join(" · ")}>
           <Card className="space-y-3">
             {a.aerobicTE != null && (
               <div>
@@ -136,12 +147,11 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
               />
             </div>
           </Card>
-        </section>
+        </Fold>
       )}
 
       {zoneTotal > 0 && (
-        <section>
-          <SectionTitle>Heart-rate zones</SectionTitle>
+        <Fold title="Heart-rate zones" summary={`Mostly zone ${top.n}, ${top.name.toLowerCase()}`}>
           <Card className="space-y-2.5">
             {ZONES.map((z, i) => {
               const sec = a.zonesSec[i] ?? 0;
@@ -169,12 +179,11 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
               );
             })}
           </Card>
-        </section>
+        </Fold>
       )}
 
       {a.splits.length > 0 && (
-        <section>
-          <SectionTitle>Splits</SectionTitle>
+        <Fold title="Splits" summary={`${a.splits.length} ${a.splits.length === 1 ? "split" : "splits"}`}>
           <Card className="overflow-x-auto p-0">
             <table className="w-full text-sm tabular-nums">
               <thead className="text-[11px] uppercase tracking-wide text-zinc-500">
@@ -199,18 +208,9 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
               </tbody>
             </table>
           </Card>
-        </section>
+        </Fold>
       )}
 
-      {(() => {
-        const gym = /strength|weight|hiit|training/i.test(a.typeLabel);
-        return (gym || linkedWorkout) ? (
-          <section>
-            <SectionTitle>{linkedWorkout?.exercises.length ? "Your exercises" : "Log this session"}</SectionTitle>
-            <ActivityBreakdown activityId={a.id} workout={linkedWorkout} gym={gym} />
-          </section>
-        ) : null;
-      })()}
 
       {(a.sets.length > 0 || a.steps.length > 0) && (
         <section>
@@ -237,8 +237,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
         </section>
       )}
 
-      <section>
-        <SectionTitle>More details</SectionTitle>
+      <Fold title="More details" summary="Everything else your device recorded">
         <Card className="divide-y divide-zinc-800/70">
           <Row label="Min heart rate" value={a.minHr != null ? `${r(a.minHr)} bpm` : null} />
           <Row label="Max speed" value={a.maxSpeedKmh != null ? `${r(a.maxSpeedKmh, 1)} km/h` : null} />
@@ -257,7 +256,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
             Download original .FIT file
           </a>
         )}
-      </section>
+      </Fold>
       {fromApple || fromSheet || fromOura ? (
         <p className="text-center text-[11px] text-zinc-500">
           {fromApple ? "Data from Apple Health" : fromOura ? "Data from Oura" : "Imported from a spreadsheet"}

@@ -5,7 +5,7 @@ import { PageTransition } from "@/components/PageTransition";
 import { WorkoutSummary } from "@/components/WorkoutSummary";
 import Link from "next/link";
 import { CalendarIcon, SheetIcon } from "@/components/icons";
-import { Card, EmptyState, PageHeader, SectionTitle } from "@/components/ui";
+import { EmptyState, PageHeader, SectionTitle } from "@/components/ui";
 import { GarminActivityList } from "@/components/garmin/GarminActivityList";
 import { getConsistencyDays, getGarminActivities, getGarminStatus, getWorkoutDetails } from "@/lib/queries";
 import { addDaysStr } from "@legymdary/shared";
@@ -48,22 +48,18 @@ export default async function HistoryPage() {
       ) : (
         <section>
           <SectionTitle>Gym sessions</SectionTitle>
-          <div className="space-y-3">
-            {workouts.slice(0, 5).map((w) => (
-              <Card key={w.id}>
-                <WorkoutSummary workout={w} />
-              </Card>
+          <div className="space-y-2">
+            {workouts.slice(0, 8).map((w) => (
+              <WorkoutSummary key={w.id} workout={w} />
             ))}
-            {workouts.length > 5 && (
+            {workouts.length > 8 && (
               <KeptDetails name="older sessions">
                 <summary className="cursor-pointer rounded-xl border border-white/[0.07] px-4 py-3 text-center text-sm text-zinc-300">
-                  Show {workouts.length - 5} older
+                  Show {workouts.length - 8} older
                 </summary>
-                <div className="mt-3 space-y-3">
-                  {workouts.slice(5, 60).map((w) => (
-                    <Card key={w.id}>
-                      <WorkoutSummary workout={w} />
-                    </Card>
+                <div className="mt-2 space-y-2">
+                  {workouts.slice(8, 60).map((w) => (
+                    <WorkoutSummary key={w.id} workout={w} />
                   ))}
                 </div>
               </KeptDetails>

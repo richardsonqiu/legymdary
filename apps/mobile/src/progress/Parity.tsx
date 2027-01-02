@@ -180,7 +180,7 @@ const MACRO_TONE = { protein: "#38bdf8", fat: "#fb7185", carbs: "#a78bfa" } as c
 /** "How we got your number" from plan.why. Hidden when the server sends none. */
 export function WhyCard({ data }: { data: PlanResponse }) {
   const t = useTheme();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const why = data.why;
   const target = data.plan.calorieTarget;
   if (!why || why.steps.length === 0 || target == null) return null;
